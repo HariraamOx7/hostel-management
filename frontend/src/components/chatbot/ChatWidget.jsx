@@ -7,7 +7,7 @@ export const ChatWidget = () => {
   const { user } = useAuth();
 
   // HostelMate is available only after authentication.
-  if (!user) return null;
+  if (!user || user.role === 'supplier') return null;
 
   return (
     <>

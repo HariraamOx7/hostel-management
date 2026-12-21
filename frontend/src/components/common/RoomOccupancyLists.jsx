@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Collapse, Empty, Segmented, Skeleton, Space, Table, Tag } from 'antd';
+import { Button, Collapse, Empty, Segmented, Skeleton, Space, Table } from 'antd';
 import Alert from './WorkspaceAlert';
 import { availabilityOptions, categoryOptions } from '../../utils/roomDirectory';
 import RoomAvailabilityModal, { formatRoomAvailabilityDate, RoomStatusBadges } from './RoomAvailabilityModal';
+import RoomOccupants from './RoomOccupants';
 
 export function OccupancyRoomFilters({ category, availability, onChange }) {
   return <Space wrap className="mb-3">
@@ -66,14 +67,10 @@ export default function RoomOccupancyLists({
     {
       title: unavailable ? 'Occupants still inside' : 'Occupants',
       key: 'occupants',
-      render: (_, room) => room.occupants?.length
-        ? <Space wrap size={[0, 4]}>{room.occupants.map(person => (
-            <Tag key={person.userId}>{person.userName}{person.resident_type === 'staff' && ' · Staff'}</Tag>
-          ))}</Space>
-        : room.occupied || 'None',
+      render: (_, room) => <RoomOccupants room={room} />,
     },
     ...(setRoomAvailability ? [{
-      title: 'Action', key: 'action', render: (_, room) => {
+      title: 'Action', key: 'action', fixed: 'right', render: (_, room) => {
         const label = room.availability === 'unavailable' ? 'Mark available' : 'Mark unavailable';
         return <Button size="small" aria-label={`${label}: room ${room.room_number}`}
           onClick={() => (onAvailabilityChange ?? setAvailabilityRoom)(room)}>{label}</Button>;

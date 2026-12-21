@@ -3,9 +3,10 @@ import ForgotPassword from './ForgotPassword';
 import AndroidAppDownloadButton from '../common/AndroidAppDownloadButton';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { User, Lock, ArrowRight } from 'lucide-react';
+import { User, Lock, ArrowRight, Lightbulb } from 'lucide-react';
 import { Button, Form, Input, Modal } from 'antd';
 import { message } from '../common/workspaceFeedback';
+import InfoNotice from '../common/InfoNotice';
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import { GoogleOutlined } from '@ant-design/icons';
 import { authAPI } from '../../services/api';
@@ -334,9 +335,14 @@ const Login = () => {
           </button>
 
           {/* Additional Info */}
-          <div className="mt-6 p-3 bg-blue-50 rounded-control border border-blue-200 text-center text-xs text-gray-600">
-            💡 <strong>Tip:</strong> You can use either your Username or Rollnumber to log in.
-          </div>
+          <InfoNotice
+            className="mt-6"
+            size="compact"
+            icon={<Lightbulb size={15} aria-hidden="true" />}
+            closeLabel="Dismiss tip"
+          >
+            <strong>Tip:</strong> You can use either your Username or Rollnumber to log in.
+          </InfoNotice>
           </>}
         </div>
       </main>

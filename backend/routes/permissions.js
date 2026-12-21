@@ -4,7 +4,9 @@ import { auth, authorize } from '../middleware/auth.js';
 import { User, Role } from '../models/index.js';
 import { PermissionHistory } from '../models/permissions.js';
 import { readPermissionPolicy, savePermissionPolicy } from '../services/permissions.js';
-import { SCREENS, ROLE_LABELS, normalizePermissionRole } from '../../shared/permissions.js';
+import { procurementInventories } from '../services/procurementAccess.js';
+import { signInState } from '../services/procurementSuppliers.js';
+import { SCREENS, ROLE_LABELS, normalizePermissionRole, can } from '../../shared/permissions.js';
 
 const router = express.Router();
 router.use(auth);
@@ -14,7 +16,13 @@ const endpoint = fn => async (req, res) => {
 };
 router.get('/mine', endpoint(async req => {
   const policy = await readPermissionPolicy();
-  return { tutorEmail: tutorMailEnabled(), revision: policy.revision, grants: { [req.user.role]: policy.grants[req.user.role] || {} }, role: req.user.role };
+  let procurement = [];
+  if (can(policy.grants, req.user.role, 'procurement')) {
+    try { procurement = await procurementInventories(req.user); }
+    catch (error) { console.error('Procurement navigation lookup failed:', error.message); }
+  }
+  const supplier = req.user.role === 'supplier' ? await signInState(req.user.userId) : null;
+  return { procurement, supplier, tutorEmail: tutorMailEnabled(), revision: policy.revision, grants: { [req.user.role]: policy.grants[req.user.role] || {} }, role: req.user.role };
 }));
 router.use(authorize(['admin']));
 router.get('/', endpoint(async () => {

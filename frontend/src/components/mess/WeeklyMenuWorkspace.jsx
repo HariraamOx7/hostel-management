@@ -1,3 +1,4 @@
+import { PermissionSidePanel } from '../common/PermissionControls';
 import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
 import { MessEmpty, MessPageHeader } from './MessPageDesign';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
@@ -261,7 +262,7 @@ export default function WeeklyMenuWorkspace({ initialTab = 'today' }) {
         <Field label="Reason for publishing"><Input aria-label="Reason for publishing" value={planDraft.reason} maxLength={500} onChange={e => setPlanDraft({ ...planDraft, reason: e.target.value })} /></Field>
       </>}
     </Modal>
-    <Modal permissionAction="edit" title={`Change ${override?.meal.slot.label || 'meal'} · ${date}`} open={!!override} confirmLoading={busy} onCancel={() => !busy && setOverride(null)}
+    <PermissionSidePanel permissionAction="edit" title={`Change ${override?.meal.slot.label || 'meal'} · ${date}`} open={!!override} confirmLoading={busy} onCancel={() => !busy && setOverride(null)}
       okText="Save for this date only" okButtonProps={{ disabled: !override?.reason.trim() }} onOk={() => run(() => menuPlanningAPI.override(planningHostelId, date, override.meal.slot_key,
         { ...override, meal: undefined, source_key: override.meal.source_key }), 'Date-specific change saved', () => setOverride(null))}>
       {override && <><Alert persistent type="info" title="The regular weekly plan continues after this date." />
@@ -272,7 +273,7 @@ export default function WeeklyMenuWorkspace({ initialTab = 'today' }) {
         {!!override.meal.ingredients.length && <Checkbox checked={override.clear_ingredients} onChange={e => setOverride({ ...override, clear_ingredients: e.target.checked })}>Clear ingredient suggestions for replacement dishes</Checkbox>}
         <Field label="Reason"><Input aria-label="Override reason" value={override.reason} maxLength={500} onChange={e => setOverride({ ...override, reason: e.target.value })} /></Field>
       </>}
-    </Modal>
+    </PermissionSidePanel>
     <Modal permissionAction="create" title={`Record consumption · ${consumption?.meal.slot.label || ''}`} open={!!consumption} width={850} onCancel={() => !busy && setConsumption(null)}
       confirmLoading={busy} okText="Review and confirm" onOk={submitConsumption} okButtonProps={{ disabled: !consumption?.reason.trim() || !consumption?.items.length }}>
       {consumption && <><Alert persistent type="info" showIcon title="Enter actual ingredient quantities" description="Suggestions use the expected student count. Adjust them to what the kitchen actually used. This records inventory consumption; student attendance and billing eligibility are managed separately." />

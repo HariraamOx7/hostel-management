@@ -5,11 +5,12 @@ import { Button, Drawer, Empty, Input, Menu } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { OVERSIGHT_ROLES } from '../../../../shared/roles.js';
 import { useAuth } from '../../context/AuthContext';
+import { PROCUREMENT_PAGES, procurementViewId } from '../procurement/procurementRoutes';
 import {
   Home, Building, Users, UserPlus, Bed, Calendar, FileText, Settings, Ruler,
   ChefHat, Receipt, DollarSign, CreditCard, Truck,
   ClipboardCheck, MessageCircle, AlertCircle, UserX, CalendarDays,
-  Package, Database, Coffee, ShoppingBag, BarChart2, Zap,
+  Package, Database, Coffee, ShoppingBag, ClipboardList, BarChart2, Zap,
   Clipboard, Cake, Search, LogOut, Activity, Building2, LayoutGrid, Shield, Smartphone, PanelLeftClose, PanelLeftOpen, DoorOpen
 } from 'lucide-react';
 
@@ -229,7 +230,7 @@ const MENU_STRUCTURE = {
 };
 
 
-const Sidebar = ({ currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, workspace, onCollapse }) => {
+const Sidebar = ({ currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, workspace, workspaceScope, onCollapse }) => {
   const { user, logout } = useAuth();
   const { can, policy } = usePermissions();
   const navigate = useNavigate();
@@ -257,13 +258,23 @@ const Sidebar = ({ currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, 
     const information = { title: 'Hostel information', items: Object.entries(HOSTEL_INFORMATION)
       .filter(([, { roles }]) => roles.includes(role) && user?.role !== 'admin')
       .map(([id, { label }]) => ({ id, label, icon: id === 'published-menu' ? ChefHat : CalendarDays })) };
-    return [...sections, information, notices].map(section => ({
+    const procurement = policy?.procurement?.some(row =>
+      user?.role !== 'admin' || role === 'admin' || (role === 'mess' && row.id === workspaceScope?.id));
+    // A supplier still being verified has no inventory yet, but can reach its profile.
+    const pending = role === 'supplier' && !procurement && Boolean(policy?.supplier);
+    const purchasing = (procurement || pending) && ['mess', 'admin', 'supplier'].includes(role)
+      ? [{ title: 'Purchasing', items: PROCUREMENT_PAGES[role].filter(([page]) => !pending || page === 'profile').map(([page, label]) => ({
+        id: procurementViewId(page), label, icon: page ? ClipboardList : ShoppingBag,
+        screens: [page==='reports'?'procurement-reports':page==='notifications'?'notifications':page==='reminders'?'procurement-approvals':page === 'profile' ? 'supplier-profile' : page === 'suppliers' ? 'procurement-suppliers' : ['opportunities','quotes'].includes(page) ? 'supplier-quotations' : ['invoices','payments'].includes(page) ? role==='supplier'?'supplier-finance':'procurement-finance' : page==='orders' ? role==='supplier'?'supplier-orders':role==='mess'?'procurement-orders':'procurement-approvals' : 'procurement'],
+      })) }]
+      : [];
+    return [...sections, ...purchasing, information, notices].map(section => ({
       ...section,
       items: section.items.filter(item => (!item.adminOnly || user?.role === 'admin')
         && (item.screens || [screenForView(item.id, role)]).some(screen => can(screen))
         && (!query || [item.label, ...(item.searchLabels || [])].some(label => label.toLowerCase().includes(query)))),
     })).filter(section => section.items.length);
-  }, [role, searchQuery, user?.role, can, policy?.tutorEmail]);
+  }, [role, searchQuery, user?.role, can, policy?.tutorEmail, policy?.procurement, workspaceScope?.id]);
 
   const items = filteredMenu.map(section => ({
     key: section.title, type: 'group', label: section.title,
@@ -296,7 +307,7 @@ const Sidebar = ({ currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, 
     'admin-reports/daily-rate': 'reports',
     'admin-reports/expenses': 'reports',
     'admin-reports/additional': 'reports',
-  }[currentView] || currentView;
+  }[currentView] || (/^procurement\/(requirements|suppliers|rounds|opportunities|orders|invoices)\//.test(currentView) ? currentView.split('/').slice(0, 2).join('/') : currentView);
 
   const navigation = (collapsed, mobile = false) => <>
     <div className="workspace-nav-controls">
@@ -312,7 +323,7 @@ const Sidebar = ({ currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, 
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No matching pages" />}
     </nav>
     <div className="workspace-sidebar-footer">
-      {role !== 'admin' && <Button type="text" block icon={<Smartphone size={18} />} aria-label="Download Mobile App"
+      {!['admin','supplier'].includes(role) && <Button type="text" block icon={<Smartphone size={18} />} aria-label="Download Mobile App"
         href={role === 'parent' ? '/download-mobile-app' : undefined}
         aria-current={currentView === 'download-mobile-app' ? 'page' : undefined}
         title={collapsed ? 'Download Mobile App' : undefined}

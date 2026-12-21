@@ -1,6 +1,7 @@
 import { Info } from 'lucide-react';
 import Panel from '../ui/Panel';
 import EmptyState from '../ui/EmptyState';
+import InfoNotice from './InfoNotice';
 
 const whole = new Intl.NumberFormat('en-IN');
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
@@ -42,9 +43,9 @@ export default function RateBreakdown({ breakdown, month }) {
       <span className="oversight-operator" aria-label="equals">=</span>
       <div className="oversight-equation-result"><span className="ui-step-label">Daily rate</span><strong>{rupees.format(breakdown.rate)}</strong></div>
     </div>
-    {breakdown.inProgress ? <p className="oversight-reason"><Info size={16} aria-hidden="true" />
-      This month is still open. Spending recorded so far is divided by the whole month's man-days, so the rate will rise as more expenses are recorded.</p>
-      : reason && <p className="oversight-reason"><Info size={16} aria-hidden="true" />{reason}</p>}
+    {breakdown.inProgress ? <InfoNotice size="compact" className="oversight-reason-notice" closeLabel="Dismiss rate note">
+      This month is still open. Spending recorded so far is divided by the whole month's man-days, so the rate will rise as more expenses are recorded.</InfoNotice>
+      : reason && <InfoNotice size="compact" className="oversight-reason-notice" closeLabel="Dismiss rate note">{reason}</InfoNotice>}
     <h3 className="oversight-subtitle">Spending in {formatMonth(month)}</h3>
     <ul className="oversight-bars" aria-label="Mess spending by type">
       {breakdown.expenses.map(row => <li key={row.name}>

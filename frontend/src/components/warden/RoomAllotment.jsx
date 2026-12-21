@@ -2,6 +2,7 @@ import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Checkbox, Empty, Input, Modal, Progress, Segmented, Select, Skeleton, Space, Tag } from 'antd';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import { ArrowRight, DoorOpen, RefreshCw, Search, Sparkles, Users } from 'lucide-react';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
@@ -156,9 +157,9 @@ function RoomAllotment() {
         <div className="allotment-workflow">
           <section className="allotment-panel allotment-panel-body" aria-labelledby="allotment-room-heading">
             <h2 id="allotment-room-heading"><span className="allotment-step" aria-hidden="true">1</span>Room Selection</h2>
-            {!loading && !loadError && <p className="allotment-helper" role="status">
+            {!loading && !loadError && <InfoNotice size="inline" role="status" className="my-3" closeLabel="Dismiss note">
               {freeBeds} {freeBeds === 1 ? 'bed' : 'beds'} free for {nouns}
-            </p>}
+            </InfoNotice>}
             <label className="allotment-label" htmlFor="allotment-target">Select target room</label>
             <Select id="allotment-target" aria-label="Target room" className="allotment-target"
               placeholder="Select a room" value={room?.id} onChange={selectRoom} options={roomOptions}
@@ -180,9 +181,9 @@ function RoomAllotment() {
               </div>
               <Input aria-label={`Search ${nouns} for allotment`} prefix={<Search size={15} aria-hidden="true" />}
                 placeholder="Filter by name or roll number" value={search} onChange={event => setSearch(event.target.value)} allowClear />
-              <p className="allotment-helper">{room
+              <InfoNotice size="inline" className="my-3" closeLabel="Dismiss note">{room
                 ? room.spacesLeft ? `Select up to ${room.spacesLeft} ${room.spacesLeft === 1 ? noun : nouns} for ${roomLabel}.` : `${roomLabel} is full.`
-                : `Select a room to start assigning ${nouns}.`}</p>
+                : `Select a room to start assigning ${nouns}.`}</InfoNotice>
               {loading && !students.length ? <Skeleton active paragraph={{ rows: 3 }} />
                 : visibleStudents.length ? <div className="allotment-student-grid">
                   {visibleStudents.map(student => {
@@ -209,7 +210,7 @@ function RoomAllotment() {
             {loading && !students.length ? <Skeleton active paragraph={{ rows: 3 }} />
               : students.length ? <ul className="allotment-waiting-list" aria-label={staffMode ? 'Staff without rooms' : 'Students without rooms'} tabIndex={0}>
                 {students.map(student => <li key={student.userId}><span>{student.userName}</span><small>{student.roll_number}</small></li>)}
-              </ul> : !loadError && <p className="allotment-helper">No {nouns} are waiting for a room.</p>}
+              </ul> : !loadError && <InfoNotice size="inline" className="my-3" closeLabel="Dismiss note">No {nouns} are waiting for a room.</InfoNotice>}
           </div>
         </aside>
       </div>

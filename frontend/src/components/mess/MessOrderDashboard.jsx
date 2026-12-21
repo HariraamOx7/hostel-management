@@ -12,6 +12,7 @@ import { MessPageHeader } from './MessPageDesign';
 import { PermissionButton, PermissionModal } from '../common/PermissionControls';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
+import InfoNotice from '../common/InfoNotice';
 
 const { Text } = Typography;
 const columns = [
@@ -103,7 +104,11 @@ export default function MessOrderDashboard() {
         <WorkspaceTableSummary entries={[
           ['Students', summary.student_count], ['Food entries', summary.rows.length], ['Total quantity', summary.quantity],
         ]} />
-        <p className="mess-table-note">Each food’s student count is unique. A student with both an order and a mess-recorded extra counts once. Cancelled orders are excluded.</p>
+        <div className="px-3.5 py-2.5">
+          <InfoNotice size="inline" closeLabel="Dismiss note">
+            Each food’s student count is unique. A student with both an order and a mess-recorded extra counts once. Cancelled orders are excluded.
+          </InfoNotice>
+        </div>
         <Table rowKey="key" dataSource={summary.rows} columns={columns} loading={loading} pagination={{ pageSize: 12 }} scroll={{ x: 880 }} locale={{ emptyText: 'No additional food selections for these filters.' }} />
       </section>
       <Drawer title="Manage additional food orders" size="large" open={manageOrdersOpen} destroyOnHidden

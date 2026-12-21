@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Table, Button, Select, Input, Space, Typography, Tag } from 'antd';
 import { message } from '../common/workspaceFeedback';
+import InfoNotice from '../common/InfoNotice';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Download } from 'lucide-react';
 import { messAPI } from '../../services/api';
@@ -115,14 +116,14 @@ const GroceryManagement = () => {
         </Space>
       }
     >
-      <div className="mb-4 rounded-control border border-blue-100 bg-blue-50 p-3">
-        <Text className="text-xs text-blue-700">Excel reference for grocery item sheets: {requiredImportColumns.map((column) => column.label).join(', ')}</Text>
+      <InfoNotice size="compact" className="mb-4" closeLabel="Dismiss Excel reference">
+        <div>Excel reference for grocery item sheets: {requiredImportColumns.map((column) => column.label).join(', ')}</div>
         <div className="flex flex-wrap gap-2 mt-2">
           {requiredImportColumns.map((column) => (
             <Tag key={column.key} color="blue">{column.label}</Tag>
           ))}
         </div>
-      </div>
+      </InfoNotice>
       <Space style={{ marginBottom: 16 }}>
         <Select
           placeholder="Filter by category"

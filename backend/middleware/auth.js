@@ -50,6 +50,9 @@ export const auth = async (req, res, next) => {
     }
 
     const resolvedRole = roleFromUser || roleFromToken;
+    if (resolvedRole === 'supplier' && !/^\/api\/(?:procurement\/|notifications(?:[/?]|$)|permissions\/mine(?:[?]|$)|auth\/(?:profile|change-password)(?:[?]|$))/.test(req.originalUrl)) {
+      return res.status(403).json({ message: 'This page is unavailable for supplier accounts.' });
+    }
     req.mobileSession = decoded.mobile === true;
     if (isMobileOnlyRole(resolvedRole)) {
       if (!req.mobileSession || isBrowserRequest(req) || !allowedMobileAccountPath(resolvedRole, req.originalUrl)) {

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Button, Input, Select, Table, Typography } from 'antd';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
+import InfoNotice from '../common/InfoNotice';
 
 const { Text } = Typography;
 export default function StudentMealSelection({ students, selectedIds, onChange, disabled, loading }) {
@@ -42,6 +43,6 @@ export default function StudentMealSelection({ students, selectedIds, onChange, 
       columns={[{ title:'Roll Number',dataIndex:'roll_number',render:value => value || 'Not supplied' },
         {title:'Student Name',dataIndex:'userName'}, {title:'College',dataIndex:'college',render:value => value?.toUpperCase() || '—'}]} />
     </div>
-    <Text type="secondary" className="ssm-selection-note">Selections are kept when searching, filtering, or changing pages.</Text>
+    <InfoNotice size="inline" className="mt-2" closeLabel="Dismiss selection note">Selections are kept when searching, filtering, or changing pages.</InfoNotice>
   </section>;
 }

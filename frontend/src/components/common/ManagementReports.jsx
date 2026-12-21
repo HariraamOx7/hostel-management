@@ -1,5 +1,7 @@
+import ProcurementReports from '../procurement/ProcurementReports';
 import React, { useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Select, Space, Spin, Table, Tabs, Typography } from 'antd';
+import { Button, Card, Form, Input, Select, Space, Spin, Table, Tabs, Typography } from 'antd';
+import Alert from './WorkspaceAlert';
 import { managementReports } from '../../../../shared/managementReports.js';
 import api from '../../services/api';
 import { usePermissions } from '../../context/PermissionContext';
@@ -9,6 +11,8 @@ import ReportPreview from './ReportPreview';
 const errorText = error => error.response?.data?.message || 'Unable to load the report. Try again.';
 
 export default function ManagementReports() {
+  const {can,policy}=usePermissions();
+  const procurement=can('procurement-reports') && (policy?.procurement||[]).length>0;
   const [active, setActive] = useState('students');
   const [scope, setScope] = useState(null);
   const [error, setError] = useState('');
@@ -23,8 +27,8 @@ export default function ManagementReports() {
     {error && <Alert showIcon type="error" message={error} />}
     {!scope && !error && <Spin />}
     {scope && <Card>
-      <Tabs activeKey={active} onChange={setActive} items={managementReports.map(report => ({ key: report.id, label: report.title }))} />
-      <Report key={active} config={managementReports.find(item => item.id === active)} scope={scope} />
+      <Tabs activeKey={active} onChange={setActive} items={[...managementReports.map(report => ({ key: report.id, label: report.title })),...(procurement?[{key:'procurement',label:'Procurement'}]:[])]} />
+      {active==='procurement'?<ProcurementReports inventories={policy.procurement}/>:<Report key={active} config={managementReports.find(item => item.id === active)} scope={scope} />}
     </Card>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, Button, Space, Modal, Input, Form, InputNumber, Table, Select, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -135,7 +136,7 @@ export default function ManageRoomTypes({ active = true }) {
           <Button size="small" danger aria-label={`Delete room type ${type.name}`} disabled={actionsDisabled} onClick={() => deleteRoomType(type)}>Delete</Button>
         </Space> },
       ]} />
-    <Modal title={editingId ? 'Edit Room Type' : 'Add Room Type'} open={isModalOpen} onCancel={() => setIsModalOpen(false)}
+    <SidePanel title={editingId ? 'Edit Room Type' : 'Add Room Type'} open={isModalOpen} onCancel={() => setIsModalOpen(false)}
       onOk={() => form.submit()} okText={editingId ? 'Save changes' : 'Add room type'} confirmLoading={saving} forceRender
       cancelButtonProps={{ disabled: saving }} closable={!saving} keyboard={!saving} mask={{ closable: !saving }}>
       <Form form={form} name="admin-room-type" layout="vertical" onFinish={saveRoomType} disabled={saving}>
@@ -152,6 +153,6 @@ export default function ManageRoomTypes({ active = true }) {
           <Input.TextArea rows={3} />
         </Form.Item>
       </Form>
-    </Modal>
+    </SidePanel>
   </Card>;
 }

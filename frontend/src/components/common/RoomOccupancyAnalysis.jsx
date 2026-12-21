@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Button, Card, Empty, Input, Modal, Progress, Select, Space, Table, Tabs, Tag, Typography,
+  Button, Card, Checkbox, Empty, Pagination, Progress, Select, Space, Table, Tabs, Tag, Typography, Descriptions, Skeleton,
 } from 'antd';
 import Alert from './WorkspaceAlert';
 import { Bar, Doughnut } from 'react-chartjs-2';
-import { BedDouble, DoorOpen, Eye, Layers, Search, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, BedDouble, DoorOpen, Eye, Layers, UserPlus, Users } from 'lucide-react';
+import SidePanel from './SidePanel';
 import RoomAvailabilityModal, { RoomStatusBadges } from './RoomAvailabilityModal';
 import RoomCategoryBar from './RoomCategoryBar';
-import RoomOccupancyLists, { OccupancyRoomFilters } from './RoomOccupancyLists';
+import RoomOccupants from './RoomOccupants';
+import OccupancyDrillFilters, { emptyDrillFilters } from './OccupancyDrillFilters';
+import RoomOccupancyLists from './RoomOccupancyLists';
 import AssignResidentToRoomModal from './AssignResidentToRoomModal';
 
 const { Text } = Typography;
@@ -94,6 +97,8 @@ const RoomOccupancyAnalysis = ({
 }) => {
   const [availabilityRoom, setAvailabilityRoom] = useState(null);
   const [assignmentRoom, setAssignmentRoom] = useState(null);
+  const [inspectedRoom, setInspectedRoom] = useState(null);
+  const [roomActionBusy, setRoomActionBusy] = useState(false);
   const [selectedRoomIds, setSelectedRoomIds] = useState([]);
   const [listRevision, setListRevision] = useState(0);
   const [activeTab, setActiveTab] = useState(null);
@@ -108,15 +113,17 @@ const RoomOccupancyAnalysis = ({
   const [drillLoading, setDrillLoading] = useState(false);
   const [drillError, setDrillError] = useState('');
   const [drillRooms, setDrillRooms] = useState([]);
+  const [compactDrill, setCompactDrill] = useState(() => window.innerWidth < 900);
+  const [drillPage, setDrillPage] = useState(1);
+  useEffect(() => {
+    const resize = () => setCompactDrill(window.innerWidth < 900);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
   const drillRequest = useRef(0);
-  const [drillFilters, setDrillFilters] = useState({
-    hostel_id: 'all',
-    room_type_id: 'all',
-    status: 'all',
-    search: '',
-    category: 'all',
-    availability: 'all',
-  });
+  const searchTimer = useRef(null);
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  const [drillFilters, setDrillFilters] = useState(emptyDrillFilters);
 
   const activeHostelFilter = showHostelBreakdown && byHostel.length > 1 ? selectedHostelId : 'all';
 
@@ -225,8 +232,10 @@ const RoomOccupancyAnalysis = ({
 
   const loadDrillDown = useCallback(async (filters) => {
     if (!fetchRoomDetails) return;
+    clearTimeout(searchTimer.current);
     const request = ++drillRequest.current;
     setSelectedRoomIds([]);
+    setDrillPage(1);
     setDrillRooms([]);
     setDrillLoading(true);
     setDrillError('');
@@ -253,17 +262,24 @@ const RoomOccupancyAnalysis = ({
   const openDrillDown = (overrides = {}) => {
     if (!fetchRoomDetails) return;
     const next = {
+      ...emptyDrillFilters,
       hostel_id: activeHostelFilter,
-      room_type_id: 'all',
-      status: 'all',
-      search: '',
-      category: 'all',
-      availability: 'all',
       ...overrides,
     };
     setDrillFilters(next);
+    setInspectedRoom(null);
     setDrillOpen(true);
     loadDrillDown(next);
+  };
+
+  const changeDrillFilters = (values) => {
+    const next = { ...drillFilters, ...values };
+    setDrillFilters(next);
+    clearTimeout(searchTimer.current);
+    // Wait for a pause in typing; menus and Clear apply at once.
+    const typing = Object.keys(values).length === 1 && values.search;
+    if (typing) searchTimer.current = setTimeout(() => loadDrillDown(next), 350);
+    else loadDrillDown(next);
   };
 
   const refreshRooms = async () => {
@@ -387,54 +403,37 @@ const RoomOccupancyAnalysis = ({
   ];
 
   const detailColumns = [
-    { title: 'Room #', dataIndex: 'room_number', key: 'room_number', render: (v) => <Text strong>{v}</Text> },
-    ...(showHostelBreakdown ? [{ title: 'Hostel', dataIndex: 'hostelName', key: 'hostelName' }] : []),
-    { title: 'Room type', dataIndex: 'roomTypeName', key: 'roomTypeName' },
     {
-      title: 'Status',
-      dataIndex: 'status',
-      key: 'status',
-      render: (st, row) => (
-        <span className="inline-flex flex-wrap items-center gap-1">
-          {st !== 'unavailable' && <Tag color={statusTagColor[st] || 'default'}>{statusLabel[st] || st}</Tag>}
-          <RoomStatusBadges room={row} />
-        </span>
+      title: 'Room',
+      dataIndex: 'room_number',
+      key: 'room_number',
+      render: (number, row) => (
+        <div className="room-cell">
+          <Button type="link" size="small" onClick={() => setInspectedRoom(row)}>{number}</Button>
+          <span className="room-cell-meta">{[showHostelBreakdown && row.hostelName, row.roomTypeName].filter(Boolean).join(' · ')}</span>
+        </div>
       ),
     },
     {
       title: 'Occupancy',
-      key: 'occupancy',
-      render: (_, row) => (
-        <span>
-          {row.occupied} / {row.capacity} <Text type="secondary">({row.categoryOpenSlots ?? row.openSlots} open)</Text>
-        </span>
+      dataIndex: 'status',
+      key: 'status',
+      render: (st, row) => (
+        <div className="room-cell">
+          <span className="room-cell-status">
+            {st !== 'unavailable' && <Tag color={statusTagColor[st] || 'default'}>{statusLabel[st] || st}</Tag>}
+            <RoomStatusBadges room={row} />
+          </span>
+          <span className="room-cell-meta">{row.occupied} / {row.capacity} beds · {row.categoryOpenSlots ?? row.openSlots} open</span>
+        </div>
       ),
     },
-    {
-      title: 'Occupants',
-      key: 'occupants',
-      width: 320,
-      render: (_, row) =>
-        row.occupants?.length
-          ? <ul className="m-0 min-w-[210px] max-w-[380px] list-none divide-y divide-slate-100 p-0">
-              {row.occupants.map(person => (
-                <li key={person.userId} className="break-words py-1.5">
-                  <Text strong className="block">{person.userName}</Text>
-                  {(person.roll_number || person.resident_type === 'staff') && (
-                    <span className="block text-sm text-slate-600">
-                      {[person.resident_type === 'staff' && 'Staff', person.roll_number].filter(Boolean).join(' · ')}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          : <Text type="secondary">{row.occupied ? `${row.occupied} recorded` : 'None'}</Text>,
-    },
+    { title: 'Occupants', key: 'occupants', render: (_, row) => <RoomOccupants room={row} /> },
     ...(setRoomAvailability || assignment ? [{
       title: 'Action',
       key: 'availability',
       fixed: 'right',
-      render: (_, row) => <Space size="small" wrap>
+      render: (_, row) => <Space size="small">
         {assignment && Object.values(row.openSlotsByResident ?? {}).some(slots => slots > 0) &&
           <Button size="small" icon={<UserPlus size={14} />} aria-label={`Assign a resident to room ${row.room_number}`}
             onClick={() => setAssignmentRoom(row)}>Assign</Button>}
@@ -679,81 +678,44 @@ const RoomOccupancyAnalysis = ({
         />
       )}
 
-      <Modal
+      <SidePanel className="occupancy-side-panel"
         title={
           <div className="flex items-center gap-2">
             <BedDouble size={18} className="text-blue-600" />
-            <span>Room Occupancy Details</span>
+            <span>{inspectedRoom ? `Room ${inspectedRoom.room_number}` : assignmentRoom || availabilityRoom ? 'Room management' : 'Room Occupancy Details'}</span>
           </div>
         }
         open={drillOpen}
-        onCancel={() => setDrillOpen(false)}
+        closable={!roomActionBusy}
+        onCancel={() => { clearTimeout(searchTimer.current); setDrillOpen(false); setInspectedRoom(null); setAssignmentRoom(null); setAvailabilityRoom(null); }}
         footer={null}
-        width={1320}
+        width={1200}
       >
-        <OccupancyRoomFilters category={drillFilters.category} availability={drillFilters.availability}
-          onChange={values => {
-            const next = { ...drillFilters, ...values };
-            setDrillFilters(next);
-            loadDrillDown(next);
-          }} />
-        <div className="flex flex-wrap gap-2 mb-4">
-          {showHostelBreakdown && byHostel.length > 1 && (
-            <Select
-              aria-label="Drill-down hostel filter"
-              value={drillFilters.hostel_id}
-              onChange={(val) => {
-                const next = { ...drillFilters, hostel_id: val, room_type_id: 'all' };
-                setDrillFilters(next);
-                loadDrillDown(next);
-              }}
-              style={{ minWidth: 160 }}
-              options={[
-                { value: 'all', label: 'All Hostels' },
-                ...byHostel.map((h) => ({ value: String(h.hostelId), label: h.hostelName })),
-              ]}
-            />
-          )}
-          <Select
-            aria-label="Drill-down room type filter"
-            value={drillFilters.room_type_id}
-            onChange={(val) => {
-              const next = { ...drillFilters, room_type_id: val };
-              setDrillFilters(next);
-              loadDrillDown(next);
-            }}
-            style={{ minWidth: 170 }}
-            options={[{ value: 'all', label: 'All Room Types' }, ...typeOptions]}
-          />
-          <Select
-            aria-label="Drill-down status filter"
-            value={drillFilters.status}
-            onChange={(val) => {
-              const next = { ...drillFilters, status: val };
-              setDrillFilters(next);
-              loadDrillDown(next);
-            }}
-            style={{ minWidth: 155 }}
-            options={[
-              { value: 'all', label: 'All Statuses' },
-              { value: 'full', label: 'Full' },
-              { value: 'partial', label: 'Partially Occupied' },
-              { value: 'empty', label: 'Empty' },
-              { value: 'available', label: 'Has Vacancy' },
-              { value: 'unavailable', label: 'Unavailable' },
-            ]}
-          />
-          <Input
-            aria-label="Search room number"
-            placeholder="Search room #"
-            prefix={<Search size={14} />}
-            value={drillFilters.search}
-            onChange={(e) => setDrillFilters({ ...drillFilters, search: e.target.value })}
-            onPressEnter={() => loadDrillDown(drillFilters)}
-            style={{ width: 160 }}
-          />
-          <Button type="primary" onClick={() => loadDrillDown(drillFilters)}>Apply</Button>
-        </div>
+        {(inspectedRoom || assignmentRoom || availabilityRoom) && <Button className="mb-4" disabled={roomActionBusy} icon={<ArrowLeft size={16}/>}
+          onClick={() => { if (assignmentRoom || availabilityRoom) { setAssignmentRoom(null); setAvailabilityRoom(null); } else setInspectedRoom(null); }}>Back to {inspectedRoom && (assignmentRoom || availabilityRoom) ? 'room details' : 'room list'}</Button>}
+        {inspectedRoom && !assignmentRoom && !availabilityRoom && <div className="workspace-side-panel-embedded">
+          <Descriptions bordered column={{ xs: 1, sm: 2 }} items={[
+            { key: 'hostel', label: 'Hostel', children: inspectedRoom.hostelName || 'Assigned hostel' },
+            { key: 'type', label: 'Room type', children: inspectedRoom.roomTypeName },
+            { key: 'capacity', label: 'Capacity', children: inspectedRoom.capacity },
+            { key: 'occupied', label: 'Occupied', children: inspectedRoom.occupied },
+            { key: 'status', label: 'Status', children: <><Tag color={statusTagColor[inspectedRoom.status]}>{statusLabel[inspectedRoom.status] || inspectedRoom.status}</Tag><RoomStatusBadges room={inspectedRoom}/></> },
+          ]}/>
+          <Progress percent={inspectedRoom.capacity ? Math.round(inspectedRoom.occupied / inspectedRoom.capacity * 100) : 0} />
+          <h3>Residents</h3>
+          {inspectedRoom.occupants?.length ? inspectedRoom.occupants.map(person => <Card size="small" key={person.userId}><Text strong>{person.userName}</Text><br/><Text type="secondary">{[person.roll_number, person.resident_type === 'staff' && 'Staff'].filter(Boolean).join(' · ')}</Text></Card>) : <Text type="secondary">{inspectedRoom.occupied ? `${inspectedRoom.occupied} occupants recorded` : 'No residents assigned'}</Text>}
+          <Space wrap>{assignment && Object.values(inspectedRoom.openSlotsByResident ?? {}).some(slots => slots > 0) && <Button type="primary" onClick={() => setAssignmentRoom(inspectedRoom)}>Assign resident</Button>}
+            {setRoomAvailability && <Button onClick={() => setAvailabilityRoom(inspectedRoom)}>{inspectedRoom.availability === 'unavailable' ? 'Mark available' : 'Mark unavailable'}</Button>}</Space>
+        </div>}
+        {drillOpen && assignmentRoom && assignment && <AssignResidentToRoomModal embedded onBusyChange={setRoomActionBusy} room={assignmentRoom} assignment={assignment}
+          onClose={() => setAssignmentRoom(null)} onAssigned={async () => { setAssignmentRoom(null); setInspectedRoom(null); await refreshRooms(); }} />}
+        {drillOpen && availabilityRoom && setRoomAvailability && <RoomAvailabilityModal embedded onBusyChange={setRoomActionBusy} open room={availabilityRoom} setAvailability={setRoomAvailability}
+          onClose={() => setAvailabilityRoom(null)} onChanged={async () => { setInspectedRoom(null); await refreshRooms(); }} />}
+        <div hidden={Boolean(inspectedRoom || assignmentRoom || availabilityRoom)}>
+        <OccupancyDrillFilters filters={drillFilters} typeOptions={typeOptions} rooms={drillRooms}
+          hostelOptions={showHostelBreakdown ? byHostel.map((h) => ({ value: String(h.hostelId), label: h.hostelName })) : []}
+          loading={drillLoading} failed={Boolean(drillError)}
+          onChange={changeDrillFilters} onSearchNow={() => loadDrillDown(drillFilters)} />
 
         {drillError && <Alert type="error" showIcon title={drillError} className="mb-3" />}
         {setRoomCategories && (
@@ -761,7 +723,26 @@ const RoomOccupancyAnalysis = ({
             onClear={() => setSelectedRoomIds([])}
             onChanged={refreshRooms} />
         )}
-        <Table
+        {compactDrill ? <div className="occupancy-compact-list">
+          {drillLoading ? <Skeleton active paragraph={{rows:4}}/> : !drillRooms.length ? <Empty description="No rooms match these filters."/> :
+            drillRooms.slice((drillPage - 1) * 10, drillPage * 10).map(room => <article className="occupancy-compact-room" key={room.id}>
+              <div className="occupancy-compact-room-heading">
+                {setRoomCategories && <Checkbox aria-label={`Select room ${room.room_number}`} checked={selectedRoomIds.includes(room.id)}
+                  onChange={event=>setSelectedRoomIds(current=>event.target.checked?[...current,room.id]:current.filter(id=>id!==room.id))}/>}
+                <div><Button type="link" onClick={()=>setInspectedRoom(room)}>Room {room.room_number}</Button>
+                  <small>{[room.hostelName, room.floorLabel, room.roomTypeName].filter(Boolean).join(' · ')}</small></div>
+                <span>{room.status !== 'unavailable' && <Tag color={statusTagColor[room.status]}>{statusLabel[room.status] || room.status}</Tag>}<RoomStatusBadges room={room}/></span>
+              </div>
+              <div className="occupancy-compact-progress"><Progress percent={room.capacity ? Math.round(room.occupied / room.capacity * 100) : 0} showInfo={false}/>
+                <span>{room.occupied} / {room.capacity} occupied · {room.categoryOpenSlots ?? room.openSlots ?? 0} open</span></div>
+              <div className="occupancy-compact-foot">
+                <Button onClick={()=>setInspectedRoom(room)}>View details</Button>
+                {assignment && Object.values(room.openSlotsByResident ?? {}).some(slots => slots > 0) && <Button aria-label={`Assign a resident to room ${room.room_number}`} onClick={()=>setAssignmentRoom(room)}>Assign</Button>}
+                {setRoomAvailability && <Button onClick={()=>setAvailabilityRoom(room)} aria-label={`${room.availability === 'unavailable' ? 'Mark available' : 'Mark unavailable'}: room ${room.room_number}`}>{room.availability === 'unavailable' ? 'Mark available' : 'Mark unavailable'}</Button>}
+              </div>
+            </article>)}
+          {drillRooms.length > 10 && <Pagination current={drillPage} pageSize={10} total={drillRooms.length} onChange={setDrillPage} showSizeChanger={false} size="small"/>}
+        </div> : <Table
           rowSelection={setRoomCategories ? { selectedRowKeys: selectedRoomIds, onChange: setSelectedRoomIds } : undefined}
           size="small"
           loading={drillLoading}
@@ -770,14 +751,15 @@ const RoomOccupancyAnalysis = ({
           columns={detailColumns}
           pagination={{ pageSize: 10, showSizeChanger: false }}
           scroll={{ x: 'max-content', y: 'min(58vh, 620px)' }}
-        />
-      </Modal>
-      {assignmentRoom && assignment && <AssignResidentToRoomModal room={assignmentRoom} assignment={assignment}
+        />}
+        </div>
+      </SidePanel>
+      {!drillOpen && assignmentRoom && assignment && <AssignResidentToRoomModal room={assignmentRoom} assignment={assignment}
         onClose={() => setAssignmentRoom(null)} onAssigned={async () => {
           setAssignmentRoom(null);
           await refreshRooms();
         }} />}
-      {setRoomAvailability && (
+      {!drillOpen && setRoomAvailability && (
         <RoomAvailabilityModal open={Boolean(availabilityRoom)} room={availabilityRoom} setAvailability={setRoomAvailability}
           onClose={() => setAvailabilityRoom(null)}
           onChanged={refreshRooms} />

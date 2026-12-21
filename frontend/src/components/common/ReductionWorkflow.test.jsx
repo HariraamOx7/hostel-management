@@ -18,6 +18,7 @@ vi.mock('antd',async importOriginal=>{
     Select:({options,value,onChange,'aria-label':label})=><select aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>,
     Button:({children,onClick,disabled,htmlType,'aria-label':label})=><button type={htmlType||'button'} onClick={onClick} disabled={disabled} aria-label={label}>{children}</button>,
     Modal:({open,children,title,footer,onOk,okText})=>open?<div role="dialog">{title}{children}{footer}{onOk&&<button onClick={onOk}>{okText}</button>}</div>:null,
+    Drawer:({open,children,title,footer})=>open?<div role="dialog">{title}{children}{footer}</div>:null,
     Table:({dataSource,columns})=><table><tbody>{dataSource.map(row=><tr key={row.id}>{columns.map(col=><td key={col.key}>{col.render?col.render(null,row):row[col.dataIndex]}</td>)}</tr>)}</tbody></table>
   };
 });
@@ -38,9 +39,9 @@ it('admin reviews requests across hostels and approves directly',async()=>{
   expect(screen.getByLabelText('Hostel filter')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Review request #12'}));
   expect(screen.getByText('Supporting document available')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'Approve date range'}));
+  fireEvent.click(screen.getByRole('button',{name:'Approve & next'}));
   expect(screen.getByText(/Attendance will become Absent/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'Confirm decision'}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm & next'}));
   await waitFor(()=>expect(mocks.decide).toHaveBeenCalledWith('admin',12,{action:'approve',remarks:''}));
 });
 it('warden review has no all-hostel switch and rejection requires remarks',async()=>{

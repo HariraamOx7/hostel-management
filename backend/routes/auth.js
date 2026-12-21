@@ -10,7 +10,9 @@ import {
   googlePrepare,
   googleExchange,
   changePassword,
-  completeStudentActivation
+  completeStudentActivation,
+  supplierLogin,
+  completeSupplierSetup
 } from '../controllers/authController.js'; // Added .js extension
 import { auth } from '../middleware/auth.js'; // Added .js extension
 import { requireNativeRequest } from '../services/mobileAccess.js';
@@ -38,6 +40,8 @@ const signIn = (req, res) => isParentSignIn(req) ? parentPhoneLogin(req, res) : 
 router.post('/login', loginLimiter, limitParentSignIn, signIn);
 router.post('/mobile/login', requireNativeRequest, loginLimiter, limitParentSignIn, signIn);
 router.post('/complete-student-activation', resetLimiter, completeStudentActivation);
+router.post('/supplier-login', loginLimiter, supplierLogin);
+router.post('/complete-supplier-setup', resetLimiter, completeSupplierSetup);
 router.get('/profile', auth, getProfile);
 router.post('/google/prepare', loginLimiter, googlePrepare);
 router.post('/google/exchange', loginLimiter, googleExchange);

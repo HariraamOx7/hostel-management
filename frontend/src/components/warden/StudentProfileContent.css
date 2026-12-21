@@ -103,9 +103,9 @@
 .warden-profile-activity .ant-tag { align-self: flex-start; margin-inline-end: 0; }
 
 @media (min-width: 821px) and (min-height: 620px) {
-  .warden-student-profile-modal .ant-modal-container { display: flex; flex-direction: column; height: min(88dvh, 850px); }
-  .warden-student-profile-modal :is(.ant-modal-header, .ant-modal-footer) { flex-shrink: 0; }
-  .warden-student-profile-modal .ant-modal-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .warden-student-profile-modal .ant-drawer-content { display: flex; flex-direction: column; height: 100%; }
+  .warden-student-profile-modal :is(.ant-drawer-header, .ant-drawer-footer) { flex-shrink: 0; }
+  .warden-student-profile-modal .ant-drawer-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   .warden-student-profile-modal .warden-profile-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .warden-profile-column:first-child { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; min-height: 0; }
   .warden-profile-column:first-child > .warden-panel { display: flex; flex-direction: column; min-height: 0; }

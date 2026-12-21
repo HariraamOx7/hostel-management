@@ -4,6 +4,7 @@ import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, Input, Select, Space, Table, Tag, Typography } from 'antd';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
 import SelectionOptions from '../common/SelectionOptions';
 import { Search } from 'lucide-react';
@@ -116,7 +117,7 @@ export default function AttendanceRecords() {
             <Button permissionAction="edit" danger disabled={needsHostel||saving||loading||!!loadError||!editable.length} onClick={()=>markAll('A')}>Absent all</Button></Space>
           <Button permissionAction="edit" type="primary" loading={saving} disabled={saving||loading||!!loadError||!Object.keys(changes).length} onClick={()=>save(Object.entries(changes).map(([student_id,status])=>({student_id:Number(student_id),status})))}>Save attendance ({Object.keys(changes).length})</Button>
         </div>
-        <Typography.Paragraph type="secondary" style={{margin:0}}>Present all and Absent all select the entire roster, including students hidden by search or pagination. Adjust individual students, then click Save attendance to confirm. Approved reduction entries stay locked.</Typography.Paragraph>
+        <InfoNotice size="inline" closeLabel="Dismiss bulk action help">Present all and Absent all select the entire roster, including students hidden by search or pagination. Adjust individual students, then click Save attendance to confirm. Approved reduction entries stay locked.</InfoNotice>
       </div>}
       </div>
       <div className="workspace-data-note">{students.length} enrolled students · {rows.length} recorded student-days</div>

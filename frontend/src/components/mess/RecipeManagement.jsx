@@ -163,7 +163,7 @@ const RecipeManagement = () => {
             <TextArea rows={2} placeholder="Brief instructions..." />
           </Form.Item>
 
-          <Alert persistent type="info" showIcon closable={false} title="Ingredient quantities per serving"
+          <Alert persistent type="info" showIcon title="Ingredient quantities per serving"
             description="Enter the quantity for one serving. The system uses these amounts to calculate larger batches." />
 
           <Form.List name="items">

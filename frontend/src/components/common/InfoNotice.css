@@ -1,0 +1,258 @@
+/* Shared dismissible helper, narration, and info surface.
+   Used by InfoNotice and echoed by WorkspaceAlert so every notice shares
+   one border, tint, radius, spacing, and top-right dismiss affordance. */
+
+.info-notice {
+  --notice-fg: var(--c-info, #1d4ed8);
+  --notice-bg: var(--c-info-bg, #eff6ff);
+  --notice-border: var(--c-info-border, #bfdbfe);
+  --notice-body: var(--c-text, #1e293b);
+  --notice-hover: color-mix(in srgb, var(--notice-fg) 10%, transparent);
+
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 40px 12px 14px;
+  border: 1px solid var(--notice-border);
+  border-radius: var(--ui-radius-control, 10px);
+  background: var(--notice-bg);
+  color: var(--notice-body);
+  font-size: var(--text-sm, 13px);
+  line-height: 1.5;
+  text-align: left;
+  transition: opacity var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(.2, .8, .2, 1));
+}
+
+.info-notice-info {
+  --notice-fg: var(--c-info, #1d4ed8);
+  --notice-bg: var(--c-info-bg, #eff6ff);
+  --notice-border: var(--c-info-border, #bfdbfe);
+}
+
+.info-notice-warning {
+  --notice-fg: var(--c-warning, #9a5b00);
+  --notice-bg: var(--c-warning-bg, #fffaeb);
+  --notice-border: var(--c-warning-border, #f5d48f);
+}
+
+.info-notice-success {
+  --notice-fg: var(--c-success, #067647);
+  --notice-bg: var(--c-success-bg, #ecfdf3);
+  --notice-border: var(--c-success-border, #abefc6);
+}
+
+.info-notice-danger {
+  --notice-fg: var(--c-danger, #b42318);
+  --notice-bg: var(--c-danger-bg, #fef3f2);
+  --notice-border: var(--c-danger-border, #f4c7c3);
+}
+
+.info-notice-neutral {
+  --notice-fg: var(--c-muted, #475569);
+  --notice-bg: var(--c-panel, #f8fafc);
+  --notice-border: var(--c-border, #e2e8f0);
+}
+
+/* Density variants */
+.info-notice-compact {
+  gap: 8px;
+  padding: 9px 36px 9px 11px;
+  border-radius: var(--ui-radius-compact, 8px);
+  font-size: var(--text-xs, 12px);
+  line-height: 1.45;
+}
+
+.info-notice-inline {
+  gap: 8px;
+  padding: 6px 32px 6px 10px;
+  border-radius: var(--ui-radius-compact, 8px);
+  font-size: var(--text-xs, 12px);
+  line-height: 1.45;
+}
+
+.info-notice-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  color: var(--notice-fg);
+}
+
+.info-notice-compact .info-notice-icon,
+.info-notice-inline .info-notice-icon {
+  margin-top: 1px;
+}
+
+.info-notice-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.info-notice-title {
+  margin: 0 0 2px;
+  color: var(--notice-fg);
+  font-size: inherit;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.info-notice-title:last-child {
+  margin-bottom: 0;
+}
+
+.info-notice-body {
+  color: var(--notice-body);
+  overflow-wrap: anywhere;
+}
+
+.info-notice-body > p {
+  margin: 0;
+}
+
+.info-notice-body > p + p {
+  margin-top: 4px;
+}
+
+.info-notice-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.info-notice-inline .info-notice-action {
+  margin-top: 4px;
+}
+
+/* Always anchored to the top-right corner */
+.info-notice-close,
+.workspace-alert.ant-alert .ant-alert-close-icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--ui-radius-compact, 6px);
+  background: transparent;
+  color: var(--notice-fg, var(--c-muted, #475569));
+  cursor: pointer;
+  line-height: 1;
+  transition: background-color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(.2, .8, .2, 1)),
+    color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(.2, .8, .2, 1));
+}
+
+.info-notice-compact .info-notice-close {
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+}
+
+.info-notice-inline .info-notice-close {
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+}
+
+.info-notice-close:hover,
+.workspace-alert.ant-alert .ant-alert-close-icon:hover {
+  background: var(--notice-hover, rgb(15 23 42 / 7%));
+}
+
+.info-notice-close:focus-visible,
+.workspace-alert.ant-alert .ant-alert-close-icon:focus-visible {
+  outline: 2px solid var(--notice-fg, var(--c-primary, #2563eb));
+  outline-offset: 2px;
+}
+
+/* Align WorkspaceAlert (Ant Design Alert) with the shared InfoNotice design */
+.workspace-alert.ant-alert {
+  position: relative;
+  align-items: flex-start;
+  padding: 12px 42px 12px 14px;
+  border-radius: var(--ui-radius-control, 10px);
+  box-shadow: none;
+}
+
+.workspace-alert.ant-alert-info {
+  --notice-fg: var(--c-info, #1d4ed8);
+  --notice-hover: color-mix(in srgb, var(--c-info, #1d4ed8) 10%, transparent);
+  background: var(--c-info-bg, #eff6ff);
+  border-color: var(--c-info-border, #bfdbfe);
+}
+
+.workspace-alert.ant-alert-warning {
+  --notice-fg: var(--c-warning, #9a5b00);
+  --notice-hover: color-mix(in srgb, var(--c-warning, #9a5b00) 10%, transparent);
+  background: var(--c-warning-bg, #fffaeb);
+  border-color: var(--c-warning-border, #f5d48f);
+}
+
+.workspace-alert.ant-alert-success {
+  --notice-fg: var(--c-success, #067647);
+  --notice-hover: color-mix(in srgb, var(--c-success, #067647) 10%, transparent);
+  background: var(--c-success-bg, #ecfdf3);
+  border-color: var(--c-success-border, #abefc6);
+}
+
+.workspace-alert.ant-alert-error {
+  --notice-fg: var(--c-danger, #b42318);
+  --notice-hover: color-mix(in srgb, var(--c-danger, #b42318) 10%, transparent);
+  background: var(--c-danger-bg, #fef3f2);
+  border-color: var(--c-danger-border, #f4c7c3);
+}
+
+.workspace-alert.ant-alert .ant-alert-icon {
+  margin-top: 2px;
+  margin-inline-end: 10px;
+}
+
+.workspace-alert.ant-alert .ant-alert-content {
+  min-width: 0;
+}
+
+.workspace-alert.ant-alert .ant-alert-message,
+.workspace-alert.ant-alert .ant-alert-title {
+  color: var(--notice-fg, var(--c-text, #1e293b));
+  font-weight: 650;
+}
+
+.workspace-alert.ant-alert .ant-alert-description {
+  color: var(--c-text, #1e293b);
+  overflow-wrap: anywhere;
+}
+
+.workspace-alert.ant-alert .ant-alert-actions {
+  margin-inline-start: 12px;
+  align-self: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .info-notice,
+  .info-notice-close,
+  .workspace-alert.ant-alert .ant-alert-close-icon {
+    transition: none;
+  }
+}
+
+@media print {
+  .info-notice-close,
+  .workspace-alert.ant-alert .ant-alert-close-icon {
+    display: none !important;
+  }
+
+  .info-notice,
+  .workspace-alert.ant-alert {
+    padding-inline-end: 14px;
+  }
+}

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { usePermissions } from '../../context/PermissionContext';
 import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
 import { PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
@@ -8,7 +9,7 @@ import Alert from '../common/WorkspaceAlert';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { Plus, Trash2 } from 'lucide-react';
 import moment from 'moment';
-import { messAPI } from '../../services/api';
+import api, { messAPI } from '../../services/api';
 import { inventoryTheme } from './InventoryPageHeader';
 import { MessPageHeader } from './MessPageDesign';
 import PurchaseSuggestions from './PurchaseSuggestions';
@@ -21,7 +22,20 @@ const orderReferencePattern = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,79}$/;
 export default function Purchases() {
   const scope = useWorkspaceScope();
   const staff = useStaffWorkspace();
-  const { can } = usePermissions();
+  const { can, policy } = usePermissions();
+  const [awaitingReceipts,setAwaitingReceipts]=useState(0);
+  const procurementInventory=scope?.kind==='inventory' ? (policy?.procurement||[]).find(row=>Number(row.id)===Number(scope.id)) : ((policy?.procurement||[]).length===1 ? policy.procurement[0] : null);
+  const procurementId=procurementInventory?.id;
+  const canViewManaged=can('procurement-orders');
+  useEffect(()=>{
+    setAwaitingReceipts(0);
+    if(!procurementId||!canViewManaged)return;
+    const controller=new AbortController();
+    api.get('/procurement/inventories/'+procurementId+'/orders',{signal:controller.signal}).then(response=>{
+      if(!controller.signal.aborted)setAwaitingReceipts((response.data.data||[]).filter(order=>order.lines.some(line=>Number(line.dispatched_quantity)>Number(line.delivered_quantity||0)+Number(line.shortage_quantity||0))).length);
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[procurementId,canViewManaged]);
   const canViewOrders = can('purchase-orders');
   const canViewDirect = can('inventory');
   const canReceiveOrder = can('purchase-orders', 'create');
@@ -144,6 +158,8 @@ export default function Purchases() {
         {tab === 'history' && <Button onClick={loadHistory} loading={loading}>Refresh</Button>}
         {canRecord && <Button type="primary" icon={<Plus size={15} />} disabled={!canOpenForm} onClick={() => start()}>Record Purchase</Button>}
       </>} />
+    {awaitingReceipts>0&&<Alert type="info" showIcon title={awaitingReceipts+' purchase order'+(awaitingReceipts===1?' is':'s are')+' waiting to be received'}
+      action={<Link to={{pathname:'/procurement/orders',search:window.location.search}}>View orders</Link>}/>}
     {canRecord && (optionsError
       ? <Alert type="error" showIcon title={optionsError} action={<Button onClick={loadOptions}>Retry</Button>} />
       : !loadingOptions && !canOpenForm && <Alert persistent type="info" showIcon title="An active supplier and at least one master item are required to record a purchase." />)}

@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Col, Empty, Input, Modal, Row, Select, Spin, Tag } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -175,7 +176,7 @@ export default function RoomAssignmentModal({
   const busy = saving || Boolean(removingId);
 
   return (
-    <Modal
+    <SidePanel
       title={initialRoom ? `Assign Students — Room ${initialRoom.room_number}` : 'Assign Room to Student'}
       open={open}
       width={640}
@@ -378,6 +379,6 @@ export default function RoomAssignmentModal({
           description="Select a room above to view current occupants and assign students."
         />
       )}
-    </Modal>
+    </SidePanel>
   );
 }

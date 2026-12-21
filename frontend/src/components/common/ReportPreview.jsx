@@ -7,8 +7,9 @@ import { exportWorkbook, printTables } from '../../utils/reportExport';
 import { reportFieldType, reportKeys, reportText, reportView, reportViewDescription } from '../../utils/reportView';
 import { managementFormats } from '../../../../shared/managementReports.js';
 import './ReportPreview.css';
+import InfoNotice from './InfoNotice';
 
-export default function ReportPreview({ rows, title, metadata = [], label = key => key, filename = 'Report.xlsx', disabled = false, compact = false, formatValue = reportText, searchPlaceholder = 'Search report', initialSearch = '', downloadReport = null, downloading = false, canDownload = true }) {
+export default function ReportPreview({ rows, title, metadata = [], label = key => key, filename = 'Report.xlsx', disabled = false, compact = false, formatValue = reportText, searchPlaceholder = 'Search report', initialSearch = '', downloadReport = null, downloading = false, canDownload = true, serverPage = false }) {
   const [search, setSearch] = useState(initialSearch);
   const [filters, setFilters] = useState({});
   const [sort, setSort] = useState({});
@@ -35,6 +36,10 @@ export default function ReportPreview({ rows, title, metadata = [], label = key 
         onChange={order => { setSort(current => ({ ...current, order })); setPage(1); }} /></div>
       <Button className="report-reset" icon={<RotateCcw size={14} />} onClick={() => { setSearch(''); setFilters({}); setSort({}); setPage(1); }}>Clear filters and sorting</Button>
     </>;
+  if(serverPage)return <div aria-label="Report preview" className="report-preview">
+    <Table size="middle" rowKey={row=>rowKeys.get(row)} dataSource={rows} scroll={{x:'max-content'}} pagination={false}
+      columns={keys.map(key=>({title:label(key),key,dataIndex:key,align:reportFieldType(rows,key)==='number'?'right':undefined,render:(value,row)=>formatValue(value,key,row)}))}/>
+  </div>;
   return <div aria-label="Report preview" className="report-preview">
     <div className="report-preview-toolbar">
       <div className="report-preview-search"><Input aria-label="Search report" prefix={<Search size={16} aria-hidden="true" />} placeholder={searchPlaceholder} allowClear value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></div>
@@ -74,7 +79,7 @@ export default function ReportPreview({ rows, title, metadata = [], label = key 
         })}
       </div>
     </details>
-    {!compact && <Typography.Paragraph className="report-preview-note" type="secondary">{`${visible.length} of ${rows.length} rows. ${downloadReport ? 'Downloads include' : 'Print and export include'} every matching row in the selected order, across all pages.`}</Typography.Paragraph>}
+    {!compact && <InfoNotice size="inline" className="mb-3" closeLabel="Dismiss report note">{`${visible.length} of ${rows.length} rows. ${downloadReport ? 'Downloads include' : 'Print and export include'} every matching row in the selected order, across all pages.`}</InfoNotice>}
     <Table size="middle" rowKey={row => rowKeys.get(row)} dataSource={visible} scroll={{ x: 'max-content' }}
       columns={keys.map(key => ({ title: label(key), key, dataIndex: key, align: compact && reportFieldType(rows, key) === 'number' ? 'right' : undefined, render: (value, row) => formatValue(value, key, row), sorter: true, sortOrder: sort.field === key ? sort.order : null }))}
       pagination={{ current: page, pageSize, showSizeChanger: true }}

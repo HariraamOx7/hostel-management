@@ -163,3 +163,18 @@ test('management reports separate previews and exports from room occupancy reads
   }
   assert.equal(canCallApi(grants, 'student', '/api/oversight/reports/students', 'GET'), false);
 });
+
+test('procurement finance grants distinguish supplier reads and delegated finance actions',()=>{
+  const grants=defaultPermissions();
+  assert.equal(canCallApi(grants,'supplier','/api/procurement/invoices/12','GET'),true);
+  assert.equal(canCallApi(grants,'supplier','/api/procurement/invoices/12/approve','POST'),false);
+  assert.equal(canCallApi(grants,'mess','/api/procurement/payments','POST'),false);
+  grants.mess['procurement-orders']=['view'];
+  assert.equal(canCallApi(grants,'mess','/api/procurement/orders/12/invoices','GET'),true);
+  assert.equal(canCallApi(grants,'mess','/api/procurement/invoices/12','GET'),false);
+  grants.mess['procurement-finance']=['view','create'];
+  assert.equal(canCallApi(grants,'mess','/api/procurement/payments','POST'),true);
+  assert.equal(canCallApi(grants,'mess','/api/procurement/invoices/12/approve','POST'),false);
+  grants.mess['procurement-finance'].push('approve');
+  assert.equal(canCallApi(grants,'mess','/api/procurement/payments/12/reverse','POST'),true);
+});

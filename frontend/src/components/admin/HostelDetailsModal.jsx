@@ -1,5 +1,6 @@
+import SidePanel from '../common/SidePanel';
 import React, { useEffect, useState } from 'react';
-import { Divider, Form, Input, InputNumber, Modal, Select, Spin, Switch } from 'antd';
+import { Divider, Form, Input, InputNumber, Select, Spin, Switch } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
 import { adminAPI } from '../../services/api';
@@ -45,7 +46,7 @@ export default function HostelDetailsModal({ hostelId, onClose, onSaved }) {
     } catch (error) { message.error(error.response?.data?.message || 'Unable to update hostel details.'); }
     finally { setSaving(false); }
   };
-  return <Modal title="Edit hostel details" open={Boolean(hostelId)} onCancel={() => !saving && onClose()}
+  return <SidePanel title="Edit hostel details" open={Boolean(hostelId)} onCancel={() => !saving && onClose()}
     onOk={() => form.submit()} okText="Save changes" confirmLoading={saving}
     okButtonProps={{ disabled: loading || Boolean(error) }} cancelButtonProps={{ disabled: saving }}
     closable={!saving} mask={{ closable: !saving }} keyboard={!saving}>
@@ -76,5 +77,5 @@ export default function HostelDetailsModal({ hostelId, onClose, onSaved }) {
         <Select options={RULE_ENFORCEMENT_OPTIONS} />
       </Form.Item>
     </Form>
-  </Modal>;
+  </SidePanel>;
 }

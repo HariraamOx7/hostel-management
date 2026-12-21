@@ -1,11 +1,12 @@
 import React from 'react';
-import { Button, Modal } from 'antd';
+import { Button } from 'antd';
+import SidePanel from './SidePanel';
 import './RequestReviewDialog.css';
 
 export default function RequestReviewDialog({ title, status, open, onClose, busy, resident, hostel, details = [], actions, children }) {
   const close = () => { if (!busy) onClose(); };
 
-  return <Modal className="request-review" open={open} centered width={880}
+  return <SidePanel className="request-review" open={open} width={720}
     title={<><div className="request-review-heading">{title}</div>{status && <div className="request-review-status">{status}</div>}</>}
     onCancel={close} closable={!busy} keyboard={!busy} mask={{ closable: !busy }}
     footer={<div className="request-review-actions">
@@ -20,5 +21,5 @@ export default function RequestReviewDialog({ title, status, open, onClose, busy
       {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
     </dl>}
     {children}
-  </Modal>;
+  </SidePanel>;
 }

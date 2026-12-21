@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Input, Modal, Radio, Spin } from 'antd';
+import { Input, Radio, Spin } from 'antd';
+import SidePanel from './SidePanel';
 import Alert from './WorkspaceAlert';
 import { BedDouble, Search } from 'lucide-react';
 import { residentKind } from '../../../../shared/roomAllocationRules';
 import './AssignResidentToRoomModal.css';
 
-export default function AssignResidentToRoomModal({ room, assignment, onClose, onAssigned }) {
+export default function AssignResidentToRoomModal({ room, assignment, onClose, onAssigned, embedded = false, onBusyChange }) {
   const [residents, setResidents] = useState([]);
   const [residentId, setResidentId] = useState();
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  useEffect(() => { onBusyChange?.(saving); return () => onBusyChange?.(false); }, [saving, onBusyChange]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -54,7 +56,7 @@ export default function AssignResidentToRoomModal({ room, assignment, onClose, o
   }
 
   return (
-    <Modal open centered width={500} className="assign-resident-modal"
+    <SidePanel embedded={embedded} open width={560} className="assign-resident-modal"
       title={`Assign a resident to Room ${room.room_number}`} onCancel={saving ? undefined : onClose}
       onOk={assign} okText="Assign resident" confirmLoading={saving}
       okButtonProps={{ disabled: loading || !canAssign }}
@@ -93,6 +95,6 @@ export default function AssignResidentToRoomModal({ room, assignment, onClose, o
           )}
         </div>
       </div>
-    </Modal>
+    </SidePanel>
   );
 }

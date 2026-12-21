@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Spin } from 'antd';
+import { Spin } from 'antd';
+import Alert from './WorkspaceAlert';
 import api from '../../services/api';
 import RoomOccupancyAnalysis from './RoomOccupancyAnalysis';
 import { adminAPI } from '../../services/api';

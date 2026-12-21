@@ -21,7 +21,7 @@ export function PermissionProvider({ children }) {
     } catch (e) {
       if (generation.current === sequence) { setPolicy(null); setError(e.message || 'Unable to load permissions.'); }
     }
-  }, [user?.userId, user?.role]);
+  }, [user?.userId, user?.id, user?.role]);
   useEffect(() => {
     setPolicy(null); setError(''); refresh();
     const focus = () => { if (!document.hidden) refresh(); };

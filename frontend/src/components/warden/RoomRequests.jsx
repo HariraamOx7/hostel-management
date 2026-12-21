@@ -50,7 +50,11 @@ const RoomRequests = () => {
       const res = await wardenAPI.getRoomRequests(
         statusFilter === "all" ? {} : { status: statusFilter }
       );
-      if (revision === request.current) setRequests(res.data?.data || []);
+      if (revision === request.current) {
+        const updated = res.data?.data || [];
+        setRequests(updated);
+        return updated;
+      }
     } catch (err) {
       if (revision === request.current) {
         setRequests([]);
@@ -84,7 +88,12 @@ const RoomRequests = () => {
       message.success(`Request ${decision} successfully`);
       setDialogOpen(false);
       setRemarks("");
-      fetchRequests();
+      const updated = await fetchRequests();
+      if (decision === 'approved' && Array.isArray(updated)) {
+        const next = filterRequests(updated, search, row => [row.Room?.room_number])
+          .find(row => row.id !== selectedRequest.id && row.status === 'pending');
+        if (next) openReview(next);
+      }
     } catch (err) {
       setSaveError(err.message || 'Could not save the room decision.');
     } finally {
@@ -205,7 +214,7 @@ const RoomRequests = () => {
               loading={processing} 
               onClick={handleDecisionSubmit}
             >
-              {intent === 'approved' ? 'Confirm acceptance' : intent === 'rejected' ? 'Confirm rejection' : 'Confirm decision'}
+              {decision === 'approved' ? 'Approve & next' : intent === 'rejected' ? 'Confirm rejection' : 'Confirm decision'}
             </Button>}>
           {selectedRequest && (
             <>

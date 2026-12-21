@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useState, useEffect } from 'react';
 import { Card, Table, Space, Input, Select, Form, Modal, Tag } from 'antd';
@@ -235,7 +236,7 @@ const SupplierManagement = () => {
         />
       </Card>
 
-      <Modal
+      <SidePanel
         title={editingSupplier ? "Edit Supplier" : "Add Supplier"}
         visible={modalVisible}
         onCancel={() => setModalVisible(false)}
@@ -323,7 +324,7 @@ const SupplierManagement = () => {
             </Button>
           </Form.Item>
         </Form>
-      </Modal>
+      </SidePanel>
     </>
   );
 };

@@ -3,6 +3,7 @@ import { MessPageHeader } from './MessPageDesign';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import SelectionOptions from '../common/SelectionOptions';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import { PermissionPopconfirm as Popconfirm, PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Table, Form, Input, Select, Space, Typography, Checkbox, Row, Col, Skeleton, Divider, Tag, InputNumber } from 'antd';
@@ -263,9 +264,13 @@ const BedFeeManagement = () => {
             </Select>
             <Button icon={<RefreshCw size={16} />} onClick={fetchInitialData} loading={loading}>Refresh</Button>
           </WorkspaceToolbar>
-          {requiredImportColumns.length > 0 && <div className="mess-bed-fee-template-note">
-            <span>Required Excel columns</span>
-            {requiredImportColumns.map(column => <Tag key={column.key} variant="filled">{column.label}</Tag>)}
+          {requiredImportColumns.length > 0 && <div className="px-2.5 pb-2.5">
+            <InfoNotice size="inline" closeLabel="Dismiss column reference">
+              <div className="flex flex-wrap items-baseline gap-1.5">
+                <span>Required Excel columns</span>
+                {requiredImportColumns.map(column => <Tag key={column.key} variant="filled">{column.label}</Tag>)}
+              </div>
+            </InfoNotice>
           </div>}
           {loading ? <div className="mess-form-panel"><Skeleton active paragraph={{ rows: 4 }} /></div> : (
             <Table 

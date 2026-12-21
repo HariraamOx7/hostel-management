@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -164,10 +165,10 @@ export default function MessReductionApplication() {
         { key: 'history', label: 'Request history', children: requestHistory },
       ]}
     >
-      <Modal title={selected ? `Mess reduction · MR-${selected.id}` : 'Mess reduction'}
+      <SidePanel title={selected ? `Mess reduction · MR-${selected.id}` : 'Mess reduction'}
         open={!!selected} onCancel={() => setSelectedId(null)} footer={null} width={680}>
         {selected && <StudentApplicationDetails kind="reduction" row={selected} />}
-      </Modal>
+      </SidePanel>
       <Modal title="Cancel reduction request" open={!!cancelling} onCancel={() => !saving && setCancelling(null)}
         footer={<Space>
           <Button onClick={() => setCancelling(null)} disabled={saving}>Back</Button>

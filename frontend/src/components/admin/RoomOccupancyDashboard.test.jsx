@@ -6,7 +6,7 @@ import { App, ConfigProvider } from 'antd';
 import AdminDashboard from './AdminDashboard';
 import WardenDashboard from '../warden/WardenDashboard';
 import RoomOccupancyAnalysis from '../common/RoomOccupancyAnalysis';
-import { adminAPI, wardenAPI } from '../../services/api';
+import api, { adminAPI, wardenAPI } from '../../services/api';
 
 vi.mock('react-chartjs-2', () => ({
   Doughnut: ({ data, 'aria-label': ariaLabel }) => (
@@ -19,6 +19,7 @@ vi.mock('react-chartjs-2', () => ({
 }));
 
 vi.mock('../../services/api', () => ({
+  default: { get: vi.fn(async () => ({ data: { data: [] } })), post: vi.fn() },
   adminAPI: {
     getDashboardStats: vi.fn(),
     getAdminChartData: vi.fn(),
@@ -101,6 +102,22 @@ beforeEach(() => {
 afterEach(cleanup);
 afterAll(() => vi.unstubAllGlobals());
 
+it('shows inline approval only for server-eligible requests and refreshes after the decision', async () => {
+  const quick = { id: 42, name: 'Eligible student', roll: 'NEC-42', room: 'S-101', dept: 'CSE', batch: 2024,
+    trip: {destination: 'Salem', purpose: 'Home visit'}, items: [{title:'Gate pass',canDecide:true}], quickApprove: ['Gate pass'], revision: 2, events: [] };
+  const review = {...quick,id:43,name:'Review student',quickApprove:[]};
+  api.get.mockResolvedValueOnce({data:{data:[quick,review]}}).mockResolvedValueOnce({data:{data:[review]}});
+  api.post.mockResolvedValueOnce({data:{success:true}});
+  wardenAPI.getDashboardStats.mockResolvedValue({data:{data:{totalRooms:0,totalStudents:2}}});
+  render(<MemoryRouter><App><WardenDashboard/></App></MemoryRouter>);
+  const approve = await screen.findByRole('button', {name:'Approve gate pass'}, {timeout:15000});
+  expect(screen.getAllByRole('button', {name:'Approve gate pass'})).toHaveLength(1);
+  fireEvent.click(approve);
+  await waitFor(()=>expect(api.post).toHaveBeenCalledWith('/exit-approvals/42/quick-approve',{revision:2}));
+  await waitFor(()=>expect(screen.queryByText('Eligible student')).not.toBeInTheDocument());
+  expect(screen.getByText('Review student')).toBeInTheDocument();
+}, 120000);
+
 it('AdminDashboard shows detailed room occupancy analysis with hostel/floor breakdowns and drill-down modal', async () => {
   adminAPI.getDashboardStats.mockResolvedValue({
     data: {
@@ -175,7 +192,7 @@ it('AdminDashboard shows detailed room occupancy analysis with hostel/floor brea
   await waitFor(() => expect(adminAPI.getRoomOccupancy).toHaveBeenCalled());
   const occupant = await within(dialog).findByText('S.MOHAN KUMAR');
   expect(within(occupant.closest('li')).getByText('26205058')).toBeInTheDocument();
-  expect(dialog).toHaveStyle({ width: '1320px' });
+  expect(dialog.closest('.ant-drawer')).toHaveClass('ant-drawer-right');
 }, 30000);
 
 it('WardenDashboard shows detailed room occupancy analysis instead of bed availability', async () => {
@@ -292,7 +309,7 @@ it('shows split tiles, filters the floor rooms, and refreshes the unavailable li
   const unavailablePanel = within(screen.getByRole('tabpanel', { name: 'Unavailable rooms' }));
   expect(await unavailablePanel.findByText('Room Manager')).toBeInTheDocument();
   expect(unavailablePanel.getByText('15 Dec 2026')).toBeInTheDocument();
-  expect(unavailablePanel.getByText('Resident One · Staff')).toBeInTheDocument();
+  expect(within(unavailablePanel.getByText('Resident One').closest('li')).getByText('Staff')).toBeInTheDocument();
   fireEvent.click(unavailablePanel.getByRole('button', { name: 'Mark available: room S02' }));
   const dialog = within(await screen.findByRole('dialog'));
   fireEvent.click(dialog.getByRole('button', { name: 'Mark available' }));
@@ -345,3 +362,27 @@ it.each([['Rooms with vacancy', 'available'], ['Partially occupied', 'partial']]
   },
   120000,
 );
+
+it('applies side panel filters without an Apply button and clears them together', async () => {
+  const fetchRoomDetails = vi.fn(async () => ({ data: { data: [] } }));
+  render(<ConfigProvider theme={{ token: { motion: false } }}><RoomOccupancyAnalysis
+    stats={{ partiallyOccupiedRooms: 1 }} fetchRoomDetails={fetchRoomDetails} /></ConfigProvider>);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Partially occupied/ })); });
+  expect(fetchRoomDetails).toHaveBeenLastCalledWith({ status: 'partial' });
+  expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
+
+  const search = screen.getByRole('textbox', { name: 'Search room number' });
+  fireEvent.change(search, { target: { value: '1' } });
+  fireEvent.change(search, { target: { value: '10' } });
+  await waitFor(() => expect(fetchRoomDetails).toHaveBeenLastCalledWith({ status: 'partial', search: '10' }));
+  expect(fetchRoomDetails).toHaveBeenCalledTimes(2);
+
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Status' }));
+  fireEvent.click(await screen.findByTitle('In service'));
+  await waitFor(() => expect(fetchRoomDetails).toHaveBeenLastCalledWith({ availability: 'available', search: '10' }));
+
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Clear filters' })); });
+  expect(fetchRoomDetails).toHaveBeenLastCalledWith({});
+  expect(search).toHaveValue('');
+  expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+}, 60000);

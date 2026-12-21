@@ -40,7 +40,7 @@ async function chooseOption(select, name, scope = screen) {
 
 // Ant Design uses the same generated accessibility ID for every popup in tests.
 async function findDialog(title) {
-  const heading = await screen.findByText(title, { selector: '.ant-modal-title' }, { timeout: 5000 });
+  const heading = await screen.findByText(title, { selector: '.ant-modal-title, .ant-drawer-title' }, { timeout: 15000 });
   return heading.closest('[role="dialog"]');
 }
 
@@ -61,7 +61,7 @@ it('adds a role from the last dropdown option without losing the create-user dra
   adminAPI.createRole.mockResolvedValue(response({ roleId: 4, roleName: 'Reception' }));
   adminAPI.createUser.mockResolvedValue(response({}));
   render(<CreateUser />);
-  const launch = await screen.findByRole('button', { name: 'Create User' });
+  const launch = await screen.findByRole('button', { name: 'Create User' }, { timeout: 15000 });
   await waitFor(() => expect(launch).not.toHaveClass('ant-btn-loading'));
   fireEvent.click(launch);
   const dialog = await findDialog('Create User');

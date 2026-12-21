@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import { Bar, Line } from 'react-chartjs-2';
 import RoomOccupancyAnalysis from '../common/RoomOccupancyAnalysis';
-import { Card, ConfigProvider, Empty, Skeleton, Modal, Table, Tag, Tabs } from 'antd';
+import { Card, ConfigProvider, Empty, Skeleton, Table, Tag, Tabs } from 'antd';
+import SidePanel from '../common/SidePanel';
+import ApprovalPreview from '../workflow/ApprovalPreview';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
 
@@ -21,7 +23,7 @@ import {
   PointElement, LineElement, Filler
 } from 'chart.js';
 
-import { wardenAPI } from '../../services/api';
+import api, { wardenAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
 ChartJS.register(
@@ -62,6 +64,46 @@ const WardenDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState('');
+  const [exitRows, setExitRows] = useState([]);
+  const [exitError, setExitError] = useState('');
+  const [exitLoading, setExitLoading] = useState(false);
+  const [reviewId, setReviewId] = useState(null);
+  const [declineReview, setDeclineReview] = useState(false);
+  const [approvingId, setApprovingId] = useState(null);
+  const [quickConflict, setQuickConflict] = useState(null);
+  const canViewExits = can('exit-approvals');
+  const canApproveExits = can('exit-approvals', 'approve');
+  const fetchExitApprovals = useCallback(async () => {
+    if (!canViewExits) return;
+    setExitLoading(true);
+    setExitError('');
+    try {
+      const response = await api.get('/exit-approvals');
+      setExitRows(response.data.data || []);
+    } catch (error) {
+      setExitError(error.response?.data?.message || error.message || 'Could not load exit requests.');
+    } finally {
+      setExitLoading(false);
+    }
+  }, [canViewExits]);
+  useEffect(() => { fetchExitApprovals(); }, [fetchExitApprovals]);
+  async function quickApprove(row) {
+    if (!canApproveExits || approvingId || !row.quickApprove?.length) return;
+    setApprovingId(row.id);
+    setQuickConflict(null);
+    try {
+      await api.post('/exit-approvals/' + row.id + '/quick-approve', { revision: row.revision });
+      message.success('Request EX-' + row.id + ' approved.');
+      await fetchExitApprovals();
+    } catch (error) {
+      const description = error.response?.data?.message || 'The request changed. Review its latest status.';
+      if (error.response?.status === 409) setQuickConflict({ id: row.id, name: row.name, description });
+      else message.warning(description);
+      await fetchExitApprovals();
+    } finally {
+      setApprovingId(null);
+    }
+  }
 
   // ERP Sync Status States
   const [erpSync, setErpSync] = useState(null);
@@ -212,6 +254,12 @@ const WardenDashboard = () => {
     { view: 'complaints', status: 'open', label: 'Open complaints', count: stats.pendingComplaints, icon: MessageSquare },
     { view: 'warden-day-red', label: 'Mess reductions to review', count: stats.pendingReductions, icon: Utensils },
   ].filter(queue => can(screenForView(queue.view, 'warden')));
+  const pendingExits = canViewExits ? exitRows.filter(row => row.items?.some(item => item.canDecide)) : [];
+  const today = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+  const doneToday = exitRows.filter(row => row.events?.some(event =>
+    ['Approved','Rejected'].includes(event.title) &&
+    new Date(event.at).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}) === today &&
+    event.actor?.endsWith(' · Warden'))).length;
   const totalPending = queues.reduce((sum, queue) => sum + (Number(queue.count) || 0), 0);
   const attendanceTrend = stats.attendanceTrend || [];
 
@@ -221,19 +269,19 @@ const WardenDashboard = () => {
         <WorkspaceContextHeader title="Hostel Overview" headingAs="h1" scope={hostelName}
           description="A clear view of your hostel, students, and daily priorities." actions={<>
           <Button icon={<Database size={16} />} onClick={checkErpSyncStatus} loading={erpChecking}>Check IMS Status</Button>
-          <Button icon={<RefreshCw size={16} />} onClick={() => { fetchDashboardStats(); checkErpSyncStatus(); }}>Refresh</Button>
+          <Button icon={<RefreshCw size={16} />} onClick={() => { fetchDashboardStats(); checkErpSyncStatus(); fetchExitApprovals(); }}>Refresh</Button>
         </>} />
 
         <div className="warden-page-stack">
-        {queues.length > 0 && <section className="warden-panel warden-panel-padded warden-attention" aria-labelledby="warden-attention-heading">
+        {(queues.length > 0 || canViewExits) && <section className="warden-panel warden-panel-padded warden-attention" aria-labelledby="warden-attention-heading">
           <div className="warden-attention-header">
             <div className="warden-attention-heading">
               <span className="warden-attention-icon"><Inbox size={20} aria-hidden="true" /></span>
               <h2 id="warden-attention-heading" className="warden-table-title">Needs attention</h2>
             </div>
-            <span className="warden-attention-summary" data-pending={totalPending > 0}>
-              {totalPending === 0 && <Check size={15} aria-hidden="true" />}
-              {totalPending ? `${totalPending} ${totalPending === 1 ? 'item' : 'items'} to review` : 'All caught up'}
+            <span className="warden-attention-summary" data-pending={totalPending + pendingExits.length > 0}>
+              {totalPending + pendingExits.length === 0 && !exitLoading && !exitError && <Check size={15} aria-hidden="true" />}
+              {exitLoading ? 'Loading requests…' : exitError ? 'Some requests unavailable' : totalPending + pendingExits.length ? `${totalPending + pendingExits.length} items to review` : 'All caught up'}
             </span>
           </div>
           <ul className="warden-dashboard-attention m-0 list-none p-0">
@@ -248,7 +296,23 @@ const WardenDashboard = () => {
               </Link>
             </li>)}
           </ul>
+          {canViewExits && <div className="warden-quick-approvals">
+            <div className="warden-quick-heading"><h3>Exit requests</h3><Tag color="green">{doneToday} done today</Tag><Link to={dashboardLink('exit-approvals')}>View all</Link></div>
+            {quickConflict && <Alert type="warning" showIcon title={`${quickConflict.name} · EX-${quickConflict.id}`}
+              description={quickConflict.description} onDismiss={()=>setQuickConflict(null)}/>}
+            {exitError ? <Alert type="error" title={exitError} action={<Button onClick={fetchExitApprovals}>Retry</Button>}/> : exitLoading ? <Skeleton active paragraph={{ rows: 2 }} /> :
+              pendingExits.length ? pendingExits.slice(0, 5).map(row => <article className="warden-quick-row" key={row.id}>
+                <div className="warden-quick-person"><strong>{row.name}</strong><span>{row.roll} · Room {row.room} · {row.dept} · Batch {row.batch}</span></div>
+                <div className="warden-quick-trip"><strong>{row.trip.destination} · {row.trip.purpose}</strong><span>EX-{row.id} · {row.items.filter(item=>item.canDecide).map(item=>item.title).join(' · ')}</span></div>
+                <div className="warden-quick-actions">
+                  <Button onClick={()=>{setDeclineReview(false);setReviewId(row.id);}}>Review</Button>
+                  {canApproveExits && Boolean(row.quickApprove?.length) && <><Button danger onClick={()=>{setDeclineReview(true);setReviewId(row.id);}}>Decline</Button><Button type="primary" loading={approvingId===row.id} disabled={Boolean(approvingId)} onClick={()=>quickApprove(row)}>Approve gate pass</Button></>}
+                </div>
+              </article>) : <p className="warden-quick-empty">No exit requests awaiting your approval.</p>}
+          </div>}
         </section>}
+        {reviewId && <ApprovalPreview live dashboardRequestId={reviewId} dashboardDecline={declineReview} onDashboardClose={()=>setReviewId(null)}
+          onDashboardDecision={(action,row)=>{ message.success(`EX-${row.id} · ${action === 'Notice' ? 'Notice sent' : action}`); fetchExitApprovals(); }}/>}
 
         {erpSync?.hasDifferences && !dismissedBanner && (
           <div className="mb-8 overflow-hidden rounded-surface border border-amber-200 bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/5 p-6 shadow-sm backdrop-blur transition-all">
@@ -383,7 +447,7 @@ const WardenDashboard = () => {
         </div>
 
         {/* REVIEW DIFFERENCES & SYNC MODAL */}
-        <Modal
+        <SidePanel
           title={
             <div className="flex items-center gap-3 py-2">
               <div className="p-2 rounded-control bg-blue-50 text-blue-600">
@@ -479,7 +543,7 @@ const WardenDashboard = () => {
               />
             </div>
           )}
-        </Modal>
+        </SidePanel>
 
       </div>
     </ConfigProvider>

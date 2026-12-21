@@ -17,6 +17,77 @@ export function apiPermission(url, method = 'GET', role = '') {
   const path = String(url).split('?')[0].replace(/^https?:\/\/[^/]+/, '').toLowerCase().replace(/^\/api(?=\/|$)/, '').replace(/\/+$/, '') || '/';
   const [, area, resource = '', ...parts] = path.split('/');
   const read = ['GET', 'HEAD'].includes(method.toUpperCase());
+  if (area === 'procurement') {
+    if(resource==='pilot-feedback'&&!parts.length&&method.toUpperCase()==='POST'&&['mess','supplier'].includes(role))return request('procurement','view',false);
+    if(resource==='reports'&&role!=='supplier'&&read&&['requirements','quotes','purchases','stock','suppliers','finance'].includes(parts[0]))
+      return request('procurement-reports',parts.length===2&&parts[1]==='download'?'export':'view',false);
+    if(resource==='settings'&&parts[0]==='notifications'&&parts.length===1)
+      return request('notifications',read?'view':'edit',false);
+    if(resource==='notifications'&&/^\d+$/.test(parts[0])&&parts[1]==='link'&&parts.length===2&&read)
+      return request('notifications','view',false);
+
+    const financeScreen=role==='supplier'?'supplier-finance':'procurement-finance';
+    if (['invoices','payments'].includes(resource)) {
+      if(read&&(!parts.length||(parts.length===1&&/^\d+$/.test(parts[0]))))return request(financeScreen,'view',false);
+      if(read&&parts.length===2&&/^\d+$/.test(parts[0])&&parts[1]==='pdf')return request(financeScreen,'export',false);
+      if(role!=='supplier'){
+        if(!read&&resource==='payments'&&!parts.length&&method.toUpperCase()==='POST')return request(financeScreen,'create',false);
+        if(parts.length===2&&/^\d+$/.test(parts[0])){
+          if(read&&resource==='invoices'&&parts[1]==='credit-options')return request(financeScreen,'approve',false);
+          if(!read&&method.toUpperCase()==='POST'){
+            if(resource==='invoices'&&['approve','hold','void','credits'].includes(parts[1]))return request(financeScreen,'approve',false);
+            if(resource==='payments'&&parts[1]==='allocate')return request(financeScreen,'create',false);
+            if(resource==='payments'&&parts[1]==='reverse')return request(financeScreen,'approve',false);
+          }
+        }
+      }
+      return {any:[]};
+    }
+    if(resource==='orders'&&/^\d+$/.test(parts[0])&&parts.length===2&&parts[1]==='invoices'){
+      if(read&&role==='mess')return {any:[{screen:'procurement-orders',action:'view'},{screen:'procurement-finance',action:'view'}]};
+      return request(financeScreen,read?'view':'create',false);
+    }
+    if(resource==='orders'&&/^\d+$/.test(parts[0])&&parts.length===2&&parts[1]==='invoice-match'&&read&&role!=='supplier')
+      return request(financeScreen,'create',false);
+
+    if(resource==='supplier'&&parts[0]==='orders'&&parts.length===1&&read)return request('supplier-orders','view',false);
+    if (resource==='receipts' && /^\d+$/.test(parts[0]) && parts.length===2 && parts[1]==='pdf' && read)
+      return request('procurement-receipts','export',false);
+    if (resource==='receipts' && /^\d+$/.test(parts[0]) && parts[1]==='attachments' &&
+        (parts.length===2 || (read && parts.length===3 && /^\d+$/.test(parts[2]))))
+      return request('procurement-receipts',read?'view':'create',false);
+    if (resource==='receipts' && /^\d+$/.test(parts[0]) && parts.length===1 && read) return request('procurement-receipts','view',false);
+    if (resource==='orders' && /^\d+$/.test(parts[0]) && parts.length===2 && parts[1]==='receipts')
+      return request('procurement-receipts',read?'view':'create',false);
+    if(resource==='orders'&&/^\d+$/.test(parts[0])){
+      const screen=role==='supplier'?'supplier-orders':'procurement-orders';
+      if(read&&parts.length===1)return request(screen,'view',false);
+      if(read&&parts.length===2&&parts[1]==='pdf')return request(screen,'export',false);
+      if(role==='supplier'&&method.toUpperCase()==='POST'&&parts.length===2&&parts[1]==='dispatch')return request(screen,'edit',false);
+    }
+    if (resource === 'supplier' && ['opportunities','quotes'].includes(parts[0])) {
+      if (read && (parts.length === 1 || (parts[0] === 'opportunities' && parts.length === 2 && /^\d+$/.test(parts[1])))) return request('supplier-quotations', 'view', false);
+      if (parts[0] === 'opportunities' && /^\d+$/.test(parts[1]) && parts[2] === 'draft' && parts.length === 3 && method.toUpperCase() === 'PUT') return request('supplier-quotations', 'edit', false);
+    }
+    if (resource === 'rounds' && /^\d+$/.test(parts[0]) && parts[1] === 'quotes' && parts.length === 2 && method.toUpperCase() === 'POST') return request('supplier-quotations', 'create', false);
+    if (resource === 'supplier' && parts[0] === 'profile' && parts.length <= 2) {
+      if (read && parts.length === 1) return request('supplier-profile', 'view', false);
+      if (parts.length === 1 && ['PATCH', 'PUT'].includes(method.toUpperCase())) return request('supplier-profile', 'edit', false);
+      if (parts[1] === 'submit' && method.toUpperCase() === 'POST') return request('supplier-profile', 'edit', false);
+    }
+    if (resource !== 'inventories' || !/^\d+$/.test(parts[0])) return { any: [] };
+    const [, section, id, operation] = parts;
+    if (read && section === 'overview' && parts.length === 2) return request('procurement', 'view');
+    if (read && section === 'orders' && parts.length === 2) return request('procurement-orders','view',false);
+    if (section === 'periods' && read && parts.length === 2) return request('procurement-requests', 'view');
+    if (section === 'requests') {
+      if (read && (parts.length === 2 || (parts.length === 3 && /^\d+$/.test(id)))) return request('procurement-requests', 'view');
+      if (method.toUpperCase() === 'POST' && parts.length === 2) return request('procurement-requests', 'create');
+      if (method.toUpperCase() === 'POST' && /^\d+$/.test(id) && operation === 'revise') return request('procurement-requests', 'edit');
+      if (method.toUpperCase() === 'POST' && /^\d+$/.test(id) && operation === 'withdraw') return request('procurement-requests', 'delete');
+    }
+    return { any: [] };
+  }
   let action = read ? 'view' : ({ POST: 'create', PUT: 'edit', PATCH: 'edit', DELETE: 'delete' })[method.toUpperCase()];
   if (!action) return null;
   if (area === 'hostel-information') {

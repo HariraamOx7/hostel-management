@@ -1,6 +1,7 @@
+import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button, PermissionPopconfirm as Popconfirm } from '../common/PermissionControls';
 import React, { useEffect, useState } from 'react';
-import { Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { Card, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { Plus, Edit3, Trash2 } from 'lucide-react';
 import { messAPI } from '../../services/api';
@@ -83,7 +84,7 @@ export default function SpecialFoodItemsManagement() {
       <Space wrap><AdditionalFoodStudentReport /><Button permissionAction="create" type="primary" icon={<Plus size={18} />} onClick={() => edit()}>Create Additional Food</Button></Space>
     </div>
     <Card><Table rowKey="id" dataSource={items} columns={columns} loading={loading} scroll={{ x: 650 }} /></Card>
-    <Modal title={editing ? 'Edit Additional Food' : 'Create Additional Food'} open={open} onCancel={() => !saving && setOpen(false)} footer={null} destroyOnHidden>
+    <SidePanel title={editing ? 'Edit Additional Food' : 'Create Additional Food'} open={open} onCancel={() => !saving && setOpen(false)} footer={null} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} initialValues={{ is_available: true }}>
         <Form.Item label="Name" name="name" rules={[{ required: true, whitespace: true, message: 'Enter a food name.' }]}><Input maxLength={255} /></Form.Item>
         <Form.Item label="Price (₹)" name="price" rules={[{ required: true, message: 'Enter a price.' }]}><InputNumber min={0} max={99999999.99} precision={2} className="w-full" /></Form.Item>
@@ -99,6 +100,6 @@ export default function SpecialFoodItemsManagement() {
         <Form.Item label="Order deadline (IST)" name="order_deadline_time" extra="Students must confirm before this time on the serving day. Latest allowed: 7:00 PM." rules={[{ required: true, message: 'Select an ordering deadline.' }, { validator: (_, value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value || '') && value <= '19:00' ? Promise.resolve() : Promise.reject(new Error('The deadline cannot be later than 7:00 PM.')) }]}><Input type="time" max="19:00" step={60} /></Form.Item>
         <Space><Button onClick={() => setOpen(false)} disabled={saving}>Cancel</Button><Button permissionAction={editing ? 'edit' : 'create'} type="primary" htmlType="submit" loading={saving}>Save Additional Food</Button></Space>
       </Form>
-    </Modal>
+    </SidePanel>
   </div>;
 }

@@ -1,5 +1,7 @@
+import { processProcurementNotifications, runProcurementReminders } from './services/procurementNotifications.js';
 import { ensureMobileWorkflowSchema } from './services/mobileWorkflowSchema.js';
 import permissionRoutes from './routes/permissions.js';
+import procurementRoutes from './routes/procurement.js';
 import { ensurePermissionPolicy } from './services/permissions.js';
 import { ensureOversightSchema } from './services/oversightAssignments.js';
 import oversightRoutes from './routes/oversight.js';
@@ -92,6 +94,7 @@ app.use('/api/mobile-access', mobileAccessRouter);
 app.use('/api/staff', staffMobileRouter);
 app.use('/api/guest', guestMobileRouter);
 app.use('/api/permissions', permissionRoutes);
+app.use('/api/procurement', procurementRoutes);
 app.use('/api/oversight', oversightRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/warden', wardenRoutes);
@@ -203,6 +206,16 @@ configureUserTable(sequelize)
     setInterval(dispatchTutor,30000).unref();
     dispatchNotices();
     setInterval(dispatchNotices,30000).unref();
+    let procurementRunning=false;
+    const dispatchProcurement=async()=>{
+      if(procurementRunning)return;
+      procurementRunning=true;
+      try{await runProcurementReminders();await processProcurementNotifications();}
+      catch(error){console.error('Procurement notification queue:',error.message);}
+      finally{procurementRunning=false;}
+    };
+    dispatchProcurement();
+    setInterval(dispatchProcurement,60000).unref();
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });

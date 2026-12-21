@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useState } from 'react';
 import { Form, Input, InputNumber, Modal, Table } from 'antd';
@@ -80,7 +81,7 @@ export default function WardenRoomTemplates() {
 
   return <>
     <Button size="large" icon={<Layers size={17} />} className="!rounded-control !text-sm !font-semibold !text-slate-600" onClick={start}>Manage Room Templates</Button>
-    <Modal title="Manage Room Templates" open={open} width={780} footer={null} closable={!working}
+    <SidePanel title="Manage Room Templates" open={open} width={780} footer={null} closable={!working}
       mask={{ closable: !working }} onCancel={() => { if (!working) setOpen(false); }}>
       {error && <Alert className="mb-4" type="error" showIcon title={error} />}
       <h3 className="font-semibold mb-3">{editing ? 'Edit Template' : 'Add Template'}</h3>
@@ -108,6 +109,6 @@ export default function WardenRoomTemplates() {
           <Button permissionAction="delete" danger type="text" icon={<Trash2 size={15} />} loading={deleting === template.id} disabled={working || loading} onClick={() => deleteTemplate(template)}>Delete</Button>
         </div> }
       ]} />
-    </Modal>
+    </SidePanel>
   </>;
 }

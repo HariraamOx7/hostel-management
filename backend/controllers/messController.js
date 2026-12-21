@@ -1,3 +1,5 @@
+import { confirmedInbound } from '../services/procurementInbound.js';
+import { postInventoryPurchase } from '../services/inventoryPurchase.js';
 import { assertAdditionalFoodMonthOpen, syncAdditionalFoodFee } from '../services/additionalFoodBilling.js';
 import { paginationOptions, paginationMeta } from '../utils/pagination.js';
 import { assertAdditionalFoodQuantity } from '../services/additionalFoodQuantity.js';
@@ -2238,7 +2240,7 @@ export const getItemStock = async (req, res) => {
           it.transaction_date,
           ROW_NUMBER() OVER (PARTITION BY it.item_id ORDER BY it.transaction_date DESC, it.id DESC) as rn
         FROM \`tbl_inventorytransaction\` AS it
-        WHERE it.transaction_type = 'purchase' AND it.inventory_id = :inventory_id
+        WHERE it.transaction_type = 'purchase' AND it.quantity > 0 AND it.inventory_id = :inventory_id
       ),
       BatchRate AS (
         SELECT item_id, SUM(quantity_remaining * unit_price) / NULLIF(SUM(quantity_remaining), 0) AS average_unit_price
@@ -2294,6 +2296,7 @@ export const getItemStock = async (req, res) => {
     });
 
     // --- MODIFIED DATA MAPPING ---
+    const inbound = await confirmedInbound(scope.inventory_id);
     const formattedData = itemStocks.map(stock => {
       // Match the weighted rate used by consumption; preserve legitimate zero-cost stock.
       const effectiveUnitPrice = stock.average_unit_price
@@ -2305,6 +2308,7 @@ export const getItemStock = async (req, res) => {
         inventory_id: stock.inventory_id,
         item_id: stock.item_id,
         hostel_id: stock.hostel_id,
+        ...(inbound ? { inbound_quantity: inbound.get(Number(stock.item_id)) || 0 } : {}),
         current_stock: parseFloat(stock.current_stock),
         minimum_stock: parseFloat(stock.minimum_stock),
         last_purchase_date: stock.last_purchase_date,
@@ -3019,6 +3023,15 @@ export const recordInventoryPurchase = async (req, res) => {
     }
     const orderNotes = req.receivedOrderReference ? `${RECEIVED_ORDER_PREFIX}${req.receivedOrderReference}\nReceipt: ${randomUUID()}` : null;
     if (orderNotes) {
+      const [managedTables] = await sequelize.query("SHOW TABLES LIKE 'tbl_procurement_order'", { transaction });
+      if (managedTables.length) {
+        const [managed] = await sequelize.query('SELECT id FROM tbl_procurement_order WHERE inventory_id=:inventory AND code=:code LIMIT 1',
+          { replacements: { inventory: scope.inventory_id, code: req.receivedOrderReference }, transaction });
+        if (managed.length) {
+          await transaction.rollback();
+          return res.status(409).json({ success:false, message:'Receive this managed purchase order from Procurement Orders.' });
+        }
+      }
       const previous = await InventoryTransaction.findAll({ where: { ...scope, store_id: items[0].store_id,
         transaction_type: 'purchase', notes: { [Op.like]: `${RECEIVED_ORDER_PREFIX}%` } }, attributes: ['notes'], transaction, lock: transaction.LOCK.UPDATE });
       if (previous.some(row => parseReceivedOrderNotes(row.notes)?.reference.toLowerCase() === req.receivedOrderReference.toLowerCase())) {
@@ -3074,40 +3087,8 @@ export const recordInventoryPurchase = async (req, res) => {
       }
       console.log('[API LOOP] Unit validation passed.');
 
-      // 5. Create Inventory Batch
-      console.log('[API LOOP] Step 5: Creating InventoryBatch...');
-      const batch = await InventoryBatch.create({
-        item_id: item.item_id, hostel_id, ...scope,
-        quantity_purchased: parseFloat(item.quantity), quantity_remaining: parseFloat(item.quantity),
-        unit_price: parseFloat(item.unit_price), purchase_date: new Date(), status: 'active',
-      }, { transaction });
-      console.log(`[API LOOP] Created InventoryBatch ID: ${batch.id}`);
-
-      // 6. Create Inventory Transaction
-      console.log('[API LOOP] Step 6: Creating InventoryTransaction...');
-      const unitAbbreviation = uomRecord?.abbreviation || item.unit || 'unit';
-      await InventoryTransaction.create({
-        item_id: item.item_id, hostel_id, ...scope, store_id: item.store_id, transaction_date: batch.purchase_date,
-        quantity: batch.quantity_purchased, unit: unitAbbreviation, unit_price: batch.unit_price,
-        transaction_type: 'purchase', recorded_by: user_id, notes: orderNotes,
-      }, { transaction });
-      console.log('[API LOOP] Created InventoryTransaction.');
-
-      // 7. Update Item Stock
-      console.log('[API LOOP] Step 7: Updating ItemStock...');
-      let itemStock = await ItemStock.findOne({ where: { item_id: item.item_id, ...scope }, transaction });
-      if (itemStock) {
-        await itemStock.increment('current_stock', { by: parseFloat(item.quantity), transaction });
-        await itemStock.update({ last_purchase_date: new Date() }, { transaction });
-        console.log(`[API LOOP] Incremented stock for item ${item.item_id}.`);
-      } else {
-        await ItemStock.create({
-          item_id: item.item_id, hostel_id, ...scope, current_stock: parseFloat(item.quantity),
-          minimum_stock: 0, last_purchase_date: new Date(),
-        }, { transaction });
-        console.log(`[API LOOP] Created new stock record for item ${item.item_id}.`);
-      }
-      console.log(`[API LOOP] --- Finished processing item_id: ${item.item_id} ---`);
+      const { batch } = await postInventoryPurchase({ item, hostel_id, scope, user_id, notes: orderNotes,
+        unit: uomRecord?.abbreviation || item.unit || 'unit', transaction });
       createdBatches.push(batch);
     }
 
@@ -5186,6 +5167,12 @@ export const correctLastPurchase = async (req, res) => {
       throw new Error("Could not find the matching purchase transaction log to correct.");
     }
 
+    const [receiptTables] = await sequelize.query("SHOW TABLES LIKE 'tbl_procurement_receipt_line'", { transaction });
+    if (receiptTables.length) {
+      const [managed] = await sequelize.query('SELECT id FROM tbl_procurement_receipt_line WHERE batch_id=:id OR transaction_id=:movement LIMIT 1',
+        { replacements: { id: latestBatch.id, movement: latestTransaction.id }, transaction });
+      if (managed.length) throw new Error('Managed receipts require a procurement correction.');
+    }
     const old_quantity = parseFloat(latestBatch.quantity_purchased);
     const quantity_difference = parseFloat(new_quantity) - old_quantity;
 

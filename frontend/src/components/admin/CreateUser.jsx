@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Card, Col, Form, Input, Modal, Row, Select, Space, Table } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -306,16 +307,16 @@ export default function CreateUser() {
           pagination={{ defaultPageSize: 10, showSizeChanger: true, showTotal: (total) => `${total} ${total === 1 ? 'user' : 'users'}` }}
           locale={{ emptyText: listError ? 'Users could not be loaded' : (searchText || roleFilter || hostelFilter ? 'No users match your filters' : 'No active users') }} />
       </Card>
-      <Modal title="Create User" open={createOpen} width={832} destroyOnHidden
+      <SidePanel title="Create User" open={createOpen} width={832} destroyOnHidden
         onCancel={() => { setCreateOpen(false); form.resetFields(); }} okText="Create User"
         okButtonProps={{ htmlType: 'submit', form: 'create-user' }} confirmLoading={saving}
         cancelButtonProps={{ disabled: saving }} closable={!saving} mask={{ closable: !saving }} keyboard={!saving}>
         <Form form={form} name="create-user" className="manage-user-form" layout="vertical" onFinish={saveUser} preserve={false}>
           <AccountFields roles={roles} hostels={hostels} onCreateRole={() => setRoleModalOpen(true)} />
         </Form>
-      </Modal>
+      </SidePanel>
       {editing && (
-        <Modal title={`Edit ${editing.userName}`} open onCancel={() => setEditing(null)} okText="Save changes"
+        <SidePanel title={`Edit ${editing.userName}`} open onCancel={() => setEditing(null)} okText="Save changes"
           okButtonProps={{ htmlType: 'submit', form: 'edit-user' }} confirmLoading={saving}
           cancelButtonProps={{ disabled: saving }} closable={!saving} mask={{ closable: !saving }} keyboard={!saving}>
           <Form name="edit-user" className="manage-user-form" layout="vertical" onFinish={(values) => saveUser(values, editing)} preserve={false} initialValues={{
@@ -327,7 +328,7 @@ export default function CreateUser() {
           }}>
             <AccountFields roles={roles} hostels={hostels} account={editing} lockRole={isSelf(editing)} />
           </Form>
-        </Modal>
+        </SidePanel>
       )}
       <Modal title={deleting ? `Delete ${deleting.userName}?` : 'Delete user'} open={Boolean(deleting)}
         onCancel={() => setDeleting(null)} onOk={deleteUser} okText="Delete user" confirmLoading={deletePending}
@@ -335,7 +336,7 @@ export default function CreateUser() {
         closable={!deletePending} mask={{ closable: !deletePending }} keyboard={!deletePending}>
         This will deactivate the account and remove its access. Existing records will be kept.
       </Modal>
-      <Modal title="Create Role" open={roleModalOpen} onCancel={() => { setRoleModalOpen(false); roleForm.resetFields(); }}
+      <SidePanel title="Create Role" open={roleModalOpen} onCancel={() => { setRoleModalOpen(false); roleForm.resetFields(); }}
         onOk={() => roleForm.submit()} confirmLoading={roleSaving} okText="Create Role"
         cancelButtonProps={{ disabled: roleSaving }} closable={!roleSaving} mask={{ closable: !roleSaving }} keyboard={!roleSaving}>
         <Form form={roleForm} name="create-role" layout="vertical" onFinish={createRole}>
@@ -343,7 +344,7 @@ export default function CreateUser() {
             <Input placeholder="Enter a role name" />
           </Form.Item>
         </Form>
-      </Modal>
+      </SidePanel>
     </section>
   );
 }

@@ -1,4 +1,5 @@
-import { PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
+import { PermissionSidePanel } from '../common/PermissionControls';
+import { PermissionButton as Button } from '../common/PermissionControls';
 import { exportWorkbook } from '../../utils/reportExport';
 import { DatePicker } from '../common/MomentPickers';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -349,7 +350,7 @@ const InventoryManagement = () => {
         />
 
         {/* Modal: FIFO Purchase Correction */}
-        <Modal permissionAction="edit" 
+        <PermissionSidePanel permissionAction="edit"
           title={<div className="flex items-center gap-2 text-blue-600"><Edit3 size={18}/> Purchase Correction</div>}
           open={correctionModalVisible}
           onCancel={() => setCorrectionModalVisible(false)}
@@ -386,7 +387,7 @@ const InventoryManagement = () => {
                />
             </Form>
           )}
-        </Modal>
+        </PermissionSidePanel>
       </div>
     </ConfigProvider>
   );

@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
 import StudentProfileContent from './StudentProfileContent';
@@ -502,7 +503,7 @@ const ManageStudents = () => {
         ]} />
 
         {/* Student Profile Modal */}
-        <Modal
+        <SidePanel
           title={<div className="flex items-center gap-2 text-blue-600"><UserCircle size={20}/> {viewingStaff ? 'Staff Profile' : 'Student Profile'}</div>}
           open={viewModalVisible}
           onCancel={() => setViewModalVisible(false)}
@@ -530,7 +531,7 @@ const ManageStudents = () => {
             ].filter(item => item.children)} />
           ) : <StudentProfileContent key={selectedStudent.userId ?? selectedStudent.id}
             student={selectedStudent} hostelName={hostelName} />)}
-        </Modal>
+        </SidePanel>
 
         <Modal
           title="IMS student import"
@@ -584,9 +585,9 @@ const ManageStudents = () => {
               />
             )}
 
-            {academicsLoading && <Alert persistent type="info" showIcon closable={false} title="Fetching students from IMS…" />}
+            {academicsLoading && <Alert persistent type="info" showIcon title="Fetching students from IMS…" />}
             {academicsFetchedAt && !academicsStudents.length && (
-              <Alert persistent type="info" showIcon closable={false} title="No IMS students to show." />
+              <Alert persistent type="info" showIcon title="No IMS students to show." />
             )}
             {allUnchanged && (
               <Alert type="success" showIcon title="All fetched students are up to date."
@@ -758,7 +759,7 @@ const ManageStudents = () => {
           </div>
         </Modal>
 
-        <Modal
+        <SidePanel
           title={`Transfer ${transferringStaff ? 'Staff Member' : 'Student'} · ${transferStudent?.userName || transferStudent?.username || ''}`}
           open={Boolean(transferStudent)}
           onCancel={() => !transferSubmitting && setTransferStudent(null)}
@@ -847,7 +848,7 @@ const ManageStudents = () => {
               }])
             ]}
           />
-        </Modal>
+        </SidePanel>
       </div>
     </ConfigProvider>
   );

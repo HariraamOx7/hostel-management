@@ -18,7 +18,14 @@ import { createScopedExpense, updateScopedExpense } from '../controllers/invento
 import { freezeSharedBilling } from '../services/freezeSharedBilling.js';
 import { schoolToday, datePeriod } from '../services/inventoryBilling.js';
 
+const disposablePipe = process.env.PROCUREMENT_TEST_PIPE;
+if (disposablePipe) {
+  assert.match(disposablePipe, /^codex_procurement_\d+$/);
+  assert.equal(sequelize.config.database, 'codex_procurement_suppliers');
+  sequelize.connectionManager.config.dialectOptions = { socketPath: '\\\\.\\pipe\\' + disposablePipe };
+}
 initAssociations();
+if (disposablePipe) await sequelize.sync();
 const originalTransaction = sequelize.transaction.bind(sequelize);
 const originalQuery = sequelize.query.bind(sequelize);
 const transaction = await originalTransaction();
@@ -56,7 +63,20 @@ try {
   };
   await purchase(hostels[0], 100, 4);
   await purchase(hostels[1], 20, 7);
-  await purchase(hostels[2], 10, 9);
+  await purchase(hostels[2], 8, 8);
+  const correctionScope = { inventory_id: isolated.id, item_id: item.id };
+  const untouched = response();
+  await correctLastPurchase(request(hostels[2], { item_id: item.id, new_quantity: 10, new_unit_price: 9 }), untouched);
+  assert.equal(untouched.statusCode, 200, untouched.body?.message);
+  const correctedBatch = await InventoryBatch.findOne({ where: correctionScope, transaction });
+  assert.equal(Number(correctedBatch.quantity_purchased), 10);
+  assert.equal(Number(correctedBatch.quantity_remaining), 10);
+  assert.equal(Number(correctedBatch.unit_price), 9);
+  const correctedRows = await InventoryTransaction.findAll({ where: correctionScope, transaction });
+  assert.equal(correctedRows.length, 1);
+  assert.equal(correctedRows[0].store_id, store.id);
+  assert.equal(correctedRows[0].recorded_by, actor.userId);
+  assert.equal(Number(correctedRows[0].quantity) * Number(correctedRows[0].unit_price), 90);
   // Receiving an order changes assets and rates, while only consumption contributes food expenses.
   const receiptItem = await Item.create({ name: `Receipt rice ${tag}`, category_id: category.id, unit_id: unit.id }, { transaction });
   const receiptBody = reference => ({ order_reference: reference, store_id: store.id,
@@ -90,6 +110,8 @@ try {
   const receiptHistory = response(); await listReceivedPurchaseOrders(request(hostels[1]), receiptHistory);
   assert.equal(receiptHistory.statusCode, 200, receiptHistory.body?.message);
   assert.equal(receiptHistory.body.data.length, 2);
+  assert(receiptHistory.body.data.every(order => order.store_id === store.id && order.store_name === store.name));
+  assert.equal(receiptHistory.body.data.find(order => order.order_reference === 'PO-001').total_amount, 400);
   assert.equal(receiptHistory.body.data.find(order => order.order_reference === 'PO-002').total_amount, 600);
   const stockBeforeInvalid = Number((await ItemStock.findOne({ where: { inventory_id: pool.id, item_id: receiptItem.id }, transaction })).current_stock);
   const invalidBody = receiptBody('PO-INVALID'); invalidBody.items.push({ item_id: 2147483647, quantity: 1, unit_price: 10 });
@@ -200,6 +222,9 @@ try {
   assert.equal(calcs[0].dailyRate, calcs[1].dailyRate, 'NEC and LAPC hostels in one shared policy use the same daily rate');
   assert.equal(calcs[0].foodExpenses, 155, 'shared consumption and additional expense are counted once');
   assert.equal(calcs[0].sharedSummary.totalManDays, 2 * new Date(Date.UTC(period.year, period.month, 0)).getUTCDate());
+  assert.equal(calcs[0].dailyRate, 155 / calcs[0].sharedSummary.totalManDays);
+  console.log('Shared billing baseline:', JSON.stringify({ period, foodExpenses: calcs[0].foodExpenses,
+    studentDays: calcs[0].sharedSummary.totalManDays, dailyRate: calcs[0].dailyRate }));
   const reportReq = (hostel, kind, extra = {}) => ({ ...request(hostel), params: { id: sharedPool.id }, query: { month: period.month, year: period.year, kind, format: 'preview', ...extra } });
   const sharedReport = response(); await inventoryReport(reportReq(sharedHosts[1], 'consumption'), sharedReport);
   assert.equal(sharedReport.statusCode, 200, sharedReport.body?.message);

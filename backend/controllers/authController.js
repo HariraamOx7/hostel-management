@@ -1,4 +1,6 @@
 import { normalizeRole as resolveUserRole } from '../../shared/roles.js';
+import { procurementInventories } from '../services/procurementAccess.js';
+import { canSignIn as canSupplierSignIn } from '../services/procurementSuppliers.js';
 import bcrypt from 'bcryptjs';
 import { passwordError, secretHash } from '../services/passwordSecurity.js';
 import { admitWithBirthPassword, linkVerifiedParent } from '../services/imsAdmission.js';
@@ -38,6 +40,9 @@ const activationTokenFor = user => jwt.sign({
 async function sendLogin(res, user, expiresIn, mobile = false) {
   const role = await getResolvedRoleForUser(user);
   if (!role) return res.status(403).json({ message: 'This account has an invalid role. Contact your administrator.' });
+  if (role === 'supplier' && (mobile || (!(await procurementInventories({ role, userId: user.userId })).length && !(await canSupplierSignIn(user.userId))))) {
+    return res.status(403).json({ message: 'Supplier access requires an active web procurement assignment.' });
+  }
   if (isMobileOnlyRole(role) && !mobile) {
     return res.status(403).json({ message: 'Sign in with your password in the NEC Hostel mobile app.' });
   }
@@ -106,6 +111,9 @@ export const login = async (req, res) => {
     if (isMobileOnlyRole(await getResolvedRoleForUser(user)) && !mobile) {
       return res.status(403).json({ message: 'Sign in with your password in the NEC Hostel mobile app.' });
     }
+    if ((await getResolvedRoleForUser(user)) === 'supplier') {
+      return res.status(403).json({ message: 'Suppliers sign in on the supplier sign-in page.' });
+    }
 
     if (user.must_change_password) {
       if (normalizeRoll(user.roll_number) !== normalizeRoll(identifier)) {
@@ -135,6 +143,56 @@ export const parentPhoneLogin = async (req, res) => {
   } catch (error) {
     console.error('Parent mobile sign-in failed:', error.name);
     return res.status(500).json({ message: 'Parent sign-in is temporarily unavailable.' });
+  }
+};
+
+const supplierSetupTokenFor = user => jwt.sign({
+  purpose: 'supplier-password-setup', subjectId: user.userId, credential: secretHash(user.password)
+}, process.env.JWT_SECRET, { expiresIn: '10m' });
+
+// Separate sign-in for supplier accounts only. Other roles get the same answer as a wrong password.
+export const supplierLogin = async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const wrong = () => res.status(400).json({ message: 'Incorrect email or password.' });
+  try {
+    const identifier = String(req.body?.email ?? req.body?.username ?? '').trim().toLowerCase();
+    const { password } = req.body ?? {};
+    if (!identifier || identifier.length > 255 || typeof password !== 'string' || !password) return wrong();
+    const user = await User.findOne({ where: { [Op.or]: [
+      where(fn('LOWER', col('User.email')), identifier), where(fn('LOWER', col('User.username')), identifier)] },
+    include: [{ model: Role, as: 'role', attributes: ['roleName'], required: true, where: { roleName: 'supplier' } }] });
+    if (!user || !(await bcrypt.compare(password, user.password))) return wrong();
+    if (user.status === false) return res.status(403).json({ message: 'This account is inactive. Contact the college.' });
+    if (user.must_change_password) return res.json({ success: true, activationToken: supplierSetupTokenFor(user) });
+    return await sendLogin(res, user);
+  } catch (error) {
+    console.error('Supplier sign-in failed:', error.name);
+    return res.status(500).json({ message: 'Sign-in is temporarily unavailable. Try again later.' });
+  }
+};
+
+export const completeSupplierSetup = async (req, res) => {
+  const { activationToken, newPassword, confirmPassword } = req.body ?? {};
+  const invalid = () => res.status(401).json({ message: 'Password setup expired. Sign in again.' });
+  const validation = passwordError(newPassword, confirmPassword);
+  if (validation) return res.status(400).json({ message: validation });
+  let claims;
+  try { claims = jwt.verify(activationToken, process.env.JWT_SECRET); } catch { return invalid(); }
+  if (claims.purpose !== 'supplier-password-setup' || !Number.isSafeInteger(claims.subjectId)) return invalid();
+  try {
+    const user = await User.findByPk(claims.subjectId);
+    if (!user?.status || !user.must_change_password || claims.credential !== secretHash(user.password)
+      || (await getResolvedRoleForUser(user)) !== 'supplier') return invalid();
+    if (await bcrypt.compare(newPassword, user.password)) return res.status(400).json({ message: 'Choose a password different from the default password.' });
+    const password = await bcrypt.hash(newPassword, 10);
+    const [updated] = await User.update({ password, must_change_password: false },
+      { where: { userId: user.userId, status: true, must_change_password: true, password: user.password } });
+    if (!updated) return invalid();
+    user.password = password;
+    return await sendLogin(res, user);
+  } catch (error) {
+    console.error('Supplier password setup failed:', error.name);
+    return res.status(500).json({ message: 'Unable to set your password. Try again.' });
   }
 };
 

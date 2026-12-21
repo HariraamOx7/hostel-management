@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import MonthSelector from '../common/MonthSelector';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
@@ -105,7 +106,7 @@ export default function ManageInventories() {
       </Space> },
       ]} />
     </Card>
-    <Modal title={editing?.id ? 'Edit inventory and assignments' : 'Create inventory'} open={Boolean(editing)}
+    <SidePanel title={editing?.id ? 'Edit inventory and assignments' : 'Create inventory'} open={Boolean(editing)}
       onCancel={() => !saving && setEditing(null)} onOk={() => form.submit()} confirmLoading={saving} okText="Review & save">
       <Alert persistent type="info" showIcon title="One inventory can supply multiple hostels"
         description="Each hostel uses one inventory. Moving an entire hostel group combines its stock with the destination inventory after confirmation. To remove a hostel, assign it to another inventory." style={{ marginBottom: 16 }} />
@@ -125,6 +126,6 @@ export default function ManageInventories() {
           <MonthSelector allowClear={false} minDate={dayjs('1900-01-01')} maxDate={dayjs('2100-12-31')} />
         </Form.Item>
       </Form>
-    </Modal>
+    </SidePanel>
   </section>;
 }

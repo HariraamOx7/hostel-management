@@ -1,7 +1,9 @@
 import { useWorkspaceFeedback } from './workspaceFeedback';
 import React, { useEffect, useState } from 'react';
-import { Button, DatePicker, Input, Modal, Radio, Skeleton, Tag, Tooltip } from 'antd';
+import { Button, DatePicker, Input, Radio, Skeleton, Tag, Tooltip } from 'antd';
+import SidePanel from './SidePanel';
 import Alert from './WorkspaceAlert';
+import InfoNotice from './InfoNotice';
 import { ArrowRight, Ban, CheckCircle2, MoveRight, Users } from 'lucide-react';
 import dayjs from 'dayjs';
 import './RoomAvailability.css';
@@ -83,7 +85,7 @@ function RoomMovePreview({ from, moves, unplaced }) {
  * Marks a room unavailable (with reason, optional return date and, for occupied rooms, move or keep)
  * or puts an unavailable room back into service. `setAvailability(roomId, body)` is the warden or admin API.
  */
-export default function RoomAvailabilityModal({ open, room, setAvailability, onClose, onChanged }) {
+export default function RoomAvailabilityModal({ open, room, setAvailability, onClose, onChanged, embedded = false, onBusyChange }) {
   const { message } = useWorkspaceFeedback();
   const restoring = room?.availability === 'unavailable';
   const [lookLoading, setLookLoading] = useState(false);
@@ -95,6 +97,7 @@ export default function RoomAvailabilityModal({ open, room, setAvailability, onC
   const [movePlan, setMovePlan] = useState(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  useEffect(() => { onBusyChange?.(saving); return () => onBusyChange?.(false); }, [saving, onBusyChange]);
 
   useEffect(() => {
     if (!open || !room) return undefined;
@@ -159,7 +162,7 @@ export default function RoomAvailabilityModal({ open, room, setAvailability, onC
   }
 
   return (
-    <Modal
+    <SidePanel embedded={embedded}
       open={open}
       onCancel={() => !saving && onClose?.()}
       closable={!saving}
@@ -238,10 +241,10 @@ export default function RoomAvailabilityModal({ open, room, setAvailability, onC
               )}
             </section>
           ) : (
-            <p className="room-availability-note">The room is empty. It will be skipped by every allotment until you make it available again.</p>
+            <InfoNotice size="compact" closeLabel="Dismiss note">The room is empty. It will be skipped by every allotment until you make it available again.</InfoNotice>
           )}
         </div>
       )}
-    </Modal>
+    </SidePanel>
   );
 }

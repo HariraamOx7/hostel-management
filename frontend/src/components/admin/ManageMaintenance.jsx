@@ -1,6 +1,8 @@
+import SidePanel from '../common/SidePanel';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
-import { Typography, Row, Col, Button, Space, Select, ConfigProvider, Tag, Modal, Input, Form, Table } from 'antd';
+import InfoNotice from '../common/InfoNotice';
+import { Typography, Row, Col, Button, Space, Select, ConfigProvider, Tag, Input, Form, Table } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { Wrench, Plus, CheckCircle2, AlertCircle, XCircle, User, RefreshCw, Search, ShieldAlert, Info, Clock, Activity } from 'lucide-react';
 import { adminAPI } from '../../services/api';
@@ -168,7 +170,7 @@ const ManageMaintenance = () => {
         </section>
 
         {/* Incident Reporting Modal */}
-        <Modal
+        <SidePanel
           title={<div className="flex items-center gap-2 text-blue-600" style={{ fontWeight: 400 }}><ShieldAlert size={18}/> Incident Reporting Protocol</div>}
           open={showCreateModal}
           onCancel={() => setShowCreateModal(false)}
@@ -205,17 +207,16 @@ const ManageMaintenance = () => {
               <TextArea rows={4} placeholder="Detail the physical failure or maintenance requirement..." className="rounded-control p-3 border-slate-200" />
             </Form.Item>
 
-            <div className="bg-blue-50/50 p-4 rounded-surface border border-blue-100 flex gap-3 mb-6">
-              <Info size={16} className="text-blue-500 shrink-0 mt-0.5" strokeWidth={1.5} />
-              <Text className="text-[11px] text-blue-700 font-light leading-relaxed">Recording this incident notifies the relevant facility vendors and initiates the repair audit trail.</Text>
-            </div>
+            <InfoNotice size="compact" className="mb-6" closeLabel="Dismiss info">
+              Recording this incident notifies the relevant facility vendors and initiates the repair audit trail.
+            </InfoNotice>
 
             <Space className="w-full justify-end">
               <Button onClick={() => setShowCreateModal(false)} className="rounded-control h-11 px-6">Abort</Button>
               <Button type="primary" htmlType="submit" loading={createLoading} className="h-11 rounded-control px-8 font-medium shadow-sm bg-blue-600 border-none">Commit Record</Button>
             </Space>
           </Form>
-        </Modal>
+        </SidePanel>
       </div>
     </ConfigProvider>
   );

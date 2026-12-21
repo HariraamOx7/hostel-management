@@ -1,0 +1,13 @@
+/* One line per room: residents sit side by side, so row height never depends on how many there are. */
+.room-occupants { display: flex; flex-wrap: nowrap; margin: 0; padding: 0; list-style: none; }
+.room-occupants > li { flex: none; min-width: 128px; padding-inline: 12px; white-space: nowrap; line-height: 1.4; }
+.room-occupants > li:first-child { padding-inline-start: 0; }
+.room-occupants > li + li { border-inline-start: 1px solid var(--c-border, #dce5ee); }
+.room-occupants strong { display: block; color: var(--c-text, #172b4d); font-size: 13px; font-weight: 600; }
+.room-occupants span,
+.room-occupants-none,
+.room-cell-meta { color: var(--c-muted, #52647d); font-size: 12px; font-variant-numeric: tabular-nums; }
+.room-cell { display: grid; justify-items: start; gap: 2px; white-space: nowrap; line-height: 1.4; }
+.room-cell .ant-btn-link { height: auto; padding: 0; font-weight: 650; }
+.room-cell-status { display: inline-flex; align-items: center; gap: 4px; }
+.room-cell-status .ant-tag { margin: 0; }

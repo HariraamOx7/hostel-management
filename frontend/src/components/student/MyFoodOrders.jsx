@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import { DatePicker } from '../common/MomentPickers';
 import StudentRequestPage from './StudentRequestPage';
@@ -209,7 +210,7 @@ const MyFoodOrders = () => {
         </RequestPanel>
 
         {/* Audit Modal (Unchanged Detail Logic) */}
-        <Modal
+        <SidePanel
           title={<div className="flex items-center gap-2 text-blue-600"><ClipboardList size={20}/> Additional Food Details</div>}
           open={viewModalVisible}
           onCancel={() => setViewModalVisible(false)}
@@ -218,7 +219,7 @@ const MyFoodOrders = () => {
           className="rounded-surface"
         >
           {selectedOrder && <StudentFoodOrderDetails order={selectedOrder} />}
-        </Modal>
+        </SidePanel>
       </StudentRequestPage>
     </ConfigProvider>
   );

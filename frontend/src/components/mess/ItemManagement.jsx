@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import { cornerRadius } from '../../theme/cornerRadius';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -271,7 +272,7 @@ const ItemManagement = () => {
         </div>
 
         {/* Item Modal */}
-        <Modal
+        <SidePanel
           className="pm-modal"
           title={
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -306,10 +307,10 @@ const ItemManagement = () => {
               <Input.TextArea rows={3} placeholder="Storage requirements or instructions..." />
             </Form.Item>
           </Form>
-        </Modal>
+        </SidePanel>
 
         {/* Category Modal */}
-        <Modal 
+        <SidePanel
           className="pm-modal"
           title="Configure Category" 
           open={categoryModalVisible} 
@@ -320,7 +321,7 @@ const ItemManagement = () => {
             <Form.Item name="name" label={<FieldLabel>Category Name</FieldLabel>} rules={[{required: true}]}><Input placeholder="e.g., Dairy" /></Form.Item>
             <Form.Item name="description" label={<FieldLabel>Description</FieldLabel>}><Input.TextArea rows={3} /></Form.Item>
           </Form>
-        </Modal>
+        </SidePanel>
 
       </div>
     </ConfigProvider>

@@ -8,6 +8,7 @@ import { PermissionButton as Button, PermissionModal as Modal } from '../common/
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Descriptions, Drawer, Tag, Card, Table, Space, Typography, Row, Col, Form, Select, InputNumber, Input, Divider, ConfigProvider, Skeleton, Badge, Tooltip } from 'antd';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import { Plus, Mail, Search } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import moment from 'moment';
@@ -152,11 +153,13 @@ const MessFeeManagement = () => {
         <div className="mt-4">
           <p>You are about to finalize the mess bills for <strong>{monthName}</strong>{scope?.name && <> · <strong>{scope.name}</strong></>}.</p>
           <p>{unissued.length} remaining students · {money(unissuedTotal)} total payable</p>
-          <ul className="bg-blue-50 p-4 rounded-surface border border-blue-100 text-blue-700 text-sm list-disc pl-6 space-y-1">
-            <li>Finalized bills will be saved to the database.</li>
-            <li><strong>Emails</strong> are queued for new bills with an email address.</li>
-            <li>The email will include the detailed cost breakdown.</li>
-          </ul>
+          <InfoNotice size="compact" icon={false} className="my-3" closeLabel="Dismiss billing details">
+            <ul className="list-disc pl-5 m-0 space-y-1">
+              <li>Finalized bills will be saved to the database.</li>
+              <li><strong>Emails</strong> are queued for new bills with an email address.</li>
+              <li>The email will include the detailed cost breakdown.</li>
+            </ul>
+          </InfoNotice>
           <p className="mt-4 text-slate-500 text-xs italic">This action will appear in the system audit logs.</p>
         </div>
       ),
@@ -305,7 +308,7 @@ const MessFeeManagement = () => {
               ['Total students', reportData.length.toLocaleString('en-IN')],
               ['Total man-days', summary.messDays == null ? 'Unavailable' : Number(summary.messDays).toLocaleString('en-IN')],
             ]} />
-            {ratesLocked && !finalized && <p className="workspace-data-note">Remaining bills use the saved rates.</p>}
+            {ratesLocked && !finalized && <div className="px-3.5 pt-2"><InfoNotice size="inline" closeLabel="Dismiss note">Remaining bills use the saved rates.</InfoNotice></div>}
           </>}
 
           <WorkspaceToolbar className="mess-fee-search">
@@ -319,9 +322,11 @@ const MessFeeManagement = () => {
             <Button onClick={fetchReportData}>Refresh Data</Button>
             <Text type="secondary" className="ssm-student-count">Showing {filteredReportData.length} of {reportData.length} students</Text>
           </WorkspaceToolbar>
-          <p className="mess-fee-table-note">
-            {workbookStatement ? 'Amounts and rounding come from the September mess bill workbook.' : historicalImport ? 'Recorded amounts and rounding are preserved. Legacy breakdowns are not reconstructed.' : 'Review a student’s bill to see the recorded amounts and rounding.'}
-          </p>
+          <div className="px-3 pb-2.5">
+            <InfoNotice size="inline" closeLabel="Dismiss note">
+              {workbookStatement ? 'Amounts and rounding come from the September mess bill workbook.' : historicalImport ? 'Recorded amounts and rounding are preserved. Legacy breakdowns are not reconstructed.' : 'Review a student’s bill to see the recorded amounts and rounding.'}
+            </InfoNotice>
+          </div>
           {loading ? <FeeSkeleton /> : !error && (
             <Table
               columns={columns.map(column => ({ ...column,

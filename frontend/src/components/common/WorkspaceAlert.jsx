@@ -1,6 +1,8 @@
 import React, { useEffect, useEffectEvent, useState } from 'react';
 import { Alert } from 'antd';
+import { X } from 'lucide-react';
 import { NOTIFICATION_DURATION_MS } from '../../../../shared/notificationPolicy';
+import './InfoNotice.css';
 
 function textKey(value) {
   return typeof value === 'string' || typeof value === 'number' ? value : '';
@@ -12,7 +14,16 @@ export default function WorkspaceAlert(props) {
   return <TimedAlert key={contentKey} {...props} />;
 }
 
-function TimedAlert({ action, closable, onClose, onDismiss, persistent = false, ...props }) {
+function TimedAlert({
+  action,
+  closable,
+  onClose,
+  onDismiss,
+  persistent = false,
+  className = '',
+  closeLabel = 'Dismiss notification',
+  ...props
+}) {
   const [visible, setVisible] = useState(true);
 
   const expire = useEffectEvent(() => {
@@ -28,15 +39,20 @@ function TimedAlert({ action, closable, onClose, onDismiss, persistent = false, 
 
   if (!visible) return action || null;
 
+  const customClosable = typeof closable === 'object' && closable !== null ? closable : {};
+  const closeConfig = {
+    closeIcon: <X size={15} aria-hidden="true" />,
+    'aria-label': closeLabel,
+    ...customClosable,
+    ...(customClosable.closeIcon === true ? { closeIcon: <X size={15} aria-hidden="true" /> } : {}),
+  };
+
   return (
     <Alert
       {...props}
+      className={['workspace-alert', className].filter(Boolean).join(' ')}
       action={action}
-      closable={persistent ? closable : {
-        ...(typeof closable === 'object' && closable),
-        closeIcon: true,
-        'aria-label': 'Dismiss notification',
-      }}
+      closable={closeConfig}
       onClose={event => {
         setVisible(false);
         onDismiss?.();

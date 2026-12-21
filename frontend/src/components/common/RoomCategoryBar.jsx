@@ -1,6 +1,7 @@
 import { useWorkspaceFeedback } from './workspaceFeedback';
 import React, { useState } from 'react';
-import { Button, Modal } from 'antd';
+import { Button } from 'antd';
+import Alert from './WorkspaceAlert';
 import { Briefcase, GraduationCap, X } from 'lucide-react';
 import './RoomAvailability.css';
 
@@ -52,14 +53,13 @@ export default function RoomCategoryBar({ selectedRooms, setRoomCategories, onCl
           </span>
         </div>
       )}
-      <Modal open={Boolean(skipped)} title="Some rooms were not changed" onCancel={() => setSkipped(null)}
-        footer={<Button type="primary" onClick={() => setSkipped(null)}>OK</Button>}>
-        <ul className="room-category-skipped">
+      {skipped && <Alert persistent type="warning" showIcon title="Some rooms were not changed"
+        action={<Button size="small" onClick={() => setSkipped(null)}>Dismiss</Button>}
+        description={<ul className="room-category-skipped">
           {(skipped || []).map(item => (
             <li key={item.id}><strong>{item.room_number ? `Room ${item.room_number}` : `Room #${item.id}`}</strong><span>{item.reason}</span></li>
           ))}
-        </ul>
-      </Modal>
+        </ul>}/>}
     </>
   );
 }

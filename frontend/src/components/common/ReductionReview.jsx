@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../context/PermissionContext';
 import { Check, RefreshCw } from 'lucide-react';
 import { useScopeDraft } from './WorkspaceScope';
-import { PermissionButton as Button, PermissionModal } from './PermissionControls';
+import { PermissionButton as Button } from './PermissionControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Input, Select, Space, Table, Tag } from 'antd';
 import Alert from './WorkspaceAlert';
@@ -37,13 +37,14 @@ export default function ReductionReview({ role: screenRole }) {
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
-    try { setRows((await reductionAPI.list(role, filters)).data.data); }
+    try { const result = (await reductionAPI.list(role, filters)).data.data; setRows(result); return result; }
     catch (error) { setRows([]); setLoadError(error.message || 'Could not load reduction requests.'); }
     finally { setLoading(false); }
   }, [role, filters]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (role === 'admin') adminAPI.getHostels().then(r => setHostels(r.data.data || [])).catch(error => message.error(error.message)); }, [role]);
-  const choose = (row, action) => { setDecision({ row, action }); setRemarks(''); setSaveError(''); };
+  const choose = (row, action) => { setSelected(row); setDecision({ row, action }); setRemarks(''); setSaveError(''); };
+  const closeReview = () => { if (!saving) { setSelected(null); setDecision(null); setRemarks(''); setSaveError(''); } };
   const save = async () => {
     if (!decision || saving || !canDecide) return;
     setSaveError('');
@@ -51,7 +52,17 @@ export default function ReductionReview({ role: screenRole }) {
     setSaving(true);
     try {
       const response = await reductionAPI.decide(role, decision.row.id, { action: decision.action, remarks });
-      message.success(response.data.message); setDecision(null); setSelected(null); await load();
+      message.success(response.data.message);
+      const completed = decision.row.id;
+      const approve = decision.action === 'approve';
+      setDecision(null);
+      setSelected(null);
+      const updated = await load();
+      if (approve && Array.isArray(updated)) {
+        const next = filterRequests(updated, search, row => [row.id]).find(row =>
+          row.id !== completed && pendingReduction(row));
+        if (next) setSelected(next);
+      }
     } catch (error) { setSaveError(error.message || 'Could not save this decision.'); }
     finally { setSaving(false); }
   };
@@ -93,23 +104,38 @@ export default function ReductionReview({ role: screenRole }) {
             pagination={requestPagination} loading={loading} scroll={{ x: 1020 }} />}
     </RequestQueue>
     <RequestReviewDialog open={Boolean(selected)} title={selected ? `Review reduction request #${selected.id}` : 'Review reduction request'}
-      onClose={() => setSelected(null)} resident={selected?.Student?.userName} hostel={selected?.Hostel?.name}
+      onClose={closeReview} busy={saving} resident={selected?.Student?.userName} hostel={selected?.Hostel?.name}
       status={selected && <Tag color={approvedReduction(selected) ? 'success' : selected.status === 'pending_admin' ? 'warning' : 'default'}
         className={selected.status === 'pending_admin' ? 'request-pending-tag' : undefined}>{reductionStatus(selected)}</Tag>}
       details={selected ? [['From', selected.from_date], ['To', selected.to_date], ['Days', selected.requested_days],
         ['Category', categoryInfo(selected.category)?.label || 'Legacy request']] : []}
-      actions={selected && canDecide && <>
+      actions={decision ? <>
+        <Button disabled={saving} onClick={() => { setDecision(null); setRemarks(''); setSaveError(''); }}>Back</Button>
+        <Button permissionAction="approve" type="primary" danger={decision.action !== 'approve'} loading={saving}
+          disabled={decision.action !== 'approve' && remarks.trim().length < 5} onClick={save}>{decision.action === 'approve' ? 'Confirm & next' : 'Confirm decision'}</Button>
+      </> : selected && canDecide && <>
         {pendingReduction(selected) && <>
           <Button permissionAction="approve" onClick={() => choose(selected, 'return')}>Return for correction</Button>
           <Button permissionAction="approve" danger onClick={() => choose(selected, 'reject')}>Reject</Button>
           {reductionApprovalAction(selected, role) && <Button permissionAction="approve" type="primary" icon={<Check size={16} aria-hidden="true" />}
             disabled={selected.legacy || !selected.document} onClick={() => choose(selected, 'approve')}>
-            {reductionApprovalAction(selected, role) === 'verify' ? 'Verify for Admin' : 'Approve date range'}
+            {reductionApprovalAction(selected, role) === 'verify' ? 'Verify for Admin' : 'Approve & next'}
           </Button>}
         </>}
         {approvedReduction(selected) && !selected.legacy && <Button permissionAction="approve" danger onClick={() => choose(selected, 'cancel')}>Cancel approval</Button>}
       </>}>
       {selected && <>
+        {decision && <section className="request-review-details">
+          <div className="w-full">
+            <strong className="request-review-label">{decision.action === 'approve' ? 'Confirm approval' : 'Decision details'}</strong>
+            {decision.action === 'approve' && (reductionApprovalAction(decision.row, role) === 'verify'
+              ? <p>Verify these dates and send the request to Admin for final approval.</p>
+              : <p>Approve {decision.row.from_date} through {decision.row.to_date}, inclusive. Attendance will become {categoryInfo(decision.row.category)?.attendance}. Only eligible operational days reduce food charges.</p>)}
+            {decision.action === 'cancel' && <p>This restores attendance saved before approval and removes the reduction. Recorded billing periods are protected.</p>}
+            {saveError && <Alert type="error" showIcon title={saveError} />}
+            <label>Remarks {decision.action !== 'approve' ? '(required)' : '(optional)'}<Input.TextArea aria-label="Decision remarks" rows={4} maxLength={2000} disabled={saving} value={remarks} onChange={e => setRemarks(e.target.value)} /></label>
+          </div>
+        </section>}
         {(selected.activity || selected.reason) && <div><strong className="request-review-label">Reason</strong>
           {selected.activity && <div>{selected.activity}</div>}
           {selected.reason && <p className="request-review-note">{selected.reason}</p>}
@@ -128,15 +154,5 @@ export default function ReductionReview({ role: screenRole }) {
         </div>}
       </>}
     </RequestReviewDialog>
-    <PermissionModal permissionAction="approve" open={Boolean(decision)} title={decision ? `${decision.action === 'return' ? 'Return' : decision.action.charAt(0).toUpperCase() + decision.action.slice(1)} reduction` : ''}
-      onCancel={() => !saving && setDecision(null)} onOk={save} confirmLoading={saving} okText="Confirm decision" width={880} closable={!saving} mask={{ closable: !saving }}>
-      {decision && <p><strong>{decision.row.Student?.userName || `Student #${decision.row.student_id}`}</strong> · Request #{decision.row.id}</p>}
-      {decision?.action === 'approve' && (reductionApprovalAction(decision.row, role) === 'verify'
-        ? <p>Verify these dates and send the request to Admin for final approval.</p>
-        : <p>Approve {decision.row.from_date} through {decision.row.to_date}, inclusive. Attendance will become {categoryInfo(decision.row.category)?.attendance}. Only eligible operational days reduce food charges.</p>)}
-      {decision?.action === 'cancel' && <p>This restores attendance saved before approval and removes the reduction. Recorded billing periods are protected.</p>}
-      {saveError && <Alert type="error" showIcon title={saveError} />}
-      <label>Remarks {decision?.action !== 'approve' ? '(required)' : '(optional)'}<Input.TextArea aria-label="Decision remarks" rows={4} maxLength={2000} disabled={saving} value={remarks} onChange={e => setRemarks(e.target.value)} /></label>
-    </PermissionModal>
   </div>;
 }

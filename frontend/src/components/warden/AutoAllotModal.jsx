@@ -2,6 +2,7 @@ import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Empty, Modal, Segmented, Select, Skeleton, Table, Tag, Tooltip } from 'antd';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import { AlertTriangle, BedDouble, CheckCircle2, DoorOpen, Layers, ListOrdered, RotateCcw, Sparkles, Users, XCircle } from 'lucide-react';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import { wardenAPI } from '../../services/api';
@@ -313,7 +314,7 @@ function AutoAllotModal({ open, onClose, onApplied, waitingStudents = [], availa
             <>
               <SettingsGroup icon={Users} title="Who to place">
                 {staffMode ? (
-                  <p className="auto-allot-staff-note">All {plural(waitingStudents.length, noun)} waiting. Staff rooms fill first, then empty student rooms. Staff never share with students.</p>
+                  <InfoNotice size="compact" closeLabel="Dismiss note">All {plural(waitingStudents.length, noun)} waiting. Staff rooms fill first, then empty student rooms. Staff never share with students.</InfoNotice>
                 ) : (
                   <Field label="Students">
                     <Select aria-label="Students to place" value={sessionId} options={batchOptions} disabled={busy} onChange={change(setSessionId)} />

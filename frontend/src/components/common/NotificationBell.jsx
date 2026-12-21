@@ -109,6 +109,7 @@ export default function NotificationBell() {
     </Drawer>
     <Modal title={selected?.title} open={Boolean(selected)} onCancel={()=>setSelected(null)} footer={null}>
       <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-600">{selected?.message}</p>
+      {selected?.link_type==='procurement_event'&&<Button type="primary" onClick={async()=>{try{const response=await notificationAPI.procurementDestination(selected.id);window.location.assign(response.data.data.path);}catch(error){message.error(error.response?.data?.message||'Record unavailable.');}}}>Open record</Button>}
       {selected&&<p className="mt-4 text-xs text-slate-400">{new Date(selected.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</p>}
     </Modal>
   </>;

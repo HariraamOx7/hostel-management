@@ -25,3 +25,12 @@ it('dismisses manually, leaves Retry available, and shows a subsequent error', (
   expect(screen.getByText('Could not load hostels')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Dismiss notification' })).toBeVisible();
 });
+
+it('shows a dismiss button even on persistent alerts and ignores closable=false', () => {
+  render(<WorkspaceAlert persistent closable={false} type="info" title="Permanent guidance" />);
+  expect(screen.getByText('Permanent guidance')).toBeVisible();
+  const closeButton = screen.getByRole('button', { name: 'Dismiss notification' });
+  expect(closeButton).toBeVisible();
+  fireEvent.click(closeButton);
+  expect(screen.queryByText('Permanent guidance')).toBeNull();
+});

@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Card, Col, Empty, Form, Input, InputNumber, Modal, Row, Space, Spin, Table, Tag, Typography } from 'antd';
@@ -119,9 +120,9 @@ export default function StudentFoodMenu() {
         </Form>
       </>}
     </Modal>
-    <Modal title={details ? `Additional Food Order #${details.id}` : 'Additional Food Order'} open={!!details}
+    <SidePanel title={details ? `Additional Food Order #${details.id}` : 'Additional Food Order'} open={!!details}
       onCancel={() => setDetails(null)} footer={<Button onClick={() => setDetails(null)}>Close</Button>} width={760}>
       {details && <StudentFoodOrderDetails order={details} />}
-    </Modal>
+    </SidePanel>
   </StudentRequestPage>;
 }

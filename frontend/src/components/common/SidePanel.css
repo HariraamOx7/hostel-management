@@ -1,0 +1,54 @@
+.workspace-side-panel .ant-drawer-header {
+  padding: 18px 24px;
+  min-height: 68px;
+  border-bottom: 1px solid var(--c-border, #dce5ee);
+}
+.workspace-side-panel .ant-drawer-title {
+  color: var(--c-text, #172b4d);
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.workspace-side-panel .ant-drawer-body {
+  padding: 24px;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.workspace-side-panel .ant-drawer-footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--c-border, #dce5ee);
+  background: var(--c-surface, white);
+}
+.workspace-side-panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.workspace-side-panel-actions .ant-btn { min-height: 40px; white-space: normal; }
+.workspace-side-panel-embedded { display: grid; gap: 18px; min-width: 0; }
+.workspace-side-panel-embedded h3 { margin: 0; font-size: 18px; }
+.workspace-side-panel-embedded-body { min-width: 0; }
+.workspace-side-panel-embedded > .workspace-side-panel-actions { border-top: 1px solid var(--c-border, #dce5ee); padding-top: 16px; }
+.occupancy-side-panel .ant-table-cell { vertical-align: middle; }
+.occupancy-side-panel .ant-table-wrapper { min-width: 0; }
+.occupancy-compact-list { display: grid; gap: 12px; }
+.occupancy-compact-room {
+  padding: 14px; min-width: 0; display: grid; gap: 12px;
+  border: 1px solid var(--c-border, #dce5ee); border-radius: 12px;
+  background: var(--c-surface, white);
+}
+.occupancy-compact-room-heading { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 12px; }
+.occupancy-compact-room-heading > div { flex: 1 1 160px; min-width: 0; }
+.occupancy-compact-room-heading .ant-btn-link { padding-inline: 0; height: auto; font-weight: 650; }
+.occupancy-compact-room-heading small { display: block; color: var(--c-muted, #52647d); font-size: 13px; }
+.occupancy-compact-room-heading > span { flex-shrink: 0; max-width: 100%; }
+.occupancy-compact-progress { color: var(--c-muted, #52647d); font-size: 13px; }
+.occupancy-compact-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--c-border, #dce5ee); padding-top: 10px; }
+@media (max-width: 576px) {
+  .workspace-side-panel .ant-drawer-header,.workspace-side-panel .ant-drawer-body,.workspace-side-panel .ant-drawer-footer { padding: 16px; }
+  .workspace-side-panel .ant-drawer-title { font-size: 16px; }
+  .workspace-side-panel-actions .ant-btn { flex-shrink: 0; max-width: 100%; }
+}

@@ -15,7 +15,7 @@ vi.mock('antd', () => {
   Form.useForm = () => [{ setFieldsValue: mocks.setFieldsValue }]; Form.Item = Wrap;
   const Input = Wrap; Input.TextArea = Wrap;
   return {
-    Alert: Wrap, Card: Wrap, DatePicker: Wrap, Form, Input, Modal, Select: Wrap, Space: Wrap, Tag: Wrap,
+    Alert: Wrap, Card: Wrap, DatePicker: Wrap, Form, Input, Modal, Drawer: Modal, Select: Wrap, Space: Wrap, Tag: Wrap,
     Radio: { Group: Wrap, Button: Wrap },
     Typography: { Title: Wrap, Text: Wrap }, message: { success: vi.fn(), error: mocks.error },
     Button: ({ children, onClick, disabled }) => <button onClick={onClick} disabled={disabled}>{children}</button>,

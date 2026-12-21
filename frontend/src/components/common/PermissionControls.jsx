@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { Button, Modal, Popconfirm } from 'antd';
 import { ScreenPermissionContext, usePermissions } from '../../context/PermissionContext';
+import SidePanel from './SidePanel';
 
 function useAction(action, screen) {
   const current = useContext(ScreenPermissionContext);
@@ -20,6 +21,11 @@ export function PermissionModal({ permissionAction, permissionScreen, onOk, okBu
   return <Modal {...props} onOk={allowed ? onOk : undefined} okButtonProps={{ ...okButtonProps, disabled: okButtonProps?.disabled || !allowed }} />;
 }
 Object.assign(PermissionModal, Modal);
+export function PermissionSidePanel({ permissionAction, permissionScreen, onOk, okButtonProps, ...props }) {
+  const allowed = useAction(permissionAction, permissionScreen);
+  return <SidePanel {...props} onOk={allowed ? onOk : undefined}
+    okButtonProps={{ ...okButtonProps, disabled: okButtonProps?.disabled || !allowed }} />;
+}
 export function PermissionPopconfirm({ permissionAction, permissionScreen, onConfirm, disabled, ...props }) {
   const allowed = useAction(permissionAction, permissionScreen);
   return <Popconfirm {...props} disabled={disabled || !allowed} onConfirm={allowed ? onConfirm : undefined} />;

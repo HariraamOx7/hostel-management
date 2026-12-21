@@ -39,7 +39,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    if (user?.userId || user?.id) {
+    if (user?.role !== 'supplier' && (user?.userId || user?.id)) {
       registerWebPushToken({ promptUser: false });
     }
   }, [user?.userId, user?.id]);
@@ -67,8 +67,20 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Separate sign-in for supplier accounts.
+  const supplierLogin = async credentials => {
+    try {
+      const { token, user, activationToken } = (await authAPI.supplierLogin(credentials)).data;
+      if (activationToken) return { success: true, activationToken };
+      completeLogin(token, user);
+      return { success: true };
+    } catch (error) {
+      return { success: false, message: signInRequestMessage(error) };
+    }
+  };
+
   const logout = () => {
-    unregisterWebPushToken();
+    if (user?.role !== 'supplier') unregisterWebPushToken();
     sessionStorage.removeItem('rememberedAdminStaffId');
     sessionStorage.removeItem('activeAdminStaffId');
     sessionStorage.removeItem('activeAdminStaffScope');
@@ -83,6 +95,7 @@ export const AuthProvider = ({ children }) => {
   const value = {
     user,
     login,
+    supplierLogin,
     completeLogin,
     logout,
     loading

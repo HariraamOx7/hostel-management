@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, Col, Button, Space, Tag, Modal, Input, Form, InputNumber, Select, Row, Table, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -213,7 +214,7 @@ export default function ManageRooms({ active = true }) {
             title={roomHasOccupants(room) ? 'Occupied rooms cannot be deleted' : undefined} onClick={() => deleteRoom(room)}>Delete</Button>
         </Space> },
       ]} />
-    <Modal title={editingId ? 'Edit Room' : 'Add Room'} open={isModalOpen} onCancel={() => setIsModalOpen(false)}
+    <SidePanel title={editingId ? 'Edit Room' : 'Add Room'} open={isModalOpen} onCancel={() => setIsModalOpen(false)}
       onOk={() => form.submit()} okText={editingId ? 'Save changes' : 'Add room'} confirmLoading={saving} forceRender
       cancelButtonProps={{ disabled: saving }} closable={!saving} keyboard={!saving} mask={{ closable: !saving }}>
       <Form form={form} name="admin-room" layout="vertical" onFinish={saveRoom} disabled={saving}
@@ -242,7 +243,7 @@ export default function ManageRooms({ active = true }) {
           </Col>
         </Row>
       </Form>
-    </Modal>
+    </SidePanel>
     <RoomAvailabilityModal open={Boolean(availabilityRoom)} room={availabilityRoom} setAvailability={adminAPI.setRoomAvailability}
       onClose={() => setAvailabilityRoom(null)} onChanged={fetchData} />
     <RoomAssignmentModal

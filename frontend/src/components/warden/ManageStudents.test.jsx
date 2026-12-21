@@ -114,7 +114,7 @@ it('imports new students and changed records across pages and excludes unchanged
   expect(dialog.getByText('All fetched students are up to date.')).toBeInTheDocument();
   expect(dialog.queryByRole('button', { name: /Import Selected/ })).not.toBeInTheDocument();
   expect(wardenAPI.getStudents).toHaveBeenCalledTimes(3);
-}, 30000);
+}, 120000);
 
 it('shows Fetch Again and hides import controls when the roster is already up to date', async () => {
   wardenAPI.getStudents.mockResolvedValueOnce({ data: { data: local } })

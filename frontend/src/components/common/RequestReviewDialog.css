@@ -1,4 +1,4 @@
-.request-review .ant-modal-container {
+.request-review .ant-drawer-content {
   padding: 0;
   overflow: hidden;
   border: 1px solid #e0e7f1;
@@ -6,12 +6,12 @@
   color: #17263c;
 }
 
-.request-review .ant-modal-header,
-.request-review .ant-modal-body,
-.request-review .ant-modal-footer { padding: 24px 28px; }
+.request-review .ant-drawer-header,
+.request-review .ant-drawer-body,
+.request-review .ant-drawer-footer { padding: 24px 28px; }
 
-.request-review .ant-modal-header { margin: 0; border-bottom: 1px solid #e4eaf2; }
-.request-review .ant-modal-close { inset-block-start: 22px; inset-inline-end: 22px; }
+.request-review .ant-drawer-header { margin: 0; border-bottom: 1px solid #e4eaf2; }
+.request-review .ant-drawer-close { inset-block-start: 22px; inset-inline-end: 22px; }
 .request-review-heading { padding-inline-end: 32px; color: #17263c; font-size: 23px; font-weight: 650; line-height: 1.3; }
 .request-review-status { margin-top: 10px; }
 .request-review-status .ant-tag { margin-inline-end: 0; border-radius: var(--ui-radius-tag); }
@@ -26,7 +26,7 @@
   vertical-align: middle;
 }
 
-.request-review .ant-modal-body { display: grid; gap: 22px; }
+.request-review .ant-drawer-body { display: grid; align-content: start; gap: 22px; }
 .request-review-identity, .request-review-details { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 0; }
 .request-review-hostel { margin-inline-start: auto; text-align: end; }
 .request-review-details { justify-content: space-between; padding: 16px 18px; background: #f3f6fa; border-radius: var(--ui-radius-surface); }
@@ -37,7 +37,7 @@
 .request-review label + :is(.ant-input, .ant-input-affix-wrapper, .ant-select) { margin-top: 8px; }
 .request-review textarea.ant-input { min-height: 100px; padding: 12px 14px; border-radius: var(--ui-radius-control); }
 
-.request-review .ant-modal-footer { margin: 0; background: #f7f9fc; border-top: 1px solid #e4eaf2; }
+.request-review .ant-drawer-footer { margin: 0; background: #f7f9fc; border-top: 1px solid #e4eaf2; }
 .request-review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .request-review .request-review-actions > .ant-btn { min-height: 42px; margin: 0; padding-inline: 16px; border-radius: var(--ui-radius-control); box-shadow: none; }
 .request-review-actions > .ant-btn:first-child { margin-inline-end: auto; }
@@ -47,7 +47,7 @@
 .request-review-actions > .ant-btn-dangerous:not(:disabled):hover { background: #fff2f3; }
 
 @media (max-width: 576px) {
-  .request-review .ant-modal-header, .request-review .ant-modal-body, .request-review .ant-modal-footer { padding: 18px; }
-  .request-review .ant-modal-close { inset-block-start: 16px; inset-inline-end: 12px; }
+  .request-review .ant-drawer-header, .request-review .ant-drawer-body, .request-review .ant-drawer-footer { padding: 18px; }
+  .request-review .ant-drawer-close { inset-block-start: 16px; inset-inline-end: 12px; }
   .request-review-heading { font-size: 20px; }
 }

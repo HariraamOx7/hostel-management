@@ -1,6 +1,7 @@
+import SidePanel from '../common/SidePanel';
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, Empty, Input, Modal, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { Button, Card, Empty, Input, Space, Table, Tabs, Tag, Typography } from 'antd';
 import moment from 'moment';
 import { Check, FileText, RefreshCw, Users, X } from 'lucide-react';
 import { tutorAPI } from '../../services/api';
@@ -211,7 +212,7 @@ export default function TutorDashboard() {
         />
       </Card>
 
-      <Modal
+      <SidePanel
         open={Boolean(modal)}
         title={modal ? `${modal.decision === 'approved' ? 'Approve' : 'Reject'} ${modal.item.entityType} #${modal.item.id}` : ''}
         onCancel={() => !saving && setModal(null)}
@@ -232,7 +233,7 @@ export default function TutorDashboard() {
             />
           </div>
         )}
-      </Modal>
+      </SidePanel>
     </section>
   );
 }

@@ -77,6 +77,7 @@ vi.mock('antd', async () => {
     Typography: { Title: ({ children }) => <h1>{children}</h1>, Text: ({ children }) => <span>{children}</span>, Paragraph: Wrap },
     Alert: ({ title }) => <div role="alert">{title}</div>,
     Modal: ({ open, title, children }) => open ? <div role="dialog">{title}{children}</div> : null,
+    Drawer: ({ open, title, children }) => open ? <div role="dialog">{title}{children}</div> : null,
     Button: ({ children, onClick, disabled, htmlType = 'button', 'aria-label': label }) => <button type={htmlType} aria-label={label} onClick={onClick} disabled={disabled}>{children}</button>,
     InputNumber: ({ value, onChange, id, precision = 2 }) => <input id={id} value={value == null ? '' : Number(value).toFixed(precision)} onChange={event => onChange(Number(event.target.value))} />,
     message: { success: vi.fn(), error: vi.fn(), destroy() {} },

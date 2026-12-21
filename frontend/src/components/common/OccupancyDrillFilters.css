@@ -1,0 +1,11 @@
+.drill-filters { display: grid; gap: 12px; margin-bottom: 16px; }
+.drill-filters-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.drill-filter { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; }
+.drill-filter > span { color: var(--c-muted, #52647d); font-size: 12px; font-weight: 600; line-height: 1.3; }
+.drill-filter .ant-select, .drill-filter .ant-input-affix-wrapper { width: 100%; }
+.drill-filters-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 32px; color: var(--c-muted, #52647d); font-size: 14px; }
+.drill-filters-summary strong { color: var(--c-text, #172b4d); font-weight: 600; }
+@media (max-width: 576px) {
+  .drill-filters-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drill-filter-search { grid-column: 1 / -1; }
+}

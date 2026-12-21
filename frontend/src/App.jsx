@@ -15,6 +15,8 @@ import { StockProvider } from './context/StockContext';
 import { App as AntdApp, Button, Skeleton } from 'antd';
 import Alert from './components/common/WorkspaceAlert';
 import Layout from './components/common/Layout';
+import ProcurementWorkspace from './components/procurement/ProcurementWorkspace';
+import { isProcurementView, procurementRoute } from './components/procurement/procurementRoutes';
 import ButtonWave from './components/common/ButtonWave';
 import WeeklyMenuWorkspace from './components/mess/WeeklyMenuWorkspace';
 import EntryHostelDialog from './components/common/EntryHostelDialog';
@@ -27,6 +29,7 @@ import InventoryReports from './components/mess/InventoryReports';
 import { ChatbotProvider } from './providers/ChatbotProvider';
 import ChatWidget from './components/chatbot/ChatWidget';
 import Login from './components/auth/Login';
+import SupplierLogin from './components/auth/SupplierLogin';
 import OAuthCallback from './components/auth/OAuthCallback';
 import MobileAppDownload from './pages/MobileAppDownload';
 
@@ -290,6 +293,12 @@ const DashboardRouter = () => {
     /^\/outpass-approval\/?$/.test(location.pathname) && !new URLSearchParams(location.search).has('review');
 
   const renderComponent = () => {
+    if (isProcurementView(currentView) && ['admin', 'mess', 'supplier'].includes(workspace)) {
+      const route = procurementRoute(currentView, workspace);
+      if (route === null) return <Navigate to={{ pathname: '/procurement', search: location.search }} replace />;
+      return <ProcurementWorkspace page={route.page} requestId={route.id} inventories={policy?.procurement} role={workspace}
+        selectedId={isAdmin && workspace === 'mess' ? staff?.inventory?.id : undefined} />;
+    }
     if (informationView) return <HostelInformation key={currentView} screen={currentView} />;
     if (currentView === 'reports') return <ManagementReports />;
     if (currentView === 'room-occupancy') return <ManagementRoomOccupancy role={workspace} />;
@@ -572,9 +581,11 @@ const DashboardRouter = () => {
   const permissionScreen = purchasesPage
     ? (can('purchase-orders', 'create') || (!can('inventory', 'create') && can('purchase-orders')) ? 'purchase-orders' : 'inventory')
     : screenForView(workspace === 'security' && !informationView ? 'dashboard' :
-        (useExitApprovals ? 'exit-approvals' : ({'leave-requests':'exit-approvals','my-leaves':'exit-requests','apply-leave':'exit-requests'})[currentView] || currentView), workspace);
+        (isProcurementView(currentView) ? 'procurement' : useExitApprovals ? 'exit-approvals' : ({'leave-requests':'exit-approvals','my-leaves':'exit-requests','apply-leave':'exit-requests'})[currentView] || currentView), workspace);
   let page;
-  if (isAdmin && workspace !== 'admin' && currentView === 'manage-inventories') {
+  if (workspace === 'supplier' && currentView === 'dashboard') {
+    page = <Navigate to="/procurement" replace />;
+  } else if (isAdmin && workspace !== 'admin' && currentView === 'manage-inventories') {
     page = <Navigate to="/manage-inventories?workspace=admin" replace />;
   } else if (currentView === 'download-mobile-app') {
     page = <MobileAppDownload />;
@@ -635,8 +646,14 @@ const WorkflowPreview = import.meta.env.DEV
 const DevUiKit = import.meta.env.DEV
   ? React.lazy(() => import('./components/ui/UiKitPage'))
   : null;
+const SidePanelPreview = import.meta.env.DEV
+  ? React.lazy(() => import('./components/workflow/SidePanelPreview'))
+  : null;
 
 function App() {
+  if (SidePanelPreview && /^\/side-panel-preview(?:\/[1-5])?\/?$/.test(window.location.pathname)) {
+    return <React.Suspense fallback="Loading preview…"><SidePanelPreview /></React.Suspense>;
+  }
   if (ApprovalPreview && /^\/approval-preview\/?$/.test(window.location.pathname)) {
     return <React.Suspense fallback="Loading…"><ApprovalPreview /></React.Suspense>;
   }
@@ -664,6 +681,7 @@ function App() {
               <div className="App">
                 <Routes>
                   <Route path="/login" element={<Login />} />
+                  <Route path="/supplier-login" element={<SupplierLogin />} />
                   <Route path="/auth/callback" element={<OAuthCallback />} />
                   <Route
                     path="/*"

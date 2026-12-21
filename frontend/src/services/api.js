@@ -32,7 +32,7 @@ api.interceptors.request.use(async (config) => {
   const path = (config.url || '').split('?')[0];
   const catalogue = config.workspaceCatalogue && config.method === 'get' && path === '/inventories';
   const wardenApproval = workspace === 'warden' && /^\/exit-approvals(?:\/|$)/.test(path);
-  const scopedRoute = !catalogue && (wardenApproval || /^\/(warden|mess|menu-planning|inventories)(?:\/|$)|^\/outpass\/(warden|approve|reject)(?:\/|$)/.test(path));
+  const scopedRoute = !catalogue && (wardenApproval || /^\/(warden|mess|menu-planning|inventories|procurement)(?:\/|$)|^\/outpass\/(warden|approve|reject)(?:\/|$)/.test(path));
   if (config.responseType === 'blob' && /\/mess\/.*(report|export)/i.test(path) && !config.reportFormatConfirmed) {
     const format = await requestReportFormat({ title: 'Choose export format', formats: ['xlsx'] });
     if (!format) throw new axios.CanceledError('Report generation cancelled.');
@@ -136,6 +136,7 @@ api.interceptors.response.use(
 );
 
 export const notificationAPI = {
+  procurementDestination: id => api.get('/procurement/notifications/'+id+'/link'),
   getNotifications: (params) => api.get('/notifications', {params}),
   markRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllRead: (data) => api.patch('/notifications/read-all', data),
@@ -159,6 +160,8 @@ export const authAPI = {
     if (response.data.token) localStorage.setItem('token', response.data.token);
     return response;
   },
+  supplierLogin: (credentials) => api.post('/auth/supplier-login', credentials),
+  completeSupplierSetup: (data) => api.post('/auth/complete-supplier-setup', data),
   completeStudentActivation: (data) => api.post('/auth/complete-student-activation', data),
   forgotPassword: (data) => api.post('/auth/forgot-password', data, { timeout: 60000 }),
   verifyPasswordOtp: (data) => api.post('/auth/verify-password-otp', data),

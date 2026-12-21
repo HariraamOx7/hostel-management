@@ -5,6 +5,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Form, Input, Table, InputNumber, Typography, Select, Tabs } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { ClipboardList, Info, Package, Undo2 } from 'lucide-react';
+import InfoNotice from '../common/InfoNotice';
 import { messAPI } from '../../services/api';
 import { useScopeDraft, useScopeForm } from '../common/WorkspaceScope';
 import moment from 'moment';
@@ -133,10 +134,9 @@ const ConsumptionTab = ({ items, categories, onSuccess, refetch }) => {
           <Form.Item name="description" label="Internal notes">
             <Input.TextArea rows={3} placeholder="Approval IDs or details..." className="adhoc-textarea" />
           </Form.Item>
-          <div className="adhoc-info-card">
-            <Info size={15} aria-hidden="true" />
-            <p>Stock levels update immediately. Admin receives a system alert.</p>
-          </div>
+          <InfoNotice size="compact" className="mt-auto" closeLabel="Dismiss info">
+            Stock levels update immediately. Admin receives a system alert.
+          </InfoNotice>
           <Button permissionAction="create" type="primary" htmlType="submit" loading={submitting} className="adhoc-submit">
             Post Consumption
           </Button>
@@ -261,10 +261,9 @@ const ReturnTab = ({ items, categories, refetch }) => {
           <Form.Item name="reason" label="Reason for return" rules={[{ required: true, message: 'Please provide a reason' }]}>
             <Input.TextArea rows={3} placeholder="e.g., Prepared 18kg but 20kg was issued. Returning 2kg unused rice." className="adhoc-textarea" />
           </Form.Item>
-          <div className="adhoc-info-card">
-            <Info size={15} aria-hidden="true" />
-            <p>Returned quantities will be credited back to the most recent batch for that item. Stock levels update immediately.</p>
-          </div>
+          <InfoNotice tone="success" size="compact" className="mt-auto" closeLabel="Dismiss info">
+            Returned quantities will be credited back to the most recent batch for that item. Stock levels update immediately.
+          </InfoNotice>
           <Button permissionAction="create"
             type="primary" htmlType="submit" loading={submitting}
             className="adhoc-submit"

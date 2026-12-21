@@ -11,6 +11,30 @@ vi.mock('./components/common/NotificationBell', () => ({ default: () => null }))
 
 const originalAdapter = api.defaults.adapter;
 
+it.each(['admin', 'mess', 'supplier'])('opens assigned procurement from the %s workspace', async role => {
+  const inventory = { id: 20, name: 'Annex Inventory', hostels: [{ id: 2, name: 'South' }] };
+  const requests = [];
+  localStorage.setItem('token', 'fixture');
+  localStorage.setItem('user', JSON.stringify({ userId: 99, role }));
+  if (role === 'admin') sessionStorage.setItem('adminMessInventory', JSON.stringify({ userId: 99, inventoryId: 20 }));
+  window.history.replaceState({}, '', role === 'admin' ? '/dashboard?workspace=mess' : '/dashboard');
+  api.defaults.adapter = async config => {
+    requests.push(config);
+    const data = {
+      '/permissions/mine': { role, grants: { [role]: { procurement: ['view'], dashboard: ['view'] } }, procurement: [inventory] },
+      '/admin/hostels': inventory.hostels, '/inventories': [inventory],
+      '/procurement/inventories/20/overview': { inventory: { ...inventory, supplier_name: 'Demo vendor' }, requests: [] },
+    }[config.url] || [];
+    return { config, status: 200, headers: {}, data: { data } };
+  };
+  render(<App />);
+  if (role !== 'supplier') fireEvent.click(await screen.findByRole('menuitem', { name: 'Overview' }, { timeout: 20000 }));
+  await screen.findByText(role === 'supplier' ? 'Demo vendor' : 'No requirements for this inventory', {}, { timeout: 20000 });
+  expect(window.location.pathname).toBe('/procurement');
+  const overview = requests.find(request => request.url.endsWith('/overview'));
+  expect(overview.headers.get('X-Admin-Workspace-Inventory')).toBe(role === 'admin' ? '20' : undefined);
+}, 60000);
+
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();

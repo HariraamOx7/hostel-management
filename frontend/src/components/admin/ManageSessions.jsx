@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import React, { useEffect, useState } from 'react';
 import { Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -81,7 +82,7 @@ export default function ManageSessions() {
         { title: 'Actions', key: 'actions', align: 'center', width: 174, render: (_, batch) => <Space><Button onClick={() => edit(batch)}>Edit</Button><Button danger disabled={!batch.is_active} onClick={() => archive(batch)}>Archive</Button></Space> }
       ]} locale={{ emptyText: query || hostelFilter ? 'No batches match your filters' : 'No batches yet' }} />
     </Card>
-    <Modal title={editing ? 'Edit Batch' : 'Add Batch'} open={open} onCancel={() => !saving && setOpen(false)} onOk={() => form.submit()} confirmLoading={saving} okText="Save Batch">
+    <SidePanel title={editing ? 'Edit Batch' : 'Add Batch'} open={open} onCancel={() => !saving && setOpen(false)} onOk={() => form.submit()} confirmLoading={saving} okText="Save Batch">
       <Form form={form} layout="vertical" initialValues={{ college: 'nec' }} onFinish={submit} disabled={saving}>
         <Form.Item name="college" label="College" rules={[{ required: true }]} extra="NEC and LAPC can use the same admission year and gender with different hostels.">
           <SelectionOptions aria-label="College" options={COLLEGES} />
@@ -93,7 +94,7 @@ export default function ManageSessions() {
         <Form.Item name="hostel_id" label="Assigned Hostel" rules={[{ required: true }]}><Select placeholder="Choose hostel" options={hostels.map(hostel => ({ value: hostel.id, label: hostel.name }))} /></Form.Item>
         <Text type="secondary">ERP batch {start || '2024'} → {start && end ? `${start}-${end}` : '2024-2028'} → {hostels.find(hostel => hostel.id === assignedHostel)?.name || 'Choose hostel'}</Text>
       </Form>
-    </Modal>
+    </SidePanel>
     <BatchAllocationReview open={review} onClose={() => setReview(false)} onApplied={load} />
   </section>;
 }

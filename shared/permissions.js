@@ -1,6 +1,6 @@
 // Shared by the API, web app and mobile app. IDs describe capabilities, not URLs.
 import { normalizeRole } from './roles.js';
-export const ROLE_LABELS = { admin: 'Admin', principal: 'Principal', associate_warden: 'Associate Warden', warden: 'Warden', mess: 'Mess', student: 'Student', parent: 'Parent', tutor: 'Tutor', security: 'Security', staff: 'Staff', guest: 'Guest' };
+export const ROLE_LABELS = { admin: 'Admin', principal: 'Principal', associate_warden: 'Associate Warden', warden: 'Warden', mess: 'Mess', student: 'Student', parent: 'Parent', tutor: 'Tutor', security: 'Security', staff: 'Staff', guest: 'Guest', supplier: 'Supplier' };
 export const ACTION_LABELS = { view: 'View', create: 'Add / submit', edit: 'Edit', delete: 'Delete / cancel', approve: 'Approve / decide', export: 'Export / print', generate: 'Generate / publish' };
 export const normalizePermissionRole = normalizeRole;
 export const HOSTEL_INFORMATION = {
@@ -12,7 +12,7 @@ const students = ['student'];
 const screen = (id, label, group, roles, actions = ['view'], views = [], note = '') => ({ id, label, group, roles: ['admin', ...roles.filter(r => r !== 'admin')], actions, views, note });
 export const SCREENS = [
   screen('dashboard', 'Dashboard', 'General', ['warden', 'mess', ...students, 'parent', 'tutor', 'security'], ['view'], ['dashboard','exit-strength']),
-  screen('notifications', 'Notifications', 'General', ['warden', 'mess', ...students, 'parent', 'tutor', 'security', 'associate_warden', 'principal'], ['view', 'edit'], ['exit-notices']),
+  screen('notifications', 'Notifications', 'General', ['warden', 'mess', ...students, 'parent', 'tutor', 'security', 'associate_warden', 'principal','supplier'], ['view', 'edit'], ['exit-notices']),
   screen('screen-permissions', 'Screen Permissions', 'Administration', [], ['view', 'edit'], ['screen-permissions']),
   screen('activity-logs', 'Activity Logs', 'Administration', [], ['view', 'edit', 'delete'], ['activity-logs']),
   screen('hostels', 'Manage Hostels', 'Administration', [], crud, ['hostels', 'create-hostel']),
@@ -62,6 +62,18 @@ export const SCREENS = [
   screen('consumption', 'Consumption Entry / Record Consumption', 'Inventory & stock', ['mess'], ['view', 'create', 'edit'], ['single-page-daily-entry', 'record-consumption', 'daily-operations', 'daily-consumption']),
   screen('stores', 'Manage Stores', 'Inventory & stock', ['mess'], crud, ['stores', 'item-store-mapping']),
   screen('purchase-orders', 'Purchase Orders', 'Inventory & stock', ['mess'], ['view', 'create', 'edit', 'export'], ['purchase-orders']),
+  screen('procurement', 'Procurement workspace', 'Procurement', ['mess', 'supplier'], ['view'], ['procurement']),
+  screen('procurement-requests', 'Inventory requirements', 'Procurement', ['mess'], crud),
+  screen('procurement-receipts', 'Goods receiving', 'Procurement', ['mess'], ['view', 'create', 'export']),
+  screen('procurement-orders', 'Procurement orders', 'Procurement', ['mess'], ['view', 'export']),
+  screen('procurement-approvals', 'Approvals and awards', 'Procurement', [], ['view', 'approve']),
+  screen('procurement-reports', 'Procurement reports', 'Procurement', ['mess'], ['view', 'export']),
+  screen('procurement-finance', 'Supplier settlements', 'Procurement', ['mess'], ['view', 'create', 'approve', 'export']),
+  screen('supplier-finance', 'Supplier invoices and payments', 'Procurement', ['supplier'], ['view', 'export']),
+  screen('procurement-suppliers', 'Supplier directory', 'Procurement', [], ['view', 'create', 'edit', 'approve', 'delete']),
+  screen('supplier-profile', 'Supplier profile', 'Procurement', ['supplier'], ['view', 'edit']),
+  screen('supplier-quotations', 'Supplier quotations', 'Procurement', ['supplier'], ['view', 'create', 'edit']),
+  screen('supplier-orders', 'Supplier orders and dispatch', 'Procurement', ['supplier'], ['view', 'edit', 'export']),
   screen('special-food-items', 'Additional Food Items', 'Additional food', ['mess'], crud, ['special-food-items']),
   screen('staff-food-consumption', 'Record Additional Consumption', 'Additional food', ['mess'], ['view', 'create'], ['consumption']),
   screen('food-orders', 'Orders Dashboard', 'Additional food', ['mess'], ['view', 'create', 'edit', 'delete', 'export'], ['food-orders-dashboard', 'food-orders']),
@@ -87,9 +99,16 @@ export const SCREENS = [
   screen('gate-scan', 'Scan / Verify Gate Pass', 'Security', ['security'], ['view', 'create'], ['exit-movement']),
 ];
 export const screenById = Object.fromEntries(SCREENS.map(s => [s.id, s]));
+function initialActions(role, screen) {
+  if (!screen.roles.includes(role)) return [];
+  if (role === 'mess' && screen.group === 'Procurement') return [];
+  if (role === 'principal' && screen.id === 'workflow-settings') return [];
+  if (role === 'principal' && screen.id === 'exit-approvals') return ['view'];
+  return normalizeActions(screen.actions);
+}
 export function defaultPermissions() {
   return Object.fromEntries(Object.keys(ROLE_LABELS).map(role => [role, Object.fromEntries(SCREENS.map(s => [
-    s.id, s.roles.includes(role) && !(role === 'principal' && s.id === 'workflow-settings') ? (role === 'principal' && s.id === 'exit-approvals' ? ['view'] : normalizeActions(s.actions)) : [],
+    s.id, initialActions(role, s),
   ]))]));
 }
 export function can(grants, role, id, action = 'view') {

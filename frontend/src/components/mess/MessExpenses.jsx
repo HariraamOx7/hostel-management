@@ -1,8 +1,9 @@
+import SidePanel from '../common/SidePanel';
 import { MessPageHeader } from './MessPageDesign';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { PermissionButton as Button, PermissionPopconfirm as Popconfirm } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Col, Form, Input, InputNumber, List, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import { Col, Form, Input, InputNumber, List, Row, Select, Space, Table, Tag, Typography } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
 import { ChevronDown, Download, Edit3, LayoutGrid, Plus, Printer, RefreshCw, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
@@ -225,7 +226,7 @@ export default function MessExpenses() {
         locale={{ emptyText: dailyExpenses.length ? 'No expenses match your filters.' : 'No daily expenses recorded yet.' }} />
     </section>
 
-    <Modal className="mess-design" title={editingId ? `Edit expense #${editingId}` : 'New expense'} open={showEntry} forceRender
+    <SidePanel className="mess-design" title={editingId ? `Edit expense #${editingId}` : 'New expense'} open={showEntry} forceRender
       onCancel={() => !submitting && closeEntry()} closable={!submitting} mask={{ closable: !submitting }} footer={null} width={680}>
       <Form name="daily-expense-entry" form={form} layout="vertical" onFinish={handleDailySubmit} initialValues={{ expense_date: moment() }}
         disabled={submitting} className="mess-billing-form">
@@ -248,9 +249,9 @@ export default function MessExpenses() {
           </Button>
         </Space>
       </Form>
-    </Modal>
+    </SidePanel>
 
-    <Modal className="mess-design" title="Manage expense categories" open={showTypeModal} onCancel={() => !typeSubmitting && closeTypes()} footer={null} width={640}>
+    <SidePanel className="mess-design" title="Manage expense categories" open={showTypeModal} onCancel={() => !typeSubmitting && closeTypes()} footer={null} width={640}>
       <Form name="expense-category" form={typeForm} layout="vertical" onFinish={handleTypeSubmit} disabled={typeSubmitting} className="expense-category-form">
         <Row gutter={16}><Col xs={24} sm={14}><Form.Item name="name" label="Category name" rules={[{ required: true, whitespace: true, message: 'Enter a category name.' }]}><Input placeholder="e.g. Gas or Labour" /></Form.Item></Col>
           <Col xs={24} sm={10}><Form.Item name="description" label="Description (optional)"><Input placeholder="Category details" /></Form.Item></Col></Row>
@@ -261,6 +262,6 @@ export default function MessExpenses() {
         <Space><Button type="text" aria-label={`Edit category ${type.name}`} icon={<Edit3 size={16} />} disabled={typeSubmitting} onClick={() => { setEditingType(type); typeForm.setFieldsValue(type); }} />
           <Popconfirm permissionAction="delete" title="Delete this category?" okText="Delete" onConfirm={() => deleteType(type.id)}><Button type="text" danger aria-label={`Delete category ${type.name}`} icon={<Trash2 size={16} />} disabled={typeSubmitting} /></Popconfirm></Space>
       </List.Item>} />
-    </Modal>
+    </SidePanel>
   </section>;
 }

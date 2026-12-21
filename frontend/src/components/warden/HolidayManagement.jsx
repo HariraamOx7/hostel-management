@@ -1,9 +1,11 @@
+import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import { DatePicker } from '../common/MomentPickers';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import WorkspaceAlert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import { useWardenHostelName } from './WardenWorkspace';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Table, Tag, Input, Select, Typography, Row, Col, Space, Modal, ConfigProvider, Form } from 'antd';
@@ -226,7 +228,7 @@ const HolidayManagement = () => {
         </section>
 
         {/* Action Modal */}
-        <Modal
+        <SidePanel
           title={
             <div className="flex items-center gap-2 text-emerald-600">
               <CalendarDays size={20}/> {editingId ? 'Edit Holiday' : 'Add New Holiday'}
@@ -280,14 +282,11 @@ const HolidayManagement = () => {
               />
             </Form.Item>
             
-            <div className="p-4 bg-emerald-50 rounded-surface border border-emerald-100 flex gap-3">
-              <Info size={18} className="text-emerald-500 shrink-0 mt-0.5" />
-              <Text className="text-[11px] text-emerald-700 leading-tight">
-                This will be shown on the student's mobile app and used for automatic attendance.
-              </Text>
-            </div>
+            <InfoNotice tone="success" size="compact" closeLabel="Dismiss info">
+              This will be shown on the student's mobile app and used for automatic attendance.
+            </InfoNotice>
           </Form>
-        </Modal>
+        </SidePanel>
       </div>
     </ConfigProvider>
   );

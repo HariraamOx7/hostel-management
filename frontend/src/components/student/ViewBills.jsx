@@ -3,6 +3,7 @@ import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useState, useEffect } from 'react';
 import { Card, Table, Tag, Spin, Empty, Typography, Statistic, Row, Col, Tooltip } from 'antd';
 import { message } from '../common/workspaceFeedback';
+import InfoNotice from '../common/InfoNotice';
 import { 
   DollarSign, AlertTriangle, CheckCircle, Calendar, 
   FileText, Download, CreditCard, Clock, XCircle
@@ -335,14 +336,14 @@ const ViewBills = () => {
         )}
       </Card>
 
-      <Card title="Payment Instructions" className="bg-gray-50">
-        <ul className="list-disc pl-6 space-y-2">
+      <InfoNotice title="Payment Instructions" closeLabel="Dismiss payment instructions">
+        <ul className="list-disc pl-5 m-0 space-y-1">
           <li>Bills are generated at the end of each month based on the mess services provided</li>
           <li>Payment is due by the 10th of the following month</li>
           <li>Late payments may incur additional charges</li>
           <li>For any billing queries, please contact the mess office</li>
         </ul>
-      </Card>
+      </InfoNotice>
     </div>
   );
 };

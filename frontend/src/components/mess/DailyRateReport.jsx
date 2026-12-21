@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Card, Row, Col, Table, Typography, Space, Divider, ConfigProvider, Skeleton, Tooltip, Modal, Statistic } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import SelectionOptions from '../common/SelectionOptions';
 import {
   Calculator, FileDown,
@@ -251,12 +252,9 @@ const DailyRateReport = ({ sharedData = null, isReadOnly = false }) => {
                       precision={2}
                       prefix="₹"
                     />
-                    <div className="mt-4 p-3 bg-blue-50 rounded-surface flex items-start gap-3">
-                      <Info size={16} className="text-blue-600 mt-1 shrink-0" />
-                      <Text className="text-blue-800 text-xs">
-                        {reportData?.historicalImport ? 'The original preparation sheet determines these expenses and mess days. Current student enrollments are not added to this historical statement.' : reportData?.legacyFinalized ? 'Recorded legacy rate and totals are preserved. Unavailable food/water and deduction breakdowns are not reconstructed.' : <>This food cost is divided by {reportData?.totalManDays} billable food days. Approved reductions: {reportData?.totalReductionDays ?? 0} days. Water ₹{Number(reportData?.waterTotal || 0).toFixed(2)} is charged separately without reduction.</>}
-                      </Text>
-                    </div>
+                    <InfoNotice size="compact" className="mt-4" closeLabel="Dismiss rate explanation">
+                      {reportData?.historicalImport ? 'The original preparation sheet determines these expenses and mess days. Current student enrollments are not added to this historical statement.' : reportData?.legacyFinalized ? 'Recorded legacy rate and totals are preserved. Unavailable food/water and deduction breakdowns are not reconstructed.' : <>This food cost is divided by {reportData?.totalManDays} billable food days. Approved reductions: {reportData?.totalReductionDays ?? 0} days. Water ₹{Number(reportData?.waterTotal || 0).toFixed(2)} is charged separately without reduction.</>}
+                    </InfoNotice>
                   </Card>
                 </div>
               </Col>

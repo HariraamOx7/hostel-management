@@ -9,6 +9,7 @@ import * as XLSX from 'xlsx';
 import { Card, Form, Input, InputNumber, Select, Checkbox, Typography, Row, Col, Divider, ConfigProvider, Skeleton, Steps, Tag, Descriptions, Upload, Table, Tabs, Modal, Space, Tooltip, Badge } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import { 
   User, CheckCircle2, AlertCircle, Bed,
   Hash, Send, ArrowLeft,
@@ -683,12 +684,9 @@ const EnrollStudent = () => {
                               </Descriptions>
                             </div>
                           </div>
-                          <div className="mt-6 flex items-center gap-3 p-4 bg-amber-50 rounded-surface border border-amber-100">
-                            <AlertCircle size={20} className="text-amber-500 flex-shrink-0" />
-                            <Text className="text-[11px] text-amber-800">
-                              Please confirm all details are correct. Clicking the button below will save this student to the hostel records.
-                            </Text>
-                          </div>
+                          <InfoNotice tone="warning" size="compact" className="mt-6" closeLabel="Dismiss confirmation notice">
+                            Please confirm all details are correct. Clicking the button below will save this student to the hostel records.
+                          </InfoNotice>
                         </div>
                       )}
 
@@ -783,20 +781,21 @@ const EnrollStudent = () => {
                   </div>
 
                   {/* Required Columns Info */}
-                  <div className="bg-slate-50 p-4 rounded-surface border border-slate-200/80 text-left w-full">
-                    <div className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                      <Info size={14} className="text-blue-600" />
-                      Sheet Columns (Exact or Similar Headers):
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+                  <InfoNotice
+                    tone="neutral"
+                    title="Sheet Columns (Exact or Similar Headers):"
+                    className="w-full"
+                    closeLabel="Dismiss column guide"
+                  >
+                    <div className="flex flex-wrap gap-2 mt-1">
                       {requiredImportColumns.map((col) => (
                         <Tag key={col.key} color={col.optional ? 'default' : 'blue'} className="px-3 py-1 rounded-control font-semibold text-xs">
                           {col.label}{col.optional ? ' (Optional)' : ' *'}
                         </Tag>
                       ))}
                     </div>
-                    <p className="text-xs text-slate-600 mt-2">Leave Email blank to generate rollno@nec.edu.in (rollno@lapc.edu.in for LAPC). Room Number must match an existing room in the assigned hostel; leave it blank to allot a room later. Keep room numbers such as 01 as text in Excel.</p>
-                  </div>
+                    <p className="text-xs mt-2">Leave Email blank to generate rollno@nec.edu.in (rollno@lapc.edu.in for LAPC). Room Number must match an existing room in the assigned hostel; leave it blank to allot a room later. Keep room numbers such as 01 as text in Excel.</p>
+                  </InfoNotice>
 
                   {/* Upload Dragger Zone */}
                   <div className="warden-admission-upload">
@@ -900,15 +899,15 @@ const EnrollStudent = () => {
                             </div>
                           </Option>
                         </Select>
-                        <p className="import-preview-help">
+                        <InfoNotice size="inline" className="mt-2.5" closeLabel="Dismiss note">
                           Applies <strong>{selectedCollege.toUpperCase()}</strong> to every student in this import.
-                        </p>
+                        </InfoNotice>
                       </div>
 
                       <div className="import-preview-panel">
                         <label htmlFor="excel-default-password" className="import-preview-label">Default Password <span className="text-red-500">*</span></label>
                         <Input.Password id="excel-default-password" value={excelPassword} onChange={event => setExcelPassword(event.target.value)} disabled={bulkSubmitting} maxLength={72} size="large" autoComplete="new-password" placeholder="Enter password for new students" />
-                        <p className="import-preview-help">Used for new students only. Minimum 6 characters.</p>
+                        <InfoNotice size="inline" className="mt-2.5" closeLabel="Dismiss note">Used for new students only. Minimum 6 characters.</InfoNotice>
                       </div>
 
                       {/* Quick Bed Toggle Actions */}
@@ -933,7 +932,7 @@ const EnrollStudent = () => {
                             Uncheck All
                           </Button>
                         </div>
-                        <p className="import-preview-help">You can adjust beds for each student below.</p>
+                        <InfoNotice size="inline" className="mt-2.5" closeLabel="Dismiss note">You can adjust beds for each student below.</InfoNotice>
                       </div>
 
                       <div className="import-preview-panel">

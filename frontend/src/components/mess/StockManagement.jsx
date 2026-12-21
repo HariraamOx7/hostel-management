@@ -1,3 +1,4 @@
+import { PermissionSidePanel } from '../common/PermissionControls';
 import MomentMonthSelector from '../common/MomentMonthSelector';
 import { PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
 import { DatePicker } from '../common/MomentPickers';
@@ -6,6 +7,7 @@ import { Table, Select, Space, Typography, Tag, Switch, Form, InputNumber, Confi
 import { message } from '../common/workspaceFeedback';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
+import InfoNotice from '../common/InfoNotice';
 import { Edit3, Plus } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import * as XLSX from 'xlsx';
@@ -324,6 +326,11 @@ const StockManagement = () => {
         );
       },
     },
+    ...(stocks.some(row=>row.inbound_quantity!=null) ? [{
+      title: 'On the way', dataIndex: 'inbound_quantity', key: 'inbound_quantity', align: 'right',
+      sorter: (a,b)=>Number(a.inbound_quantity||0)-Number(b.inbound_quantity||0),
+      render: value=>Number(value||0).toFixed(2),
+    }] : []),
     {
       title: 'Weighted unit rate',
       dataIndex: 'price',
@@ -469,7 +476,7 @@ const StockManagement = () => {
         </div>
 
         {/* Modal: Edit Item Details */}
-        <Modal
+        <PermissionSidePanel
           permissionAction="edit"
           title={
             <div className="flex items-center gap-2">
@@ -538,7 +545,7 @@ const StockManagement = () => {
               </Text>
             )}
           </Form>
-        </Modal>
+        </PermissionSidePanel>
 
         {/* Modal: Add Stock */}
         <Modal
@@ -621,9 +628,9 @@ const StockManagement = () => {
             <Form.Item name="date" label="Reporting Month" initialValue={moment()} rules={[{ required: true }]}>
               <MomentMonthSelector className="w-full h-11" />
             </Form.Item>
-            <div className="p-4 bg-indigo-50 rounded-surface text-indigo-700 text-xs">
+            <InfoNotice size="compact" closeLabel="Dismiss report info">
               This will generate an Excel report including purchase batches, current inventory levels, and FIFO valuation.
-            </div>
+            </InfoNotice>
           </Form>
         </Modal>
       </div>

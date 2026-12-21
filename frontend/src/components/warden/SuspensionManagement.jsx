@@ -1,3 +1,4 @@
+import SidePanel from '../common/SidePanel';
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import { DatePicker } from '../common/MomentPickers';
@@ -7,7 +8,7 @@ import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import { useWardenHostelName, wardenListPagination } from './WardenWorkspace';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Table, Tag, Input, Select, Typography, Row, Col, Space, Modal, Divider, Descriptions, ConfigProvider, Form } from 'antd';
+import { Table, Tag, Input, Select, Typography, Row, Col, Space, Divider, Descriptions, ConfigProvider, Form } from 'antd';
 import { 
   Plus, User, CheckCircle2, AlertCircle, XCircle, Search, RefreshCw, ShieldCheck
 } from 'lucide-react';
@@ -145,7 +146,7 @@ const SuspensionManagement = () => {
               : <div className="warden-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>No suspensions recorded</strong><p>This hostel has no suspension records.</p></div> }} />
         </section>
 
-        <Modal title="Review suspension" open={Boolean(selected)} width={880} footer={null} onCancel={() => setSelected(null)}>
+        <SidePanel title="Review suspension" open={Boolean(selected)} width={880} footer={null} onCancel={() => setSelected(null)}>
           {selected && <Descriptions column={1} items={[
             { key: 'student', label: 'Student', children: selected.Student?.userName || `Student #${selected.student_id}` },
             { key: 'roll', label: 'Roll number', children: selected.Student?.roll_number || '—' },
@@ -155,10 +156,10 @@ const SuspensionManagement = () => {
             { key: 'reason', label: 'Reason', children: selected.reason || '—' },
             { key: 'remarks', label: 'Remarks', children: selected.remarks || '—' },
           ]} />}
-        </Modal>
+        </SidePanel>
 
         {/* Create Suspension Modal */}
-        <Modal
+        <SidePanel
           title={<Title level={5} className="mb-0">Add Student Suspension</Title>}
           open={showCreateModal}
           onCancel={() => {
@@ -232,7 +233,7 @@ const SuspensionManagement = () => {
               </Button>
             </div>
           </Form>
-        </Modal>
+        </SidePanel>
       </div>
     </ConfigProvider>
   );
