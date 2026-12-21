@@ -1,0 +1,6 @@
+.proc-editor { display: grid; gap: 16px; min-width: 0; }
+.proc-editor h3 { margin: 8px 0 0; font-size: var(--text-xl); }
+.proc-editor-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.proc-editor-note { color: var(--c-muted); font-weight: var(--weight-medium); }
+.proc-editor-qty { display: grid; gap: 2px; justify-items: end; }
+.proc-editor .ui-table .ant-input-number { width: 100%; max-width: 160px; }

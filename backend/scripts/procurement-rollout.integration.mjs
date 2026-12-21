@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { DataTypes } from 'sequelize';
+import sequelize from '../config/database.js';
+import { initAssociations,Hostel,Inventory,InventoryHostel,Role,User,ItemCategory,Item,UOM,Store,Supplier,ItemStock,InventoryBatch,
+  InventoryTransaction,DailyConsumption,MessBill,MessBillingSnapshot } from '../models/index.js';
+import { applyProcurementMigrations,inspectProcurementDatabase,procurementMigrations,procurementSnapshot } from '../services/procurementMigration.js';
+const pipe=process.env.PROCUREMENT_TEST_PIPE;
+assert.match(pipe||'',/^codex_procurement_\d+$/);
+assert.equal(sequelize.config.database,'codex_procurement_rollout');
+sequelize.connectionManager.config.dialectOptions={socketPath:'\\\\.\\pipe\\'+pipe};
+delete process.env.PROCUREMENT_INVENTORY_IDS;
+try{
+  assert.deepEqual(await sequelize.getQueryInterface().showAllTables(),[]);
+  initAssociations();
+  await sequelize.sync();
+  const role=await Role.create({roleName:'mess'});
+  const hostel=await Hostel.create({name:'Rollout fixture hostel',capacity:20});
+  const inventory=await Inventory.create({name:'Rollout shared kitchen'});
+  await InventoryHostel.create({hostel_id:hostel.id,inventory_id:inventory.id});
+  const actor=await User.create({userName:'Rollout fixture',userMail:'rollout@example.invalid',password:'fixture-only',roleId:role.roleId});
+  const category=await ItemCategory.create({name:'Grains'});
+  const unit=await UOM.create({name:'Kilogram',abbreviation:'kg',type:'weight'});
+  const item=await Item.create({name:'Rice',category_id:category.id,unit_id:unit.id});
+  const store=await Store.create({name:'Existing seller'});
+  await Supplier.create({name:'Existing supplier',supplier_type:'groceries'});
+  const scope={inventory_id:inventory.id,hostel_id:hostel.id,item_id:item.id};
+  await ItemStock.create({...scope,current_stock:80,minimum_stock:10});
+  await InventoryBatch.bulkCreate([{...scope,quantity_purchased:100,quantity_remaining:66.66666667,unit_price:4,purchase_date:'2026-07-01'},
+    {...scope,quantity_purchased:20,quantity_remaining:13.33333333,unit_price:7,purchase_date:'2026-07-02'}]);
+  await InventoryTransaction.create({...scope,store_id:store.id,transaction_date:'2026-07-01',quantity:100,unit:'kg',unit_price:4,transaction_type:'purchase',recorded_by:actor.userId});
+  await DailyConsumption.create({...scope,consumption_date:'2026-07-03',quantity_consumed:40,unit:unit.id,meal_type:'lunch',recorded_by:actor.userId,total_cost:180});
+  await MessBill.create({student_id:actor.userId,hostel_id:hostel.id,month:7,year:2026,amount:1250,status:'paid',due_date:'2026-08-10',billing_breakdown:{food:1250}});
+  await MessBillingSnapshot.create({hostel_id:hostel.id,month:7,year:2026,payload:{total:1250,finalized:true}});
+  const before=await procurementSnapshot();
+  assert.equal(before.tbl_itemstock.count,1);
+  assert.equal(before.tbl_inventorybatch.count,2);
+  assert.equal(before.tbl_messbill.count,1);
+  assert.equal((await inspectProcurementDatabase()).procurement_tables.length,0);
+  await assert.rejects(applyProcurementMigrations('wrong_database'),/explicit migration target/);
+  const first=await applyProcurementMigrations('codex_procurement_rollout');
+  assert.deepEqual(first.applied,procurementMigrations);assert.deepEqual(first.protected,before);
+  const {ProcurementPeriod}=await import('../models/procurement.js');
+  const created=await ProcurementPeriod.create({inventory_id:inventory.id,name:'Pilot period',target_month:'2027-01-01',opens_at:new Date('2027-01-01'),closes_at:new Date('2027-01-31'),created_by:actor.userId});
+  // Simulate tables created by an earlier development server, with no managed data.
+  const db=sequelize.getQueryInterface();
+  await db.removeColumn('tbl_procurement_receipt_line','shortage_quantity');
+  await db.removeColumn('tbl_procurement_receipt_line','shortage_reason');
+  await db.removeColumn('tbl_procurement_payment','kind');
+  await db.changeColumn('tbl_procurement_invoice','status',{type:DataTypes.ENUM('to_match','held','approved'),allowNull:false,defaultValue:'to_match'});
+  const second=await applyProcurementMigrations('codex_procurement_rollout');
+  assert.deepEqual(second.protected,before);
+  assert.equal((await ProcurementPeriod.findByPk(created.id)).name,'Pilot period');
+  const {enabledInventoryIds}=await import('../services/procurementAccess.js');
+  process.env.PROCUREMENT_INVENTORY_IDS=String(inventory.id);
+  assert.deepEqual(enabledInventoryIds(),[inventory.id]);
+  delete process.env.PROCUREMENT_INVENTORY_IDS;
+  assert.deepEqual(enabledInventoryIds(),[]);
+  assert.equal(await ProcurementPeriod.count(),1);
+  const {ProcurementPilotFeedback}=await import('../models/procurementNotifications.js');
+  assert.equal(await ProcurementPilotFeedback.count(),0);
+  assert.deepEqual(await procurementSnapshot(),before);
+  console.log(JSON.stringify({status:'PASS',migrations:first.applied.length,protected:before,procurement_tables:(await inspectProcurementDatabase()).procurement_tables.length,rollback:'disabled feature retains records'},null,2));
+}finally{await sequelize.close();}

@@ -1,0 +1,25 @@
+.proc-action-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--ui-radius-surface);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-raised);
+}
+.proc-action-footer-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.proc-action-footer-text strong { color: var(--c-text); font-size: var(--text-md); }
+.proc-action-footer-text span { color: var(--c-warning); font-size: var(--text-sm); }
+.proc-action-footer-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.proc-action-footer-buttons .ant-btn { min-height: 44px; }
+@media (max-width: 480px) {
+  .proc-action-footer-buttons { width: 100%; }
+  .proc-action-footer-buttons .ant-btn { flex: 1 1 140px; }
+}

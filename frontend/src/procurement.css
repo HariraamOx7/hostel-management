@@ -1,0 +1,132 @@
+.proc { background:#f4f7fb; min-height:100vh; color:#1e293b; font-variant-numeric:tabular-nums }
+.proc-top,.proc-row,.proc nav button { display:flex; align-items:center; gap:12px }
+.proc-top { background:white; padding:12px 3%; border-bottom:1px solid #e2e8f0 }
+.proc-top strong { font-size:17px }
+.proc-top > span { padding-left:16px; border-left:1px solid #e2e8f0; color:#475569 }
+.proc-top small { margin-left:auto }
+.proc-layout { display:grid; grid-template-columns:245px minmax(0,1fr); min-height:calc(100vh - 65px) }
+.proc aside { background:white; padding:26px 14px; border-right:1px solid #e2e8f0 }
+.proc h3 { font-size:13px; color:#64748b; margin:0 12px 12px; font-weight:600 }
+.proc nav button { padding:13px 12px; width:100%; color:#475569; border-radius:var(--ui-radius-control); cursor:pointer; font-weight:500 }
+.proc nav button:hover { background:#f8fafc }
+.proc nav button[aria-current] { color:#1d4ed8; background:#eff6ff; font-weight:600 }
+.proc-preview { border-top:1px solid #e2e8f0; padding:24px 10px; margin-top:24px; display:grid; gap:10px }
+.proc-preview h3 { margin:0 }
+.proc main { width:100%; max-width:1190px; margin:0 auto; padding:32px 4% }
+.proc-card,.proc-summary { background:white; border:1px solid #e2e8f0; border-radius:var(--ui-radius-surface); overflow:hidden; margin-bottom:16px }
+.proc-row { justify-content:space-between; padding:16px 22px; flex-wrap:wrap }
+.proc-row + .proc-row,.proc-matrix { border-top:1px solid #e2e8f0 }
+.proc-row strong { font-size:16px }
+.proc small,.proc-detail small { display:block; color:#64748b; font-size:13px }
+.proc-matrix { display:grid; grid-template-columns:1.2fr repeat(3,1fr); align-items:center; padding:8px 20px; gap:12px }
+.proc-matrix b,.proc-row b { font-weight:600 }
+.proc-heading { background:#f8fafc; padding-block:14px }
+.proc-heading > div { padding-left:12px }
+.proc-heading .proc-mobile-seller { display:none }
+.proc-matrix button:not(.ant-btn) { text-align:left; padding:8px 12px; cursor:pointer; position:relative; border:1px solid transparent; border-radius:var(--ui-radius-control) }
+.proc-matrix button:not(.ant-btn):enabled:hover { border-color:#93c5fd }
+.proc-matrix button:disabled { cursor:default; color:#64748b }
+.proc-matrix button[aria-pressed=true] { border-color:#2563eb; background:#eff6ff; color:#1d4ed8 }
+.proc-matrix button[aria-pressed=true] small { color:#1d4ed8 }
+.proc-matrix button svg { position:absolute; right:10px; top:10px }
+.proc-matrix button:not(.ant-btn) span { display:none }
+.proc-summary { position:sticky; bottom:10px; box-shadow:0 4px 14px #0f172a0a }
+.proc-summary strong { font-size:22px }
+.proc-empty { padding:32px; text-align:center }
+.proc-detail h3 { margin:16px 0; font-weight:600; font-size:16px }
+.proc-detail .proc-row { padding-inline:0 }
+.proc-detail p { margin:16px 0; color:#475569 }
+.proc-detail .ant-input-number { width:145px }
+@media(max-width:1000px){
+  .proc-layout { display:block }
+  .proc aside { padding:8px 3% }
+  .proc aside > h3,.proc-top > span { display:none }
+  .proc nav { display:flex; overflow:auto; white-space:nowrap }
+  .proc-preview { display:flex; align-items:center; padding:10px 0; margin:0; flex-wrap:wrap }
+  .proc-preview .ant-select { flex:1; min-width:146px; max-width:215px }
+  .proc main { padding:20px 3% }
+}
+@media(max-width:740px){
+  .proc-top { flex-wrap:wrap; gap:6px }
+  .proc-top strong { font-size:15px }
+  .proc-top small { order:4; width:100% }
+  .proc-top button { margin-left:auto }
+  .proc-preview h3 { width:100% }
+  .proc-row { padding:14px }
+  .proc-matrix { display:block; padding:12px }
+  .proc-matrix > div:first-child { display:flex; justify-content:space-between; margin-bottom:10px }
+  .proc-matrix button:not(.ant-btn) { width:100%; display:grid; grid-template-columns:1fr 1fr; padding:8px }
+  .proc-matrix button:not(.ant-btn) span { display:block; grid-row:span 2; align-self:center }
+  .proc-heading:not(:last-child) { display:none }
+  .proc-heading:last-child { display:grid; grid-template-columns:1fr; gap:6px }
+  .proc-heading:last-child > b { grid-column:1/-1 }
+  .proc-heading .ant-btn { justify-content:space-between }
+  .proc-heading .proc-mobile-seller { display:inline }
+  .proc-summary small { font-size:12px }
+}
+.proc-tools, .proc-filters, .proc-order header, .proc-stock-grid > div:last-child {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.proc-tools { padding:16px 20px; justify-content:space-between; flex-wrap:wrap }
+.proc-tools .ant-input-affix-wrapper { width:260px; gap:6px }
+.proc-filters { gap:4px; flex-wrap:wrap }
+.proc-filters button { padding:8px 10px; border-radius:var(--ui-radius-control); color:#475569; cursor:pointer; font-weight:500 }
+.proc-filters span { margin-left:4px; font-size:12px }
+.proc-filters button:hover,button.proc-stock-grid:hover { background:#f8fafc }
+.proc-filters button[aria-pressed=true] { background:#eff6ff; color:#1d4ed8; font-weight:600 }
+.proc-order header { background:#f8fafc; border-block:1px solid #e2e8f0; padding:14px 22px; flex-wrap:wrap }
+.proc-order strong { font-size:16px }
+.proc-total { margin-left:auto }
+.proc-line,.proc-stock-grid { display:grid; align-items:center; gap:16px; padding:16px 22px }
+.proc-line { grid-template-columns:1fr 1fr minmax(110px,.5fr); color:#475569 }
+.proc-line + .proc-line { border-top:1px solid #f1f5f9 }
+.proc-line b,.proc-stock-grid b { font-weight:600; color:#1e293b }
+.proc-line span { text-align:right; font-weight:500 }
+.proc-line progress { display:block; height:6px; width:100%; margin-top:6px; border-radius:8px; overflow:hidden; background:#e2e8f0 }
+.proc-line progress::-webkit-progress-bar { background:#e2e8f0 }
+.proc-line progress::-webkit-progress-value { background:#2563eb; border-radius:8px }
+.proc-stock-grid { width:100%; grid-template-columns:1.5fr repeat(4,1fr) 140px; text-align:right; border-top:1px solid #e2e8f0; color:#475569 }
+button.proc-stock-grid { cursor:pointer }
+.proc-stock-grid > :first-child,.proc-stock-grid > :last-child { text-align:left }
+.proc-stock-grid > div:last-child { justify-content:space-between }
+.proc-stock-grid strong { font-size:16px; color:#1e293b }
+.proc-labels { font-size:13px; font-weight:600; background:#f8fafc; padding-block:12px }
+.supplier-summary { display:grid; grid-template-columns:repeat(3,1fr) }
+.supplier-summary button { display:flex; align-items:center; gap:16px; text-align:left; padding:22px; cursor:pointer }
+.supplier-summary button:hover { background:#f8fafc }
+.supplier-summary button + button { border-left:1px solid #e2e8f0 }
+.supplier-summary strong { font-size:23px }
+.supplier-summary svg:first-child { color:#2563eb }
+.supplier-summary svg:last-child { margin-left:auto; color:#64748b }
+.supplier-record { display:grid; grid-template-columns:2fr 1fr 1fr 128px }
+.supplier-record .ui-badge { justify-self:start }
+.supplier-record > b { text-align:right; padding-right:12px }
+@media(max-width:760px) {
+  .supplier-summary button { padding:12px 4px; flex-direction:column; gap:6px; text-align:center }
+  .supplier-summary strong { font-size:18px }
+  .supplier-summary small { font-size:12px }
+  .supplier-summary svg:last-child { display:none }
+  .supplier-record { grid-template-columns:1fr auto }
+  .supplier-record .ui-badge { justify-self:end }
+  .supplier-record > b { text-align:left }
+  .supplier-view .proc-top strong { font-size:14px }
+}
+@media(max-width:760px) {
+  .proc-tools { padding:12px; gap:8px }
+  .proc-tools .ant-input-affix-wrapper { width:100% }
+  .proc-filters button { padding:8px 5px; font-size:13px }
+  .proc-filters span { margin-left:1px }
+  .proc-order header { display:grid; grid-template-columns:1fr auto; padding:14px; gap:10px }
+  .proc-order header .ui-badge { justify-self:end }
+  .proc-total { margin-left:0 }
+  .proc-line { grid-template-columns:1fr auto; padding:14px; gap:8px }
+  .proc-line > div:nth-child(2) { grid-column:1/-1; grid-row:2; font-size:13px }
+  .proc-stock-grid { grid-template-columns:repeat(3,1fr); text-align:left; gap:12px 6px; padding:16px }
+  .proc-labels { display:none }
+  .proc-stock-grid > :first-child { grid-column:span 2 }
+  .proc-stock-grid > strong { grid-column:3; grid-row:1; text-align:right }
+  .proc-stock-grid > div:last-child { grid-column:1/-1 }
+  .proc-stock-grid [data-label]::before { content:attr(data-label); display:block; font-size:12px; font-weight:400; color:#64748b }
+}
