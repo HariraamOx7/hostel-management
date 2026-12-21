@@ -1,3 +1,4 @@
+import { exitRequestTypes } from '../../../../shared/exitEvaluation';
 import { startCampus, reconcileCampus } from '../../services/campusMonitor';
 import useUnsavedChangesGuard from '../../hooks/useUnsavedChangesGuard';
 import * as Brightness from 'expo-brightness';
@@ -5,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Modal, AppState } from 'react-native';
 import { Segments } from '../../components/common/ReferenceDesign';
 import Touchable from '../../components/common/Touchable';
-import { dateError } from '../../utils/exitDates';
+import { checkoutDateError, dateError } from '../../utils/exitDates';
 import colors from '../../theme/colors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -32,7 +33,7 @@ const load=async signal=>{
   return data;
 };
 const applicationIcons={'Checkout':DoorOpen,'Gate pass':Route,'Mess reduction':Utensils};
-const blank={depart:'',returnAt:'',purpose:'',destination:'',reason:'',contact:''};
+const blank={requestType:'checkout_only',depart:'',returnAt:'',purpose:'',destination:'',reason:'',contact:''};
 const parts=trip=>({...trip,depart:trip.depart.replace(' ','T'),returnAt:trip.returnAt.replace(' ','T')});
 const validTrip=trip=>Object.values(trip).every(value=>value.trim())&&
   [trip.depart,trip.returnAt].every(value=>/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value));
@@ -166,7 +167,7 @@ export function StudentExitDetail({route,navigation}){
 }
 
 function ApprovalGuide({trip,hours}){
-  const {depart,returnAt,purpose}=parts(trip);
+  const {depart,returnAt,purpose,requestType}=parts(trip);
   const valid=!!(depart&&returnAt&&returnAt>depart);
   const [guide,setGuide]=useState(null);
   const [expanded,toggle]=useState(false);
@@ -176,12 +177,12 @@ function ApprovalGuide({trip,hours}){
     let active=true;
     const timer=setTimeout(async()=>{
       try{
-        const response=await api.post(path+'/preview',{guide:true,depart,returnAt,purpose});
+        const response=await api.post(path+'/preview',{guide:true,depart,returnAt,purpose,requestType});
         if(active)setGuide(response.data.data);
       }catch{if(active)setGuide({error:'Preview unavailable. Continue to check the required approvals.'});}
     },300);
     return ()=>{active=false;clearTimeout(timer);};
-  },[depart,returnAt,purpose,valid]);
+  },[depart,returnAt,purpose,requestType,valid]);
   if(!hours)return null;
   return <Card style={styles.section}>
     <Text style={heading} accessibilityRole="header">Who needs to approve?</Text>
@@ -195,7 +196,6 @@ function ApprovalGuide({trip,hours}){
           <Text style={styles.link}>{route.approvers}</Text>
           <Text style={styles.muted}>{route.why}</Text>
         </View>)}
-        {guide.linked&&!!purpose&&<Text style={styles.muted}>Gate pass approval follows checkout.</Text>}
       </>:<Text style={styles.muted}>{valid?'Checking approvals…':depart&&returnAt?'Choose a return after departure.':hours.rule}</Text>}
     </View>
     {valid&&<Touchable accessibilityRole="button" accessibilityState={{expanded}} style={{minHeight:44,justifyContent:'center'}} onPress={()=>toggle(!expanded)}>
@@ -219,6 +219,7 @@ export function StudentExitApply({navigation}){
   const [validate,setValidate]=useState(false);
   const [step,setStep]=useState(0);
   const [rulesOpen,setRulesOpen]=useState(false);
+  const [guideOpen,setGuideOpen]=useState(false);
   const [evaluation,setEvaluation]=useState(null);
   const [optional,setOptional]=useState([]);
   const [files,setFiles]=useState({});
@@ -241,12 +242,15 @@ export function StudentExitApply({navigation}){
     }).catch(()=>{if(active)setTrip({...blank,...state.data.draft});});
     return ()=>{active=false;};
   },[key,trip,state.data]);
-  const selected=evaluation?.items.filter(item=>['Required','Automatic'].includes(item.status)||optional.includes(item.name))||[];
+  const applications=(evaluation?.items||[]).filter(item=>item.name==='Checkout'||
+    (item.name==='Gate pass'&&trip?.requestType==='checkout_and_gate_pass')||
+    (item.name==='Mess reduction'&&['Optional','Automatic','Required'].includes(item.status)));
+  const selected=applications.filter(item=>['Required','Automatic'].includes(item.status)||optional.includes(item.name));
   const missing=selected.some(item=>item.document&&!files[item.name]);
   function update(field,value){
     previewRevision.current++;
     const next={...trip,[field]:value};
-    setRulesOpen(false);setTrip(next);setEvaluation(null);setOptional([]);setError('');
+    setRulesOpen(false);setTrip(next);setEvaluation(null);setOptional([]);setFiles({});setError('');
     AsyncStorage.setItem(key,JSON.stringify(next)).catch(()=>showNotice('Could not save draft on this device'));
   }
   async function proceed(){
@@ -254,14 +258,15 @@ export function StudentExitApply({navigation}){
     try{
       if(step===0){
         setValidate(true);
-        const issue=dateError(trip.depart)||dateError(trip.returnAt,trip.depart);
+        const issue=checkoutDateError(trip.depart)||dateError(trip.returnAt,trip.depart);
         if(issue)throw new Error(issue);
-        if(!validTrip(parts(trip)))throw new Error('Complete all trip details and select both dates and times.');
+        if(!validTrip(parts(trip)))throw new Error('Complete all trip details and select the departure time and expected return.');
         const revision=++previewRevision.current;
         const result=(await api.post(path+'/preview',parts(trip))).data.data;
         if(revision===previewRevision.current){setEvaluation(result);setStep(1);}
-      }else if(step===1)setStep(2);
-      else {
+      }else {
+        const issue=checkoutDateError(trip.depart);
+        if(issue){setStep(0);throw new Error(issue);}
         const form=new FormData();form.append('payload',JSON.stringify({trip:parts(trip),version:evaluation.version,optional}));
         for(const item of selected)if(files[item.name])appendFile(form,item.name,files[item.name]);
         const result=(await api.post(path,form,multipart)).data.data;
@@ -285,24 +290,21 @@ export function StudentExitApply({navigation}){
     <View style={rowLayout}>
       {step>0&&<Button variant="secondary" disabled={busy} onPress={()=>{setError('');setStep(step-1);}}>Back</Button>}
       <Button style={{flexGrow:1,flexBasis:150}} loading={busy} disabled={step===1&&Boolean(missing||evaluation?.blocked)} onPress={proceed}>
-        {step===2?'Submit request':'Continue'}
+        {step===1?'Submit request':'Continue'}
       </Button>
     </View>
 
   </>}>
     <Progress step={step}/>
-    {step===0&&<TripFields validate={validate} trip={trip} update={update} busy={busy} purposes={state.data.purposes} guide={<ApprovalGuide trip={trip} hours={state.data.collegeGuide}/>}/>}
+    {step===0&&<TripFields validate={validate} trip={trip} update={update} busy={busy} purposes={state.data.purposes} guide={<><Button variant="ghost" accessibilityState={{expanded:guideOpen}} onPress={()=>setGuideOpen(open=>!open)}>{guideOpen?'Hide approval guide':'Approval guide'}</Button>{guideOpen&&<ApprovalGuide trip={trip} hours={state.data.collegeGuide}/>}</>}/>}
     {step===0&&<Button variant="ghost" disabled={busy||!!Object.keys(files).length} onPress={save}>Save trip details to my account</Button>}
-    {step!==0&&<Trip schedule={Schedule} trip={parts(trip)} details={step===2}/>}
+    {step===1&&<><Trip schedule={Schedule} trip={parts(trip)} details/><Text style={label}>{exitRequestTypes[trip.requestType]}</Text></>}
     {step===1&&!!evaluation.gateApproval&&<Text>Expected campus scans · Exit {evaluation.details['Campus exit']} · Return {evaluation.details['Campus return']}.
-      {evaluation.gateApproval==='Follow checkout'?' Gate approval follows checkout.':''} Security checks the actual time in IST.</Text>}
+ Security checks the actual time in IST.</Text>}
     {step===1&&!!evaluation.blocked&&<Text style={styles.warning} accessibilityRole="alert">{evaluation.blocked}</Text>}
     {step>0&&<Card style={styles.section}>
-      <View style={styles.between}>
-        <Text style={heading}>{step===1?'Applications for this trip':'Included applications'}</Text>
-        <Text style={styles.count}>{step===1?selected.length+' of '+evaluation.items.length+' included':selected.length}</Text>
-      </View>
-      {(step===1?evaluation.items:selected).map(item=>{
+      <Text style={heading}>Applications for this trip</Text>
+      {applications.map(item=>{
         const included=selected.includes(item);
         const available=included||item.status==='Optional';
         const explanation={
@@ -311,10 +313,9 @@ export function StudentExitApply({navigation}){
           Ineligible:evaluation.reasons.find(reason=>reason.startsWith('Reduction needs'))||'This trip does not meet the eligibility rules.',
         }[item.status];
         return <View key={item.name} style={styles.line}>
-          <CardTitle title={item.name} status={step===1?item.status:null} icon={applicationIcons[item.name]}/>
+          <CardTitle title={item.name} status={item.name==='Mess reduction'||item.status==='Blocked'?item.status:null} icon={applicationIcons[item.name]}/>
           {available?<Text style={styles.muted}>{item.approvers==='No approval stage'?'No approval needed':
             <>Approval by <Text style={label}>{item.approvers}</Text></>}</Text>:<Text style={styles.muted}>{explanation}</Text>}
-          {available&&!!evaluation.guide&&<Text style={styles.muted}>{evaluation.guide.routes.find(r=>r.name===item.name)?.why}</Text>}
           {item.name==='Checkout'&&!!evaluation.guide?.tutor&&<Text style={styles.muted}>{evaluation.guide.tutorReason}</Text>}
           {step===1&&item.status==='Optional'&&<Touchable accessibilityRole="checkbox" accessibilityState={{checked:included}} style={{minHeight:48,justifyContent:'center'}} disabled={busy} onPress={()=>
             setOptional(current=>current.includes(item.name)?current.filter(name=>name!==item.name):[...current,item.name])}>
@@ -326,11 +327,11 @@ export function StudentExitApply({navigation}){
               try{const file=await pickFile();if(file)setFiles(current=>({...current,[item.name]:file}));}catch(error){setError(errorMessage(error));}
             }}>{files[item.name]?'Replace document':'Attach document'}</Button>}
           </View>}
-          {step===2&&item.name==='Mess reduction'&&evaluation.days!=null&&
+          {included&&item.name==='Mess reduction'&&evaluation.days!=null&&
             <Text style={styles.muted}>Estimated absence · {evaluation.days} days. Actual credit depends on verified movement.</Text>}
         </View>;
       })}
-      {step===1&&missing&&<Text style={styles.warning}>Attach the required documents to continue.</Text>}
+      {step===1&&missing&&<Text style={styles.warning}>Attach the required documents to submit.</Text>}
     </Card>}
     {step===1&&evaluation.reasons.length>0&&<Card style={spacing}>
       <Button variant="ghost" accessibilityState={{expanded:rulesOpen}} onPress={()=>setRulesOpen(open=>!open)}>

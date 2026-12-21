@@ -167,6 +167,7 @@ try {
     }),
   ]);
   const travel = {
+    requestType:'checkout_and_gate_pass',
     depart: ist(Date.now() + 300000),
     returnAt: ist(Date.now() + 3600000),
     purpose: 'Medical',
@@ -192,7 +193,7 @@ try {
   assert.equal((await invoke(saveExitDraft, travel)).code, 200);
   const travelPreview = (await invoke(previewExit, travel)).payload.data;
   assert.equal(travelPreview.version, 3);
-  assert.equal(travelPreview.gateApproval, 'Follow checkout');
+  assert.equal(travelPreview.gateApproval, 'Separate');
   const payload = JSON.stringify({ trip: travel, version: travelPreview.version, optional: [] });
   assert.equal((await invoke(submitExit, { payload })).code, 400);
   assert.equal((await invoke(listExits)).payload.data.draft.depart, travel.depart);
@@ -241,7 +242,7 @@ try {
   assert.equal(approved.version, 3);
   assert.equal((await invoke(listExits)).payload.data.draft, undefined);
   console.log(
-    'PASS: draft, failed upload rollback, submit, policy change, correction, archive, follow-checkout QR',
+    'PASS: draft, failed upload rollback, submit, policy change, correction, archive, explicitly selected gate QR',
   );
 } finally {
   await sequelize.close();

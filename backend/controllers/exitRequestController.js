@@ -11,7 +11,7 @@ import { prepare, state, advance, indexRequest } from '../services/exitApprovals
 import { ExitRequest, ExitDocument, ExitArchive } from '../models/exitRequest.js';
 import { getHostelWorkflowSettings } from '../services/workflowSettingsService.js';
 import { collegeGuide, approvalGuide } from '../../shared/exitGuidance.js';
-import { evaluateExit, purposes, requestItems as items } from '../../shared/exitEvaluation.js';
+import { evaluateExit, exitRequestTypes, purposes, requestItems as items } from '../../shared/exitEvaluation.js';
 
 const upload=multer({storage:multer.memoryStorage(), limits:{files:3,fileSize:5*1024*1024,fields:3,fieldSize:16384}})
   .fields(items.map(name=>({name,maxCount:1})));
@@ -21,7 +21,9 @@ export function uploadExitFiles(req,res,next) {
 const validFile=file=>file && ['255044462d','89504e470d0a1a0a','ffd8ff'].some(prefix=>file.buffer.subarray(0,8).toString('hex').startsWith(prefix));
 function fail(message,status=400){throw Object.assign(new Error(message),{status});}
 function cleanTrip(raw,draft=false,guide=false){
-  const trip={};
+  const requestType=raw?.requestType ?? 'checkout_only';
+  if(typeof requestType!=='string'||!Object.hasOwn(exitRequestTypes,requestType))fail('Select a valid request type.');
+  const trip={requestType};
   for(const key of guide?['depart','returnAt','purpose']:['depart','returnAt','destination','reason','contact','purpose']){
     const value=raw?.[key];
     if(typeof value!=='string'||value.length>(key==='reason'?1000:200)||(!draft&&!(guide&&key==='purpose')&&!value.trim())) fail('Check the '+key+' field.');
@@ -59,8 +61,13 @@ async function context(user,transaction){
     student:{id:String(user.userId),dept:enrollment?.department||student.department_name||'',batch:String(enrollment?.erp_batch_year||'')},
   };
 }
+function requireTodayDeparture(trip){
+  const today=new Date(Date.now()+330*60000).toISOString().slice(0,10);
+  if(trip.depart.slice(0,10)!==today)fail('Checkout requests can only be submitted for today (IST).',409);
+}
 async function evaluate(ctx,trip,transaction){
   if(!ctx.ready) fail(ctx.message||'A published workflow is required.',409);
+  requireTodayDeparture(trip);
   if(!ctx.purposes.includes(trip.purpose))fail('Choose a listed purpose.');
   const start=new Date(trip.depart+'+05:30'), end=new Date(trip.returnAt+'+05:30');
   const student_id=ctx.owner.student_id;
@@ -92,7 +99,7 @@ export const listExits=handle(async req=>{
     const { snapshot, campusPresence, ...data } = row.toJSON();
     const status = movementStatus(row);
     let gate;
-    if(snapshot?.resolved&&['Ready for checkout','Currently outside','Overdue'].includes(status)){
+    if(snapshot?.resolved&&(data.trip.requestType!=='checkout_only')&&(snapshot.resolved.follow||data.items.some(item=>item.name==='Gate pass'))&&['Ready for checkout','Currently outside','Overdue'].includes(status)){
       try {gate=gateClock(snapshot.liveGate?ctx.gatePolicy:snapshot.policy,Date.now());}
       catch {gate={exit:{mode:'Unavailable'},entry:{mode:'Unavailable'}};}
     }
@@ -137,13 +144,14 @@ export const previewExit=handle(async req=>{
   if(!ctx.ready)fail(ctx.message||'A published workflow is required.',409);
   if(req.body?.guide===true){
     const trip=cleanTrip(req.body,false,true);
+    requireTodayDeparture(trip);
     if(trip.purpose&&!ctx.purposes.includes(trip.purpose))fail('Choose a listed purpose.');
     return approvalGuide(ctx.policy,trip,ctx.student);
   }
   const trip=cleanTrip(req.body);
   const result=await evaluate(ctx,trip);
   const {resolved,...preview}=result;
-  return {...preview,guide:approvalGuide(ctx.policy,trip,ctx.student,result),serverTime:Date.now(),...(resolved&&{gateApproval:resolved.follow?'Follow checkout':'Separate'})};
+  return {...preview,guide:approvalGuide(ctx.policy,trip,ctx.student,result),serverTime:Date.now(),...(trip.requestType==='checkout_and_gate_pass'&&{gateApproval:'Separate'})};
 });
 export const saveExitDraft=handle(req=>sequelize.transaction(async transaction=>{
   const ctx=await context(req.user,transaction);

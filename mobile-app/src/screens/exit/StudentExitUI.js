@@ -1,7 +1,8 @@
+import { exitRequestTypes } from '../../../../shared/exitEvaluation';
 import { campusLabel } from '../../../../shared/campusPresence';
 import React, { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { dateError, istTime, wallTime } from '../../utils/exitDates';
+import { checkoutDateError, dateError, istTime, wallTime } from '../../utils/exitDates';
 import { FormField, InlineError } from '../../components/common/States';
 import { Segments } from '../../components/common/ReferenceDesign';
 import Button from '../../components/common/Button';
@@ -239,44 +240,51 @@ export function RequestList({info,navigation}) {
 export function Progress({step}) {
   return <View style={spacing}>
     <View style={styles.between}>
-      <Text style={heading}>{['Trip details','Required items','Review and submit'][step]}</Text>
-      <Text style={styles.link}>Step {step+1} of 3</Text>
+      <Text style={heading}>{['Trip details','Review and submit'][step]}</Text>
+      <Text style={styles.link}>Step {step+1} of 2</Text>
     </View>
-    <View style={rowLayout}>{[0,1,2].map(i=><View key={i} style={{flex:1,height:5,borderRadius:3,backgroundColor:i<=step?colors.primary:colors.border}}/>)}</View>
+    <View style={rowLayout}>{[0,1].map(i=><View key={i} style={{flex:1,height:5,borderRadius:3,backgroundColor:i<=step?colors.primary:colors.border}}/>)}</View>
   </View>;
 }
 
-function DateField({title,value,initial='',onChange,busy,required}) {
+function DateField({title,value,initial='',onChange,busy,required,sameDay=false}) {
   const [draft,setDraft]=useState(null);
   const [error,setError]=useState('');
   const timeZoneName='Asia/Kolkata';
   const minimumDate=new Date(Math.max(Math.ceil(Date.now()/60000)*60000,(istTime(initial)||0)+60000));
+  const today=wallTime(new Date()).slice(0,10);
+  const maximumDate=sameDay?new Date(istTime(today+'T23:59')):undefined;
+  const displayedValue=sameDay&&value.slice(0,10)!==today?'':value;
+  const validateDate = next => sameDay ? checkoutDateError(next) : dateError(next,initial);
   function commit(date) {
     setDraft(null);
-    const next=wallTime(date);
-    const issue=dateError(next,initial);
+    const next=sameDay?today+'T'+wallTime(date).slice(11):wallTime(date);
+    const issue=validateDate(next);
     setError(issue);
     if(!issue)onChange(next);
   }
   function choose(){
-    const date=new Date(Math.max(istTime(value)||0,minimumDate.getTime()));
+    if(maximumDate&&minimumDate>maximumDate){setError('No departure time remains today.');return;}
+    const date=new Date(Math.min(Math.max(istTime(displayedValue)||0,minimumDate.getTime()),maximumDate?.getTime()??Infinity));
     if(Platform.OS==='ios')return setDraft(date);
-    DateTimePickerAndroid.open({mode:'date',timeZoneName,minimumDate,value:date,
+    if(sameDay)return DateTimePickerAndroid.open({mode:'time',value:date,timeZoneName,is24Hour:false,onValueChange:(_,time)=>commit(time)});
+    DateTimePickerAndroid.open({mode:'date',timeZoneName,minimumDate,maximumDate,value:date,
       onValueChange:(_,day)=>DateTimePickerAndroid.open({mode:'time',value:day,timeZoneName,is24Hour:false,
         onValueChange:(_,time)=>commit(time)})});
   }
   return <View style={{gap:6}}>
     <Text style={label}>{title}</Text>
-    {Platform.OS!=='web'?<Touchable accessibilityRole="button" accessibilityLabel={title+', '+(value?tripTime(value):'Select date and time')}
+    {sameDay&&<Text style={styles.muted}>Today · {new Date(today+'T00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}</Text>}
+    {Platform.OS!=='web'?<Touchable accessibilityRole="button" accessibilityLabel={title+', '+(displayedValue?tripTime(displayedValue):(sameDay?'Select time':'Select date and time'))}
       disabled={busy} onPress={choose} style={[styles.field,styles.between,{padding:12,minHeight:50,flexWrap:'nowrap'}]}>
-      <Text style={[value?label:styles.muted,{flex:1}]}>{value?tripTime(value):'Select date and time'}</Text>
+      <Text style={[displayedValue?label:styles.muted,{flex:1}]}>{displayedValue?(sameDay?new Date(istTime(displayedValue)).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'}):tripTime(displayedValue)):(sameDay?'Select time':'Select date and time')}</Text>
       <CalendarClock size={19} color={colors.primary}/>
-    </Touchable>:<Input style={[styles.field,styles.input]} accessibilityLabel={title} editable={!busy} placeholder="YYYY-MM-DD HH:mm" value={value.replace('T',' ')} onChangeText={onChange}/>}
-    <InlineError message={error || ((value || required) ? dateError(value,initial) : '')}/>
+    </Touchable>:<Input style={[styles.field,styles.input]} accessibilityLabel={title} editable={!busy} placeholder={sameDay?'HH:mm':'YYYY-MM-DD HH:mm'} value={sameDay?displayedValue.slice(11):displayedValue.replace('T',' ')} onChangeText={next=>onChange(sameDay&&next?today+'T'+next:next)}/>}
+    <InlineError message={error || ((value || required) ? validateDate(value) : '')}/>
     {draft&&<Modal transparent animationType="slide" onRequestClose={()=>setDraft(null)}>
       <View style={{flex:1,justifyContent:'flex-end',backgroundColor:colors.withOpacity(colors.text,0.4)}}>
         <View style={{backgroundColor:colors.card,padding:24,gap:10}}>
-          <DateTimePicker themeVariant="light" mode="datetime" display="spinner" value={draft} minimumDate={minimumDate}
+          <DateTimePicker themeVariant="light" mode={sameDay?'time':'datetime'} display="spinner" value={draft} minimumDate={sameDay?undefined:minimumDate} maximumDate={sameDay?undefined:maximumDate}
             timeZoneName={timeZoneName} onValueChange={(_,next)=>setDraft(next)}/>
           <Button onPress={()=>commit(draft)}>Done</Button>
           <Button variant="ghost" onPress={()=>setDraft(null)}>Cancel</Button>
@@ -290,9 +298,22 @@ export function TripFields({trip,update,busy,purposes,validate,guide}) {
   const duration=tripDuration({depart:trip.depart.replace(' ','T'),returnAt:trip.returnAt.replace(' ','T')});
   return <>
     <Card style={styles.section}>
+      <Text style={heading}>Request type</Text>
+      {Object.entries(exitRequestTypes).map(([value,title])=>{
+        const checked=trip.requestType===value;
+        return <Touchable key={value} accessibilityRole="radio" accessibilityState={{checked}} disabled={busy}
+          onPress={()=>{if(!checked)update('requestType',value);}} style={[styles.field,{flexDirection:'row',alignItems:'center',gap:12,padding:14,minHeight:54},checked&&{backgroundColor:colors.primarySoft,borderColor:colors.primary}]}>
+          <View style={{width:20,height:20,borderRadius:10,borderWidth:checked?2:1,borderColor:checked?colors.primary:colors.borderStrong,alignItems:'center',justifyContent:'center'}}>
+            {checked&&<View style={{width:10,height:10,borderRadius:5,backgroundColor:colors.primary}}/>}
+          </View>
+          <Text style={[label,{flex:1},checked&&{color:colors.primary}]}>{title}</Text>
+        </Touchable>;
+      })}
+    </Card>
+    <Card style={styles.section}>
       <View style={rowLayout}><CalendarClock size={21} color={colors.primary}/><Text style={heading}>Travel schedule</Text></View>
       <Text style={styles.muted}>India time (IST)</Text>
-      <DateField required={validate} title="Departure" busy={busy} value={trip.depart} onChange={value=>update('depart',value)}/>
+      <DateField required={validate} title="Departure time" sameDay busy={busy} value={trip.depart} onChange={value=>update('depart',value)}/>
       {duration!=='—'&&<DurationMarker duration={duration}/>}
       <DateField required={validate} title="Expected return" busy={busy} value={trip.returnAt} initial={trip.depart} onChange={value=>update('returnAt',value)}/>
       <View style={{gap:6}}><Text style={label}>Purpose</Text><InlineError message={validate&&!trip.purpose?"Select a purpose":""}/>
@@ -301,7 +322,6 @@ export function TripFields({trip,update,busy,purposes,validate,guide}) {
           onChange={value=>{if(value!==trip.purpose)update('purpose',value);}}/>
       </View>
     </Card>
-    {guide}
     <Card style={styles.section}>
       <View style={rowLayout}><MapPin size={21} color={colors.primary}/><Text style={heading}>Visit details</Text></View>
       {[['destination','Destination','Where are you going?'],['contact','Contact number','Phone number during your trip'],['reason','Reason','Explain why you need to leave']].map(([key,title,hint])=>
@@ -311,5 +331,6 @@ export function TripFields({trip,update,busy,purposes,validate,guide}) {
             value={trip[key]} onChangeText={value=>update(key,value)}/>
         </FormField>)}
     </Card>
+    {guide}
   </>;
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import WorkflowNotice from './WorkflowNotice';
 import { Button, Drawer, Checkbox, Select, Popconfirm } from 'antd';
 import { LockKeyhole, Clock3, CalendarDays, Gauge, Utensils, Bell, Plus } from 'lucide-react';
-import { purposes, roles, items, requestItems, checkoutMatrix, access, modes, sequence, weeklyRows, boundary, holiday, options, events, residents, days, date } from './simulation';
+import { purposes, roles, items, requestItems, checkoutMatrix, access, modes, sequence, weeklyRows, boundary, holiday, events, residents, days, date } from './simulation';
 
 export { purposes };
 const verifier=['Warden','Hostel Security','Either'];
@@ -103,11 +103,6 @@ export function Weekly({data,update}) {
   const [editing,setEditing]=useState(null);
   const close=()=>setEditing(null);
   const patch=values=>setEditing({...editing,...values});
-  const changeRequirement=(id,index,value)=>{
-    const weekly=structuredClone(rows);
-    weekly.find(row=>row.id===id).requirements[index]=value;
-    update({weekly});
-  };
   const valid=editing && editing.name.trim() && editing.on.length && editing.from && editing.to &&
     boundary(data,editing.from)<boundary(data,editing.to);
   const save=()=>{
@@ -123,19 +118,13 @@ export function Weekly({data,update}) {
     </div>;
   };
   return <>
-    <Block title="Weekly requirements" extra={<Button type="primary" onClick={()=>setEditing({
-      id:crypto.randomUUID(),name:'',on:[],from:'00:00',to:'24:00',requirements:['Required','Disabled'],
+    <Block title="Weekly schedule" extra={<Button type="primary" onClick={()=>setEditing({
+      id:crypto.randomUUID(),name:'',on:[],from:'00:00',to:'24:00',requirements:['Disabled','Optional'],
     })}>Add rule</Button>}>
-      <div className="wf-table"><table><thead><tr><th>Period</th>{requestItems.slice(0,2).map(v=><th key={v}>{v}</th>)}<th>Actions</th></tr></thead>
+      <div className="wf-table"><table><thead><tr><th>Period</th><th>Time (IST)</th><th>Actions</th></tr></thead>
         <tbody>{rows.map(row=><tr key={row.id}>
           <th scope="row" title={row.on.join(', ')+' · '+boundary(data,row.from)+' – '+boundary(data,row.to)}>{row.name}</th>
-          <td><LockKeyhole size={13}/> Required</td>
-          {row.requirements.map((value,j)=>j===0?null:<td key={j}>
-            <select className={'wf-'+value} aria-label={row.name+' '+items[j+1]} value={value}
-              onChange={event=>changeRequirement(row.id,j,event.target.value)}>
-              {options.map(option=><option key={option}>{option}</option>)}
-            </select>
-          </td>)}
+          <td>{boundary(data,row.from)} – {boundary(data,row.to)}</td>
           <td>
             <Popconfirm title={'Delete '+row.name+'?'} description="This removes the time range from your draft."
               okText="Delete rule" onConfirm={()=>update({weekly:rows.filter(v=>v.id!==row.id)})}>
@@ -143,7 +132,7 @@ export function Weekly({data,update}) {
             </Popconfirm></td>
         </tr>)}</tbody></table></div>
       {!rows.length && <WorkflowNotice type="warning" title="No weekly rules. Add a rule to cover regular departures."/>}
-      <p>A departure without a matching rule is flagged in preview.</p>
+      <p>Students select their request type when applying. The departure schedule determines the approval rules.</p>
     </Block>
     <Drawer title="Add default rule" open={!!editing} onClose={close}
       footer={<div className="wf-row"><Button onClick={close}>Cancel</Button>
@@ -152,9 +141,6 @@ export function Weekly({data,update}) {
         {fields(editing,patch)('name','Rule name')}
         {fields(editing,patch)('on','Applicable days',[...days,holiday],{multiple:true})}
         <div className="wf-grid">{timeField('from','Starts at')}{timeField('to','Ends at')}</div>
-        <WorkflowNotice title="Hostel checkout is required."/>
-        {editing.requirements.map((value,i)=>i===0?null:<Field key={i} label={items[i+1]} choices={options} value={value}
-          onChange={next=>patch({requirements:editing.requirements.map((old,j)=>i===j?next:old)})}/>)}
         {!valid && <p>Enter a name, select days and choose an end time after the start.</p>}
       </div>}
     </Drawer>
@@ -261,12 +247,5 @@ export function RestrictionForm({initial,onSave,onClose,roster=residents}) {
 }
 
 export function Requirements({data,update}) {
-  return <>
-    <Block title="Request items"><WorkflowNotice title="Hostel checkout is always required."/>
-      <div className="wf-grid">{items.slice(1,3).map((item,i)=>i===0?null:<Field key={item} label={item}
-        value={data.requirements[i+1]} choices={['Inherit',...options]}
-        onChange={value=>update({requirements:data.requirements.map((v,j)=>j===i+1?value:v)})}/>)}
-      </div></Block>
-    <Documents data={data} update={update}/>
-  </>;
+  return <Documents data={data} update={update}/>;
 }

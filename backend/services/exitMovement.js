@@ -41,7 +41,10 @@ export function studentMovementCodes(row, status) {
   const result = {};
   if (row.items.some(item=>item.name==='Checkout') && !['Checkout expired','Completed'].includes(status))
     result.tripCode = tripCode(row);
-  if (row.items.some(item=>item.name==='Gate pass')) result.gatePassCode = tripCode(row,'gate');
+  const gatePass=row.items.find(item=>item.name==='Gate pass');
+  const selectedGateReady=row.trip.requestType==='checkout_and_gate_pass'&&gatePass?.status==='Approved'&&
+    ['Ready for checkout','Currently outside','Overdue'].includes(status);
+  if(gatePass&&(!row.trip.requestType||selectedGateReady))result.gatePassCode=tripCode(row,'gate');
   return result;
 }
 
@@ -68,7 +71,7 @@ export function gateStatus(row, now = Date.now()) {
   const history=movementHistory(row);
   if (history.some(event=>event.checkpoint==='campusReturn')) return 'Campus return recorded';
   if (history.some(event=>event.checkpoint==='campusExit')) return 'Outside campus';
-  if (row.status==='Rejected'||(row.snapshot?.resolved&&row.status==='Completed')) return 'Campus pass closed';
+  if (row.status==='Rejected'||((row.snapshot?.resolved||row.trip.requestType)&&row.status==='Completed')) return 'Campus pass closed';
   if (now>=expectedReturn(row)) return 'Campus pass expired';
   if (awaitingHolidayDeparture(row, now)) return 'Awaiting approved campus departure';
   return 'Ready at college gate';
@@ -98,7 +101,8 @@ export function verifyTripCode(row, code, kind = 'hostel') {
 }
 
 function entitled(row){
-  const name=row.snapshot.resolved.follow?'Checkout':'Gate pass';
+  if(row.trip.requestType==='checkout_only')return false;
+  const name=!row.trip.requestType&&row.snapshot.resolved.follow?'Checkout':'Gate pass';
   return row.items.some(item=>item.name===name&&item.status==='Approved');
 }
 export function checkpointPolicy(row,now=Date.now()) {
@@ -110,7 +114,7 @@ export function checkpointPolicy(row,now=Date.now()) {
   const policy = row.snapshot?.policy;
   const rule = policy?.rules?.find(rule => rule.id === row.snapshot?.ruleId);
   const resolve = key => rule?.[key] && rule[key] !== 'Inherit' ? rule[key] : policy?.[key];
-  const gatePass = row.items?.find(item => item.name === 'Gate pass');
+  const gatePass = row.trip.requestType==='checkout_only'?undefined:row.items?.find(item => item.name === 'Gate pass');
   return { ...policy, gatePass, exit: gatePass ? resolve('exit') : 'Disabled',
     entry: gatePass ? resolve('entry') : 'Disabled' };
 }
@@ -124,7 +128,7 @@ export function mayVerify(row, actor, checkpoint) {
       (actor.role === 'security' && ['Hostel Security','Both'].includes(actor.assignment) &&
         ['Hostel Security','Either'].includes(setting));
   }
-  if(row.snapshot?.resolved&&(!['Currently outside','Overdue'].includes(row.status)||lastHostelEvent(row)?.checkpoint!=='checkout'))return false;
+  if((row.snapshot?.resolved||row.trip.requestType)&&(!['Currently outside','Overdue'].includes(row.status)||lastHostelEvent(row)?.checkpoint!=='checkout'))return false;
   const setting = checkpoint === 'campusExit' ? policy.exit : policy.entry;
   return policy.gatePass?.status === 'Approved' && ['Mandatory','Optional'].includes(setting) && actor.role === 'security' &&
     ['College Gate Security','Both'].includes(actor.assignment);
@@ -171,15 +175,16 @@ export function recordMovement(row, actor, { checkpoint, method, kind }, now = D
     status = 'Completed';
   }
 
+  const recordUnverifiedCampus = v2 || Boolean(row.trip.requestType);
   const missing = checkpoint === 'checkin' ? [['exit','campusExit'],['entry','campusReturn']]
-    .filter(([key, step]) => (v2 || policy[key] === 'Mandatory') && !events.some(event => event.checkpoint === step))
+    .filter(([key, step]) => (recordUnverifiedCampus || policy[key] === 'Mandatory') && !events.some(event => event.checkpoint === step))
     .map(([,step]) => checkpoints[step]) : [];
   const event = {
     action:checkpoints[checkpoint], at:new Date(now).toISOString(), checkpoint, method,
     actorId:actor.id, actorName:actor.name, actorRole:actor.role === 'warden' ? 'Warden' : 'Security',
     ...(v2&&!hostel&&{requirement:policy.clock[checkpoint==='campusExit'?'exit':'entry'].mode,
       source:policy.clock[checkpoint==='campusExit'?'exit':'entry'].source,revision:row.gateRevision??row.version}),
-    ...(v2&&missing.length?{unrecorded:missing,note:missing.join(' and ')+' · Not recorded · timing unknown'}:missing.length ? { missing, note:'Review needed · Missing ' + missing.join(' and ') } : {}),
+    ...(recordUnverifiedCampus&&missing.length?{unrecorded:missing,note:missing.join(' and ')+' · Not recorded · timing unknown'}:missing.length ? { missing, note:'Review needed · Missing ' + missing.join(' and ') } : {}),
   };
   return { status, event, history:[...(row.history || []), event] };
 }

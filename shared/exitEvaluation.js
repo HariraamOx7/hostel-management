@@ -1,5 +1,6 @@
 import {evaluateV2} from './exitWorkflowV2.js';
 export const purposes=['Home visit','Outing','Medical','Emergency','Internship'];
+export const exitRequestTypes = {checkout_only:'Checkout only',checkout_and_gate_pass:'Checkout + Gate pass'};
 
 export const items = ['Checkout', 'Leave letter', 'Gate pass', 'Mess reduction'];
 // Published policies and historical snapshots retain their original column indices.
@@ -73,6 +74,8 @@ export function checkoutMatrix(matrix, required) {
 }
 
 export function evaluateExit(config, input, student, now = Date.now()) {
+  if (input.requestType !== undefined && (typeof input.requestType!=='string'||!Object.hasOwn(exitRequestTypes,input.requestType)))
+    return {error:'Select a valid request type.'};
   const outcome = evaluatePolicy(config,input,student,now);
   if (outcome.error) return outcome;
   outcome.items = outcome.items.filter(item => requestItems.includes(item.name));
@@ -87,6 +90,13 @@ export function evaluateExit(config, input, student, now = Date.now()) {
     if (tutorOnly) outcome.blocked = 'No checkout approver is configured outside college hours. Contact your hostel office.';
   }
   if (outcome.resolved) outcome.resolved.requirements = outcome.result;
+  if (input.requestType === 'checkout_and_gate_pass' && !outcome.blocked &&
+      outcome.items.find(item=>item.name==='Gate pass')?.approvers === 'No approval stage')
+    outcome.blocked = 'No gate pass approver is configured. Contact your hostel office.';
+  if (input.requestType === 'checkout_only') {
+    outcome.details['Campus exit'] = 'Not applicable';
+    outcome.details['Campus return'] = 'Not applicable';
+  }
   return outcome;
 }
 
@@ -120,12 +130,14 @@ function evaluatePolicy(config, input, student, now) {
   const result=['Required',...(weekly?.requirements||['Disabled','Disabled']),eligible?config.reduction:'Ineligible'];
   rule?.requirements.forEach((v,i)=>{if(i && v!=='Inherit' && (i!==3||eligible)) result[i]=v;});
   result[1]='Disabled';
+  if (input.requestType !== undefined) result[2]=input.requestType==='checkout_and_gate_pass'?'Required':'Disabled';
   const tutorDate=firstWorkingDay(config,input,dayType);
   if (tutorDate) reasons.push('Checkout needs tutor approval because this trip overlaps college hours on '+tutorDate+'.');
   reasons.push(eligible?'Reduction duration and category match.':'Reduction needs an eligible purpose and more than '+config.minimum+' days.');
   let restrictionMessage='';
   for (const restriction of restrictions) {
     const target=restriction.target || 'All requests';
+    if (target==='Gate pass' && input.requestType==='checkout_only') continue;
     const all=target==='All requests';
     if (all) restrictionMessage=restriction.reason || 'All exit requests are blocked for this departure.';
     result.forEach((value,i)=>{

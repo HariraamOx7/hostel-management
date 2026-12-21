@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Button, ConfigProvider, Drawer, Modal, Tag } from 'antd';
 import { SlidersHorizontal, CalendarDays, GitBranch, Users, Route, Ban, Play, History, Plus, ArrowLeft } from 'lucide-react';
 import workspaceTheme from '../../theme/workspaceTheme';
-import { defaults, newRule, conflicts, weeklyConflicts, priority, simulate, date, residents, items } from './simulation';
+import { defaults, newRule, conflicts, weeklyConflicts, priority, simulate, date, residents, exitRequestTypes } from './simulation';
 import { Field, fields, Block, General, Weekly, Matrix, Movement, Conditions, Requirements, RestrictionForm, purposes, studentChoices } from './Editors';
 import './preview.css';
 import WorkflowNotice from './WorkflowNotice';
@@ -11,7 +11,7 @@ const tabs=['General Settings','Default Rules','Custom Rules','Approval Matrix',
 const icons=[SlidersHorizontal,CalendarDays,GitBranch,Users,Route,Ban,Play,History];
 const guidance=[
   'Set college hours, request limits and mess reduction eligibility.',
-  'Choose which applications students need for each departure window.',
+  'Set departure windows for the approval schedule.',
   'Set temporary exceptions for a department, batch or student.',
   'Choose who approves, receives updates or can view each application.',
   'Set the checks required when students leave and return.',
@@ -20,7 +20,7 @@ const guidance=[
   'Review past versions and the reasons for each change.',
 ];
 const scopes=['NEC · Boys Hostel 1','NEC · Boys Hostel 2','LAPC · LAPC Hostel'];
-const steps=['Scope','Dates','Requirements','Approvals','Preview'];
+const steps=['Scope','Dates','Documents','Approvals','Preview'];
 const storage='workflow-preview-v1:';
 function initial(scope) {
   const saved=localStorage.getItem(storage+scope);
@@ -40,7 +40,7 @@ function Preview({data,live,rule,onRun,roster}) {
   const candidates = roster.length ? roster : [{ id: 'scenario', name: 'Example student', dept: '', batch: '' }];
   const [input,setInput]=useState({student:Math.max(0,candidates.findIndex(s=>matches(s,rule))),
     depart:(rule?.from||date(1))+'T'+(rule?.start||'10:00'),returnAt:(rule?.from||date(1))+'T18:00',
-    purpose:rule?.purpose && rule.purpose!=='All'?rule.purpose:purposes[0],used:0,overlap:false});
+    purpose:rule?.purpose && rule.purpose!=='All'?rule.purpose:purposes[0],requestType:'checkout_only',used:0,overlap:false});
   const [result,setResult]=useState(null);
   const update=patch=>{setInput({...input,...patch});setResult(null);onRun(false);};
   const f=fields(input,update);
@@ -54,6 +54,7 @@ function Preview({data,live,rule,onRun,roster}) {
   return <div className="wf-split"><Block title="Simulate a trip">
     <Field label="Student" choices={studentChoices(candidates)} value={student?.id ?? student?.name} onChange={id=>update({student:candidates.findIndex(s=>(s.id ?? s.name)===id)})}/>
     <p>{[student?.room,student?.dept,student?.batch && student.batch+' batch'].filter(Boolean).join(' · ')}</p>
+    {f('requestType','Request type',Object.entries(exitRequestTypes).map(([value,label])=>({value,label})))}
     {f('depart','Departure',null,{type:'datetime-local'})}{f('returnAt','Expected return',null,{type:'datetime-local'})}
     {f('purpose','Purpose',[...new Set([...purposes,...data.categories,...live.categories])])}{f('used','Requests this month',null,{type:'number',min:0})}
     <label><input type="checkbox" checked={input.overlap} onChange={e=>update({overlap:e.target.checked})}/> Overlapping active trip</label>
@@ -148,7 +149,7 @@ export function Workspace({scope,role,server,roster=residents,onDirty}) {
           {isDraft?'Draft':!r.enabled?'Disabled':r.from>date(0)?'Scheduled':r.until<date(0)?'Expired':'Active period'}</Tag></header>
         <p>{r.dept==='All'?'All departments':r.dept} · {r.batch==='All'?'All batches':r.batch} · {r.student==='All'?'All students':studentName}</p>
         <div>{r.start && <>{r.day==='All'?'Daily':r.day} · {r.start} – {r.end} · </>}{r.from} to {r.until}</div>
-        <div>{block?<Tag color="red">{r.target || 'All requests'}</Tag>:items.map((item,i)=>i===1?null:r.requirements[i]==='Required'&&<Tag color="blue" key={item}>{item}</Tag>)}</div>
+        {block&&<div><Tag color="red">{r.target || 'All requests'}</Tag></div>}
         <div className="wf-row"><small>Priority {priority(r)}</small>
           <Button onClick={()=>{setEditor({rule:r,step:4,view:true});test(false);}}>Preview</Button>
           {(block?!readOnly:canBuild)&&<>

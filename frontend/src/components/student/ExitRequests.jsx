@@ -2,12 +2,14 @@ import { CampusCheck, CampusStatus } from '../workflow/CampusPresence';
 import { useEffect, useState, useRef } from 'react';
 import { Button, Checkbox, Input, QRCode, Select, Tag } from 'antd';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import { ArrowLeft, ArrowRight, CalendarClock, Check, DoorOpen, MapPin, Route, FileText, Utensils, Plus, Clock3, CircleAlert, ChevronDown } from 'lucide-react';
+import { exitRequestTypes } from '../../../../shared/exitEvaluation';
 import './ExitRequests.css';
 
-const blank = {depart:'',returnAt:'',purpose:'',destination:'',reason:'',contact:''};
-const labels = {depart:'Departure',returnAt:'Expected return',purpose:'Purpose',destination:'Destination',reason:'Reason',contact:'Contact number'};
-const steps=['Trip details','Required items','Review and submit'];
+const blank = {requestType:'checkout_only',depart:'',returnAt:'',purpose:'',destination:'',reason:'',contact:''};
+const labels = {destination:'Destination',reason:'Reason',contact:'Contact number'};
+const steps=['Trip details','Review and submit'];
 const icons={'Checkout':DoorOpen,'Gate pass':Route,'Mess reduction':Utensils};
 const format = value => value && new Date(value+'+05:30').toLocaleString('en-IN',{
   timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,
@@ -20,7 +22,7 @@ const duration = trip => {
 };
 
 function ApprovalGuide({client,hours,trip}) {
-  const {depart,returnAt,purpose}=trip;
+  const {depart,returnAt,purpose,requestType}=trip;
   const [guide,setGuide]=useState(null);
   const valid=depart && returnAt && returnAt>depart;
   useEffect(()=>{
@@ -29,14 +31,14 @@ function ApprovalGuide({client,hours,trip}) {
     let active=true;
     const timer=setTimeout(async()=>{
       try{
-        const result=await client.guide({depart,returnAt,purpose});
+        const result=await client.guide({depart,returnAt,purpose,requestType});
         if(active)setGuide(result);
       }catch{if(active)setGuide({error:'Preview unavailable. Continue to check the required approvals.'});}
     },300);
     return ()=>{active=false;clearTimeout(timer);};
-  },[client,depart,returnAt,purpose,valid]);
+  },[client,depart,returnAt,purpose,requestType,valid]);
   if(!hours)return null;
-  return <section aria-label="Approval guide" className="exit-guide">
+  return <InfoNotice tone="neutral" icon={false} aria-label="Approval guide" closeLabel="Dismiss approval guide" className="exit-guide">
     <header><h3><Check size={17} aria-hidden="true"/> Who needs to approve?</h3><small>India time (IST)</small></header>
     <div aria-live="polite">
       {guide?.error?<p>{guide.error}</p>:guide?<>
@@ -47,7 +49,6 @@ function ApprovalGuide({client,hours,trip}) {
           <div><strong>{route.name}</strong>{route.optional&&<small> · Optional</small>}</div>
           <div><b>{route.approvers}</b><p>{route.why}</p></div>
         </div>)}
-        {guide.linked&&purpose&&<p>Gate pass approval follows checkout.</p>}
       </>:<p>{valid?'Checking approvals…':depart&&returnAt?'Choose a return after departure.':hours.rule}</p>}
     </div>
     <details open={!valid}><summary>When is tutor approval needed?</summary>
@@ -55,7 +56,7 @@ function ApprovalGuide({client,hours,trip}) {
       <div className="exit-guide-hours"><span>Mon–Fri <b>{hours.weekdays}</b></span><span>Sat <b>{hours.saturday}</b></span></div>
       <p>{hours.exceptions}</p>
     </details>
-  </section>;
+  </InfoNotice>;
 }
 
 export default function ExitRequests({client, demo=false,summary=false,canCreate=true,canCancel=true}) {
@@ -75,7 +76,7 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
     setError('');
     setNotice('');
     try { await action(); }
-    catch(err){ if(err.status===409&&step===2)setStep(0);setError(err.message); }
+    catch(err){ if(err.status===409&&step===1)setStep(0);setError(err.message); }
     finally { setBusy(false); }
   };
   const load=async()=>setData(await client.load());
@@ -86,7 +87,7 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
       if(!current)return;
       setData(initial);
       if(!summary&&canCreate&&initial.ready&&new URLSearchParams(window.location.search).get('apply')==='1'){
-        setTrip(initial.draft||blank);
+        setTrip({...blank,...initial.draft});
         setStep(0);
       }
     });
@@ -111,7 +112,10 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
     window.addEventListener('focus',sync);
     return ()=>{current=false;clearInterval(timer);clearTimeout(boundary);window.removeEventListener('focus',sync);};
   },[client,demo,busy,step,data]);
-  const selected=evaluation?.items.filter(item=>['Required','Automatic'].includes(item.status)||optional.includes(item.name)) || [];
+  const applications=(evaluation?.items||[]).filter(item=>item.name==='Checkout'||
+    (item.name==='Gate pass'&&trip.requestType==='checkout_and_gate_pass')||
+    (item.name==='Mess reduction'&&['Optional','Automatic','Required'].includes(item.status)));
+  const selected=applications.filter(item=>['Required','Automatic'].includes(item.status)||optional.includes(item.name));
   const missing=selected.some(item=>item.document&&!files[item.name]);
   const update=(key,value)=>{
     revision.current++;
@@ -119,17 +123,21 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
     setEvaluation(null);
     setOptional([]);
   };
+  const today=new Date(Date.now()+330*60000).toISOString().slice(0,10);
   const next=event=>{
     event.preventDefault();
     run(async()=>{
+      if(trip.depart.slice(0,10)!==new Date(Date.now()+330*60000).toISOString().slice(0,10)){
+        setStep(0);
+        throw new Error('Checkout requests can only be submitted for today (IST).');
+      }
       if(step===0){
         const version=++revision.current;
         const result=await client.evaluate(trip);
         if(version!==revision.current)return;
         setEvaluation(result);
         setStep(1);
-      } else if(step===1) setStep(2);
-      else {
+      } else {
         const saved=await client.submit(trip,evaluation.version,optional,files);
         setStep(-1);
         setFilter('All');
@@ -156,7 +164,7 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
       {canCreate&&data?.ready&&<Button type="primary" href="/exit-requests?apply=1">{data.draft?'Resume draft':'Request to leave hostel'}</Button>}
     </> :
       step<0 && canCreate && <Button icon={<Plus size={17}/>} type="primary" disabled={!data?.ready||busy} onClick={()=>{
-        setFiles({});setTrip(data.draft||blank);setStep(0);setError('');setNotice('');setEvaluation(null);setOptional([]);
+        setFiles({});setTrip({...blank,...data.draft});setStep(0);setError('');setNotice('');setEvaluation(null);setOptional([]);
       }}>{data?.draft?'Resume draft':'Request to leave hostel'}</Button>}</header>;
   return <section className={'exit-requests'+(summary?' exit-summary':'')}>
     {heading}
@@ -202,35 +210,48 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
           <strong>{name}</strong>
         </li>)}</ol>
       <fieldset disabled={busy}>
+        {step===0&&<section className="exit-type" aria-labelledby="exit-type-heading">
+          <h3 id="exit-type-heading">Request type</h3>
+          <div className="exit-type-options" role="radiogroup" aria-labelledby="exit-type-heading">
+            {Object.entries(exitRequestTypes).map(([value,title])=><label key={value} className={trip.requestType===value?'selected':''}>
+              <input type="radio" name="requestType" value={value} checked={trip.requestType===value} onChange={()=>update('requestType',value)}/>
+              {title}
+            </label>)}
+          </div>
+        </section>}
         {step===0?<div className="exit-schedule">
           <header><h3><CalendarClock size={19}/> Travel schedule</h3><span>India time (IST)</span></header>
-          <div className="exit-fields">{['depart','returnAt'].map(key=>
-            <label key={key}>{labels[key]}<Input required type="datetime-local" value={trip[key]}
-              onChange={e=>update(key,e.target.value)}/></label>)}</div>
+          <div className="exit-fields">
+            <label><span className="exit-field-heading">Departure time <span className="exit-field-date">Today · {new Date(today+'T00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}</span></span>
+              <Input required type="time" value={trip.depart.startsWith(today+'T')?trip.depart.slice(11):''}
+                onChange={e=>update('depart',e.target.value?today+'T'+e.target.value:'')}/>
+            </label>
+            <label>Expected return<Input required type="datetime-local" value={trip.returnAt} min={trip.depart||today+'T00:00'}
+              onChange={e=>update('returnAt',e.target.value)}/></label>
+          </div>
           <label>Purpose<select required value={trip.purpose} onChange={e=>update('purpose',e.target.value)}>
             <option value="">Select purpose</option>{data.purposes.map(value=><option key={value}>{value}</option>)}
           </select></label>
           <div className="exit-duration" aria-live="polite"><Clock3 size={16}/> Duration
             <strong>{duration(trip)}</strong></div>
         </div>:<TripSchedule trip={trip}/>}
-        {step===0&&<ApprovalGuide client={client} hours={data.collegeGuide} trip={trip}/>}
         {step===0&&<><h3><MapPin size={19}/> Visit details</h3>
         <div className="exit-fields">{['destination','contact','reason'].map(key=>
           <label key={key} style={key==='reason'?{gridColumn:'1 / -1'}:undefined}>{labels[key]}
             {key==='reason'?<Input.TextArea rows={2} placeholder={hints.reason} required maxLength={1000} value={trip[key]} onChange={e=>update(key,e.target.value)}/>:
               <Input required placeholder={hints[key]} type={key==='contact'?'tel':'text'}
                 maxLength={key==='contact'?20:200} value={trip[key]} onChange={e=>update(key,e.target.value)}/>}
-          </label>)}</div></>}
+          </label>)}</div>
+          <details className="exit-rules"><summary>Approval guide</summary><ApprovalGuide client={client} hours={data.collegeGuide} trip={trip}/></details></>}
         {step===1&&evaluation&&<>
+          <VisitDetails trip={trip}/>
+          <p className="exit-review-type"><strong>{exitRequestTypes[trip.requestType]}</strong></p>
           {evaluation.gateApproval&&<p>Expected campus scans · Exit {evaluation.details['Campus exit']} · Return {evaluation.details['Campus return']}.
-            {evaluation.gateApproval==='Follow checkout'?' Gate approval follows checkout.':''} Security checks the actual time in IST.</p>}
+             Security checks the actual time in IST.</p>}
           {evaluation.blocked&&<Alert type="warning" title={evaluation.blocked}/>}
-          <header className="exit-check-title">
-            <h3>Applications for this trip</h3>
-            <span aria-live="polite">{selected.length} of {evaluation.items.length} included</span>
-          </header>
-          <div className="exit-checklist">
-          {evaluation.items.map(item=>{
+          <header className="exit-check-title"><h3 id="included-heading">Applications for this trip</h3></header>
+          <div className="exit-checklist" role="region" aria-labelledby="included-heading">
+          {applications.map(item=>{
             const Icon=icons[item.name]||FileText;
             const included=selected.includes(item);
             const available=included||item.status==='Optional';
@@ -244,11 +265,11 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
               <div className="exit-check-copy">
                 <strong>{item.name}</strong>
                 <p>{available ? item.approvers==='No approval stage'?'No approval needed':<>Approval by <b>{item.approvers}</b></> : explanation}</p>
-                {available&&evaluation.guide&&<p>{evaluation.guide.routes.find(r=>r.name===item.name)?.why}</p>}
                 {item.name==='Checkout'&&evaluation.guide?.tutor&&<p>{evaluation.guide.tutorReason}</p>}
+                {item.name==='Mess reduction'&&included&&<p>Estimated absence · {evaluation.days} days. Actual credit depends on verified movement.</p>}
               </div>
               <div className="exit-check-state">
-                <Tag color={({Required:'blue',Optional:'cyan',Automatic:'green',Blocked:'red'})[item.status]}>{item.status}</Tag>
+                {(item.name==='Mess reduction'||item.status==='Blocked')&&<Tag color={({Required:'blue',Optional:'cyan',Automatic:'green',Blocked:'red'})[item.status]}>{item.status}</Tag>}
                 {item.status==='Optional'&&<Checkbox aria-label={'Include '+item.name} checked={included} onChange={e=>setOptional(e.target.checked?[...optional,item.name]:optional.filter(v=>v!==item.name))}>Include</Checkbox>}
               </div>
             {item.document&&included&&<label className="exit-document">Upload required · {item.document}
@@ -258,38 +279,17 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
             {item.document&&available&&!included&&<p className="exit-document">Required if included · {item.document}</p>}
             </div>})}
           </div>
-          {missing&&<p role="status">Attach the required documents to continue.</p>}
+          {missing&&<p role="status">Attach the required documents to submit.</p>}
           <details className="exit-rules"><summary>How your hostel rules apply</summary>
             {evaluation.reasons.map((reason,i)=><p key={i}>{reason}</p>)}
           </details>
         </>}
-        {step===2&&<><VisitDetails trip={trip}/>
-          <section className="exit-review" aria-labelledby="included-heading">
-            <h3 id="included-heading">Included applications <span>{selected.length}</span></h3>
-            <ul className="exit-checklist">
-              {selected.map(item=>{
-                const Icon=icons[item.name]||FileText;
-                return <li key={item.name} className="exit-check-row">
-                  <span className="exit-check-icon"><Icon size={20} aria-hidden="true"/></span>
-                  <div className="exit-check-copy">
-                    <strong>{item.name}</strong>
-                    {item.document&&<p>Attached · {files[item.name]?.name}</p>}
-                    {item.name==='Mess reduction'&&<p>Estimated absence · {evaluation.days} days. Actual credit depends on verified movement.</p>}
-                  </div>
-                  <div className="exit-review-approval">
-                    {item.approvers==='No approval stage'?'No approval needed':
-                      <>Approval by <strong>{item.approvers}</strong></>}
-                  </div>
-                </li>;
-              })}
-            </ul>
-          </section></>}
       </fieldset>
       <footer>
         <Button disabled={busy} icon={<ArrowLeft size={15}/>} onClick={()=>{setStep(step-1);setError('');}}>{step?'Back':'My requests'}</Button>
         <Button disabled={busy} onClick={()=>run(async()=>{await client.save(trip);setData({...data,draft:trip});setNotice('Trip details saved. Attach documents again when resuming.');})}>Save draft</Button>
         <Button loading={busy} type="primary" htmlType="submit" disabled={busy||(step===1&&Boolean(missing||evaluation?.blocked))}>
-          {step===2?'Submit request':'Continue'} <ArrowRight size={15}/>
+          {step===1?'Submit request':'Continue'} <ArrowRight size={15}/>
         </Button>
       </footer>
     </form>}

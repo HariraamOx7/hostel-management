@@ -5,7 +5,7 @@ import { canCallApi } from '../../shared/permissionRoutes.js';
 import { defaultPermissions } from '../../shared/permissions.js';
 import { ParentStudent, sequelize } from '../models/index.js';
 import { ExitRequest } from '../models/exitRequest.js';
-import router from '../routes/exitApprovals.js';
+import router, { quickApprovalItems } from '../routes/exitApprovals.js';
 
 function request(mode='Sequential'){
   const matrix=Array.from({length:6},()=>Array(4).fill('Hidden'));
@@ -18,6 +18,25 @@ function request(mode='Sequential'){
 const warden={role:'Warden',id:12,name:'Warden A'};
 const associate={role:'Associate Warden',id:11,name:'Associate A'};
 const approval={selected:['Checkout'],revision:0,action:'Approved'};
+
+test('quick approval requires parent approval, a current warden stage and no movement risk', () => {
+  const now = Date.parse('2026-12-18T02:00:00Z');
+  const matrix = Array.from({length:6},()=>Array(4).fill('Hidden'));
+  matrix[3][2] = 'Approve';
+  const row = {id: 9, student_id: 42, status:'Pending', snapshot:{policy:{matrix, grace:0}},
+    trip:{depart:'2026-12-18T09:00',returnAt:'2026-12-18T17:00'},
+    items:[{name:'Gate pass',status:'Pending',current:['Warden'],tasks:[{role:'Parent',done:true},{role:'Warden',done:false}]}],
+    history:[{item:'Gate pass',actorRole:'Parent',action:'Approved'}]};
+  const actor = {...warden, approve:true};
+  assert.deepEqual(quickApprovalItems(row, actor, [], [], now), ['Gate pass']);
+  assert.deepEqual(quickApprovalItems({...row,history:[]}, actor, [], [], now), []);
+  assert.deepEqual(quickApprovalItems(row, {...actor,approve:false}, [], [], now), []);
+  assert.deepEqual(quickApprovalItems(row, actor, [{...row,id:10,status:'Overdue'}], [], now), []);
+  assert.deepEqual(quickApprovalItems(row, actor, [], [{student_id:42,status:'outside'}], now), []);
+  assert.deepEqual(quickApprovalItems(row, actor, [{...row,id:11,status:'Completed',history:[{checkpoint:'checkin',at:'2026-12-17T14:00:00Z'}],trip:{returnAt:'2026-12-17T17:00'}}], [], now), []);
+  assert.deepEqual(quickApprovalItems({...row,items:[{...row.items[0],documentVersion:1}]}, actor, [], [], now), []);
+  assert.deepEqual(quickApprovalItems({...row,items:[...row.items,{ name:'Mess reduction',status:'Pending' }]}, actor, [], [], now), []);
+});
 
 test('parent decisions are restricted to linked children and recheck a revoked link',async t=>{
   const grants=defaultPermissions();

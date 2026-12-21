@@ -4,7 +4,7 @@ import moment from 'moment';
 import { readFileSync } from 'node:fs';
 import { markRemaining,roomSections } from '../src/utils/roster.js';
 import { notificationTarget } from '../src/utils/notificationLinks.js';
-import { dateError,wallTime,istTime } from '../src/utils/exitDates.js';
+import { checkoutDateError,dateError,wallTime,istTime } from '../src/utils/exitDates.js';
 import { statusTone } from '../src/theme/status.js';
 import { nextCalendarMonth } from '../src/utils/calendarMonth.js';
 
@@ -36,6 +36,10 @@ test('IST conversion and same-day time limits',()=>{
   assert.ok(dateError(value,null,now+1));
   assert.ok(dateError(value,value,now));
   assert.equal(dateError('2026-12-15T00:01',value,now),'');
+  assert.equal(checkoutDateError('2026-12-15T09:30',now),'');
+  assert.match(checkoutDateError('2026-12-16T09:30',now),/today/);
+  assert.match(checkoutDateError('2026-12-14T23:59',now),/today/);
+  assert.equal(checkoutDateError('',now),'Select a departure time.');
 });
 test('notification links retain the specific item and reject missing or unauthorized destinations',()=>{
   const item={link_id:'51',link_type:'exit_request'};

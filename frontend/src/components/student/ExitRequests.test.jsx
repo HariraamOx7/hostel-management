@@ -32,6 +32,7 @@ test('prototype evaluates a trip, submits one request and cancels it', async () 
   vi.stubGlobal('ResizeObserver',class {observe(){} unobserve(){} disconnect(){}});
   vi.stubGlobal('confirm',()=>true);
   localStorage.clear();
+  const clock=vi.spyOn(Date,'now').mockReturnValue(Date.parse('2099-01-10T02:00:00Z'));
   try {
     render(<ExitPreview/>);
     await screen.findByText('No trips submitted yet');
@@ -41,23 +42,24 @@ test('prototype evaluates a trip, submits one request and cancels it', async () 
       await act(async()=>{fireEvent.click(button);});
     };
     await click('Request to leave hostel');
-    for(const [label,value] of Object.entries({'Departure':'2099-01-10T09:00','Expected return':'2099-01-14T10:00',
+    expect(screen.getByRole('radio',{name:'Checkout only',exact:true})).toBeChecked();
+    for(const [label,value] of Object.entries({'Departure time':'09:00','Expected return':'2099-01-14T10:00',
       'Purpose':'Home visit','Destination':'Salem','Reason':'Visit family','Contact number':'9876543210'})){
       fireEvent.change(screen.getByLabelText(new RegExp('^'+label)),{target:{value}});
     }
-    expect(await screen.findByText('Tutor for checkout · Required',{},{timeout:5000})).toBeVisible();
-    expect(screen.getByText('Tutor → Warden')).toBeVisible();
-    expect(screen.getByText(/Only if you include this item/)).toBeVisible();
     await click('Continue');
     await screen.findByText('Checkout');
+    expect(screen.getByRole('region',{name:'Applications for this trip'})).not.toHaveTextContent('Gate pass');
+    await click('Back');
+    fireEvent.click(screen.getByRole('radio',{name:'Checkout + Gate pass',exact:true}));
+    await click('Continue');
     const include=screen.getByRole('checkbox',{name:'Include Mess reduction'});
-    expect(screen.getByText(/of 3 included/)).toBeVisible();
     fireEvent.click(include);
     expect(include).toBeChecked();
-    await click('Continue');
     await screen.findByText(/Estimated absence/);
-    const included=screen.getByRole('region',{name:/Included applications/});
+    const included=screen.getByRole('region',{name:/Applications for this trip/});
     expect(included).toHaveTextContent('Checkout');
+    expect(included).toHaveTextContent('Gate pass');
     expect(included).toHaveTextContent('Approval by Tutor → Warden');
     expect(included).not.toHaveTextContent('Leave letter');
     expect(included).toHaveTextContent('Mess reduction');
@@ -74,5 +76,5 @@ test('prototype evaluates a trip, submits one request and cancels it', async () 
     expect(screen.getByText('9876543210',{selector:'dd'})).toBeVisible();
     await click('Cancel request');
     await waitFor(()=>expect(record).toHaveTextContent('Cancelled'));
-  } finally {localStorage.clear();vi.unstubAllGlobals();}
-});
+  } finally {clock.mockRestore();localStorage.clear();vi.unstubAllGlobals();}
+},20000);

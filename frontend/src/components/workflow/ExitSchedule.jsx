@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Button, Modal, Radio } from 'antd';
 import { Field, Block } from './Editors';
 import { bound, dayKeys, scanModes } from '../../../../shared/exitGateSchedule';
-import { requestItems as items, roles, access, options } from './simulation';
+import { requestItems as items, roles, access } from './simulation';
 import { approvalFor } from '../../../../shared/exitWorkflowV2';
 
-export function Approval({ value, onChange, follow }) {
+export function Approval({ value, onChange }) {
   const [item, setItem] = useState(items[0]);
   const a = value(item);
   function update(role, permission, stage) {
@@ -19,7 +19,7 @@ export function Approval({ value, onChange, follow }) {
       <div className="wf-grid">
         <Field
           label="Request item"
-          choices={follow ? items.filter((item) => item !== 'Gate pass') : items}
+          choices={items}
           value={item}
           onChange={setItem}
         />
@@ -247,13 +247,7 @@ export default function Schedule({ p, update, legacy = false }) {
                         )
                       }
                     />
-                    <small>
-                      Gate{' '}
-                      {t.gateApproval === 'FollowCheckout'
-                        ? 'follows checkout'
-                        : t.legacyGate || 'separate approval'}{' '}
-                      · Reduction {t.reduction === 'Inherit' ? p.reduction : t.reduction}
-                    </small>
+                    {!legacy&&<small>Reduction {t.reduction === 'Inherit' ? p.reduction : t.reduction}</small>}
                   </div>
                   <div className="ex-tools">
                     <Button onClick={() => setEdit({ slot: s, t, local: true, days })}>Edit template</Button>
@@ -382,14 +376,7 @@ export default function Schedule({ p, update, legacy = false }) {
                 ))}
             <Field label="Name" value={edit.t.name} onChange={(name) => change({ name })} />
             <p>Checkout includes tutor review when the trip overlaps college hours.</p>
-            {legacy ? (
-              <Field
-                label="Gate pass"
-                choices={options}
-                value={edit.t.legacyGate}
-                onChange={(legacyGate) => change({ legacyGate })}
-              />
-            ) : (
+            {!legacy&&(
               <>
                 <Field
                   label="Reduction"
@@ -397,33 +384,6 @@ export default function Schedule({ p, update, legacy = false }) {
                   value={edit.t.reduction}
                   onChange={(reduction) => change({ reduction })}
                 />
-                <Field
-                  label="Gate approval"
-                  choices={['Separate', 'Follow checkout']}
-                  value={edit.t.gateApproval === 'Separate' ? 'Separate' : 'Follow checkout'}
-                  onChange={(v) => {
-                    const { legacyGate, ...t } = edit.t;
-                    const overrides = { ...t.overrides };
-                    if (v !== 'Separate') delete overrides['Gate pass'];
-                    setEdit({
-                      ...edit,
-                      t: { ...t, overrides, gateApproval: v === 'Separate' ? v : 'FollowCheckout' },
-                    });
-                  }}
-                />
-                {edit.t.legacyGate && (
-                  <div className="wf-row">
-                    <p>Existing gate request · {edit.t.legacyGate}</p>
-                    <Button
-                      onClick={() => {
-                        const { legacyGate, ...t } = edit.t;
-                        setEdit({ ...edit, t });
-                      }}
-                    >
-                      Require separate approval for every trip
-                    </Button>
-                  </div>
-                )}
                 {['exit', 'entry'].map((key) => (
                   <Field
                     key={key}
@@ -436,10 +396,12 @@ export default function Schedule({ p, update, legacy = false }) {
                 <details>
                   <summary>Approval and document overrides</summary>
                   <Approval
-                    key={edit.t.gateApproval}
-                    follow={edit.t.gateApproval === 'FollowCheckout'}
                     value={(item) => approvalFor(p, edit.t, item)}
-                    onChange={(item, a) => change({ overrides: { ...edit.t.overrides, [item]: a } })}
+                    onChange={(item, a) => {
+                      const overrides={...edit.t.overrides,[item]:a};
+                      // Older templates retain their fields for request history. A new gate approval override uses an independent plan.
+                      change(item==='Gate pass'?{overrides,gateApproval:'Separate'}:{overrides});
+                    }}
                   />
                   <Button onClick={() => change({ overrides: {} })}>Use all defaults</Button>
                 </details>

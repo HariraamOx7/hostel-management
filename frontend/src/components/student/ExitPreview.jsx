@@ -16,7 +16,7 @@ const client={
   evaluate(trip){
     const result=simulate(published(),{...trip,student:0,used:0});
     if(result.error)throw Error(result.error);
-    return {...result,guide:approvalGuide(published(),trip,residents[0],result),version:JSON.parse(localStorage.getItem('workflow-preview-v1:NEC · Boys Hostel 1')||'{}').versions?.length || 1};
+    return {...result,guide:approvalGuide(published(),trip,residents[0],result),...(trip.requestType==='checkout_and_gate_pass'&&{gateApproval:'Separate'}),version:JSON.parse(localStorage.getItem('workflow-preview-v1:NEC · Boys Hostel 1')||'{}').versions?.length || 1};
   },
   submit(trip,version,optional){
     const data=read();

@@ -4,7 +4,7 @@ import { CalendarDays, Clock3, Plus, ArrowRight } from 'lucide-react';
 import { workflowAPI } from '../../services/api';
 import { Matrix, Documents, General, Movement, Block, Field, RestrictionForm, studentChoices } from './Editors';
 import Schedule, { Approval, GateRules } from './ExitSchedule';
-import { items, newRule, purposes } from './simulation';
+import { items, newRule, purposes, exitRequestTypes } from './simulation';
 import { convertExit, validateSchedule } from '../../../../shared/exitWorkflowV2';
 import { validateHostelExitPolicy } from '../../../../shared/hostelExitPolicy';
 import { gateClock, ist, offsetDay, slotAt, bound } from '../../../../shared/exitGateSchedule';
@@ -93,7 +93,6 @@ function describe(value) {
                 v.on.join(', '),
                 v.from + '–' + v.to,
                 v.name,
-                'Gate ' + v.requirements[1],
               ].join(' · ')) ||
             v?.name ||
             (v?.date && [v.date, v.type || v.start].join(' ')) ||
@@ -179,7 +178,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
   const [restriction, setRestriction] = useState(false);
   const [exception, setException] = useState({});
   const [through, setThrough] = useState('');
-  const [sample, setSample] = useState({ purpose: purposes[0], depart: '', returnAt: '' });
+  const [sample, setSample] = useState({ purpose: purposes[0], requestType:'checkout_only', depart: '', returnAt: '' });
   const today = ist(now).slice(0, 10);
   const ops = operations(target.policy, p, target.id, target.legacy);
   const dirty = ops.length > 0;
@@ -334,7 +333,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
         <strong>Checkout · Tutor review during college hours</strong>
         <span>Students need tutor approval if any part of their trip overlaps college hours, including the return day.</span>
         <small>Mon–Fri {p.start}–{p.end} · Sat {p.start}–{p.saturday} · IST · Holidays and vacations excluded</small>
-        <small>Change college hours in General. The periods below control trip requirements.</small>
+        <small>Change college hours in General. The periods below apply approval rules to the selected request type.</small>
       </div>
       <Schedule key={target.id} legacy={target.legacy} p={p} update={update} />
     </>
@@ -728,6 +727,8 @@ export default function ExitEditor({ data, onDirty, reload }) {
               <details>
                 <summary>Try a sample trip · IST</summary>
                 <div className="wf-stack">
+                  <Field label="Request type" choices={Object.entries(exitRequestTypes).map(([value,label])=>({value,label}))}
+                    value={sample.requestType} onChange={requestType=>setSample({...sample,requestType})}/>
                   {['depart', 'returnAt', 'purpose'].map((k, i) => (
                     <Field
                       key={k}

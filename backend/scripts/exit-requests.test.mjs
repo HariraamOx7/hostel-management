@@ -9,7 +9,8 @@ import {defaults} from '../../frontend/src/components/workflow/simulation.js';
 
 test('assigned hostel across colleges, unpublished hostel, stale revision and linked submission',async t=>{
   const stub=(obj,key,fn)=>t.mock.method(obj,key,fn);
-  const trip={depart:'2099-01-10T09:00',returnAt:'2099-01-14T10:00',contact:'9876543210',purpose:'Medical',reason:'Appointment',destination:'Salem'};
+  const trip={requestType:'checkout_and_gate_pass',depart:'2099-01-10T09:00',returnAt:'2099-01-14T10:00',contact:'9876543210',purpose:'Medical',reason:'Appointment',destination:'Salem'};
+  stub(Date,'now',()=>Date.parse('2099-01-10T02:00:00Z'));
   const user={userId:7,hostel_id:3};
   const config={...defaults(),events:[]};
   const published=validateHostelExitPolicy({...config,weekly:weeklyRows(config),officers:{},rules:[
@@ -40,8 +41,18 @@ test('assigned hostel across colleges, unpublished hostel, stale revision and li
     await fn({user,body},res);
     return res;
   }
+  const tomorrow={...trip,depart:'2099-01-11T09:00'};
+  assert.equal((await call(previewExit,tomorrow)).code,409);
+  assert.equal((await call(submitExit,{payload:JSON.stringify({trip:tomorrow,version:4})})).code,409);
+  assert.equal(saved,undefined);
   assert.equal((await call(previewExit,{...trip,college:'lapc',hostel_id:8})).body.data.blocked,'');
-  const guide=(await call(previewExit,{guide:true,depart:trip.depart,returnAt:trip.returnAt,purpose:trip.purpose})).body.data;
+  const checkoutOnly={...trip,requestType:'checkout_only'};
+  const onlyPreview=(await call(previewExit,checkoutOnly)).body.data;
+  assert.equal(onlyPreview.items.find(i=>i.name==='Gate pass').status,'Disabled');
+  assert.equal(onlyPreview.guide.routes.some(i=>i.name==='Gate pass'),false);
+  assert.equal((await call(previewExit,trip)).body.data.items.find(i=>i.name==='Gate pass').status,'Required');
+  assert.equal((await call(previewExit,{...trip,requestType:'gate_only'})).code,400);
+  const guide=(await call(previewExit,{guide:true,depart:trip.depart,returnAt:trip.returnAt,purpose:trip.purpose,requestType:trip.requestType})).body.data;
   assert.equal(guide.tutor,true);
   assert.equal(guide.routes[0].approvers,'Tutor → Warden');
   assert.equal(guide.routes.some(r=>r.name==='Leave letter'),false);
@@ -72,6 +83,12 @@ test('assigned hostel across colleges, unpublished hostel, stale revision and li
   assert.equal(saved.items.some(i=>i.name==='Leave letter'),false);
   assert.equal(saved.snapshot.tutorRequired,true);
   assert.ok(saved.items.some(i=>i.name==='Mess reduction'));
+  assert.equal(saved.items.find(i=>i.name==='Gate pass').requirement,'Required');
+  assert.equal(saved.trip.requestType,'checkout_and_gate_pass');
+  const onlySubmit=await call(submitExit,{payload:JSON.stringify({trip:checkoutOnly,version:4,optional:['Gate pass']})});
+  assert.equal(onlySubmit.code,200);
+  assert.deepEqual(saved.items.map(i=>i.name),['Checkout']);
+  assert.equal(saved.trip.requestType,'checkout_only');
   college='nec';
   delete policies.hostel;
   assert.equal((await call(listExits)).body.data.ready,false);

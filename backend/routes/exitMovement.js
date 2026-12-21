@@ -174,7 +174,7 @@ router.post('/lookup',handle(async (req,res,scope)=>{
   ]);
   res.json({data:{...summary(row,kind),student:student?.userName,photo:student?.profile_picture,roll:student?.roll_number,trip:row.trip,
     room:room?.HostelRoom?.room_number,dept:row.snapshot?.student?.dept,
-    campus:scope.role==='warden'?campusSummary(row):undefined,clock:row.clock,gateDecision:row.gateDecision,method:lookup.method,requiresQr,history,next,reviewCheckout,blocker,revision:row.history?.length||0,
+    campus:scope.role==='warden'?campusSummary(row):undefined,clock:row.trip.requestType==='checkout_only'?undefined:row.clock,gateDecision:row.gateDecision,method:lookup.method,requiresQr,history,next,reviewCheckout,blocker,revision:row.history?.length||0,
     items:actor.role==='warden'?row.items.filter(item=>item.name==='Checkout'||
       ['View','Notify','Approve'].includes(access(row.snapshot,item.name,'Warden')))
       .map(({name,status,current})=>({name,status,current})):[],

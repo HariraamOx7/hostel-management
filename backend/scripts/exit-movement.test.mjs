@@ -66,6 +66,20 @@ test('assigned checkpoints, independent campus events and method restriction',()
   assert.deepEqual(apply(row,officer,'checkin',start+hour).event.missing,['Campus exit']);
   assert.equal(reductionEstimate(row).candidateDays,0);
 });
+test('new checkout-only requests cannot use the college gate and combined requests wait for hostel checkout',()=>{
+  const row=sample();
+  row.trip.requestType='checkout_and_gate_pass';
+  assert.equal(mayVerify(row,officer,'campusExit'),false);
+  apply(row,warden,'checkout',start);
+  assert.equal(mayVerify(row,officer,'campusExit'),true);
+  const checkoutOnly=sample();
+  checkoutOnly.trip.requestType='checkout_only';
+  checkoutOnly.items=checkoutOnly.items.filter(item=>item.name!=='Gate pass');
+  apply(checkoutOnly,warden,'checkout',start);
+  assert.equal(mayVerify(checkoutOnly,officer,'campusExit'),false);
+  const result=apply(checkoutOnly,warden,'checkin',start+hour);
+  assert.deepEqual(result.event.unrecorded,['Campus exit','Campus return']);
+});
 test('trip QR is bound to its request and movement is inaccessible to students',()=>{
   const saved=process.env.JWT_SECRET;
   process.env.JWT_SECRET='local-test-only';

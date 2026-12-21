@@ -1,11 +1,13 @@
+import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import { DatePicker } from '../common/MomentPickers';
 import StudentRequestPage from './StudentRequestPage';
 import StudentApplicationDetails, { requestTimestamp } from './StudentApplicationDetails';
 import { RequestPanel, requestPagination } from '../common/RequestQueue';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Table, Tag, Input, Form, Space, Typography, ConfigProvider, Empty, Modal, QRCode } from 'antd';
+import { Table, Tag, Input, Form, Space, Typography, ConfigProvider, Empty, QRCode } from 'antd';
 import { message } from '../common/workspaceFeedback';
+import InfoNotice from '../common/InfoNotice';
 import { 
   Send, Clock, CheckCircle, XCircle, AlertTriangle, 
   RefreshCw
@@ -143,16 +145,14 @@ const StudentOutpass = () => {
             { key: 'request', label: 'New request', children: (
                 <RequestPanel title="New gate pass request" padded>
                   {currentOutpass ? (
-                    <div className="p-4 bg-amber-50 rounded-control border border-amber-100 flex gap-3 text-amber-800">
-                      <AlertTriangle size={20} className="shrink-0 mt-0.5" />
-                      <div>
-                        <Text strong className="block">You already have an active request</Text>
-                        <Text>Wait until the current pass is completed or cancel a pending request.</Text>
-                        <div className="mt-3">
-                          <Button onClick={() => setActiveTab('status')}>View current pass</Button>
-                        </div>
-                      </div>
-                    </div>
+                    <InfoNotice
+                      tone="warning"
+                      title="You already have an active request"
+                      closeLabel="Dismiss notice"
+                      action={<Button onClick={() => setActiveTab('status')}>View current pass</Button>}
+                    >
+                      Wait until the current pass is completed or cancel a pending request.
+                    </InfoNotice>
                   ) : (
                     <Form className="student-request-form" form={form} layout="vertical" onFinish={handleSubmit} requiredMark={false}>
                       <div className="grid gap-x-4 sm:grid-cols-2">
@@ -282,14 +282,14 @@ const StudentOutpass = () => {
               )
             }
           ]}>
-          <Modal title={selectedPass ? `Gate pass · GP-${selectedPass.id}` : 'Gate pass'}
+          <SidePanel title={selectedPass ? `Gate pass · GP-${selectedPass.id}` : 'Gate pass'}
             open={!!selectedPass} onCancel={() => setSelectedPass(null)} footer={null} width={680}>
             {selectedPass && <>
               <StudentApplicationDetails kind="gatepass" row={selectedPass} />
               {['approved', 'outside'].includes(selectedPass.status) && selectedPass.qr_token &&
                 <QRCode value={selectedPass.qr_token} size={180} />}
             </>}
-          </Modal>
+          </SidePanel>
         </StudentRequestPage>
 
     </ConfigProvider>

@@ -11,7 +11,7 @@ vi.mock('../../services/api', () => ({
 
 afterEach(() => vi.unstubAllGlobals());
 
-test('the actual settings loads the assigned scope and publishes the inline rule change with its revision', async () => {
+test('the actual settings loads the assigned scope and publishes approver changes without a gate inclusion control', async () => {
   vi.stubGlobal('matchMedia', () => ({
     matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {},
   }));
@@ -25,7 +25,9 @@ test('the actual settings loads the assigned scope and publishes the inline rule
   fireEvent.click(await screen.findByRole('button', { name: 'Default Rules' }, { timeout: 10000 }));
   expect(screen.getByText('North Hostel')).toBeVisible();
   expect(screen.queryByRole('combobox',{name:/hostel|college|policy/i})).toBeNull();
-  fireEvent.change(screen.getByLabelText('Sunday · outing Gate pass'), { target: { value: 'Optional' } });
+  expect(screen.queryByLabelText('Sunday · outing Gate pass')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Approval Matrix'}));
+  fireEvent.change(screen.getByLabelText('Associate Warden · Gate pass'), {target:{value:'Approve'}});
   expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Test draft' }));
   fireEvent.click(screen.getByRole('button', { name: 'Run simulation' }));
@@ -37,8 +39,9 @@ test('the actual settings loads the assigned scope and publishes the inline rule
     expectedRevision: 4,
     reason: 'Sunday outing policy',
     policy: expect.objectContaining({
-      weekly: expect.arrayContaining([expect.objectContaining({ name: 'Sunday · outing', requirements: ['Disabled', 'Optional'] })]),
+      matrix: expect.arrayContaining([expect.arrayContaining(['Approve'])]),
     }),
   })));
+  expect(workflowAPI.publishExitPolicy.mock.calls[0][2].policy.matrix[2][2]).toBe('Approve');
   expect(await screen.findByText('Version 5', { exact: true })).toBeVisible();
 }, 30000);

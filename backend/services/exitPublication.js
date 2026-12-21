@@ -431,7 +431,7 @@ export async function publishOperations(scope, body, user, preview, listSecurity
             'Choose sample times.',
             400,
           );
-          const { depart, returnAt, purpose } = body.sample;
+          const { depart, returnAt, purpose, requestType='checkout_only' } = body.sample;
           let student = { id: '', dept: '', batch: '' };
           if (body.sample.studentId) {
             const enrollment = await Enrollment.findOne({
@@ -445,7 +445,7 @@ export async function publishOperations(scope, body, user, preview, listSecurity
               batch: String(enrollment.erp_batch_year),
             };
           }
-          result.sample = evaluateExit(p, { depart, returnAt, purpose, used: 0 }, student);
+          result.sample = evaluateExit(p, { depart, returnAt, purpose, requestType, used: 0 }, student);
           if (body.sample.checkpoint && p.schemaVersion === 2) {
             const at = epoch(body.sample.checkpoint);
             requireThat(Number.isFinite(at), 'Choose a valid checkpoint time.');

@@ -7,3 +7,10 @@ export function dateError(value, departure, now = Date.now()) {
   if (time < now) return 'Choose a time in the future.';
   return '';
 }
+
+export function checkoutDateError(value, now = Date.now()) {
+  if (!Number.isFinite(istTime(value))) return 'Select a departure time.';
+  if (wallTime(new Date(now)).slice(0,10) !== value.slice(0,10))
+    return 'Checkout requests can only be submitted for today (IST).';
+  return dateError(value, '', now);
+}

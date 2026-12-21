@@ -335,3 +335,23 @@ test('Saturday 17:15 departure and Monday 10:00 working-day return produce one t
     assert.equal(evaluateExit(policy,input,student,now).items[0].approvers,'Warden');
   }
 });
+
+// Existing FollowCheckout templates still evaluate historical requests; new student choices always control gate entitlement.
+test('student choice controls gate pass independently of legacy templates and restrictions', () => {
+  const linked = daily();
+  for (const t of linked.templates) { delete t.legacyGate; t.gateApproval = 'FollowCheckout'; }
+  for (const p of [legacy, linked]) {
+    const checkoutOnly = evaluateExit(p, {...trip,requestType:'checkout_only'}, student, now);
+    const combined = evaluateExit(p, {...trip,requestType:'checkout_and_gate_pass'}, student, now);
+    assert.equal(checkoutOnly.items.find(i=>i.name==='Gate pass').status,'Disabled');
+    assert.equal(combined.items.find(i=>i.name==='Gate pass').status,'Required');
+    assert.equal(combined.items.find(i=>i.name==='Gate pass').approvers,'Warden');
+    if (combined.resolved) assert.equal(combined.resolved.follow,false);
+    const row={id:77,student_id:9,hostel_id:3,createdAt:new Date(now),trip:{...trip,requestType:'checkout_only'},history:[],status:'Ready for checkout',snapshot:{policy:p,...(checkoutOnly.resolved&&{resolved:checkoutOnly.resolved})},items:[{name:'Checkout',status:'Approved'}]};
+    assert.match(studentMovementCodes(row,row.status).tripCode,/^HX1/);
+    assert.equal(studentMovementCodes(row,row.status).gatePassCode,undefined);
+    const restricted={...p,rules:[{id:'gate-block',name:'Gate closed',enabled:true,block:true,from:'2027-01-04',until:'2027-01-04',dept:'All',batch:'All',student:'All',target:'Gate pass'}]};
+    assert.equal(evaluateExit(restricted,{...trip,requestType:'checkout_only'},student,now).blocked,'');
+    assert.match(evaluateExit(restricted,{...trip,requestType:'checkout_and_gate_pass'},student,now).blocked,/Gate pass is required but blocked/);
+  }
+});

@@ -57,7 +57,7 @@ function readRows(){
   return saved||samples();
 }
 const fullId=()=>Number(location.hash.match(/^#request-(\d+)$/)?.[1])||null;
-export default function ApprovalPreview({live=false}){
+export default function ApprovalPreview({live=false,dashboardRequestId=null,dashboardDecline=false,onDashboardClose,onDashboardDecision}){
   const [rows,setRows]=useState(()=>live?[]:readRows());
   const [context,setContext]=useState('');
   const [emailReview,setEmailReview]=useState(false);
@@ -90,8 +90,8 @@ export default function ApprovalPreview({live=false}){
   const [tab,setTab]=useState(0);
   const [filters,setFilters]=useState({});
   const [advanced,toggle]=useState(false);
-  const [drawer,open]=useState(null);
-  const [page,setPage]=useState(fullId);
+  const [drawer,open]=useState(dashboardRequestId);
+  const [page,setPage]=useState(dashboardRequestId ? null : fullId);
   const [notice,notify]=useState('');
   const [now,tick]=useState(Date.now);
   const [narrow,resize]=useState(()=>window.innerWidth<760);
@@ -119,9 +119,10 @@ export default function ApprovalPreview({live=false}){
     refresh().catch(e=>{setContext('Unable to load approvals. Select Refresh to retry.');notify(e.message);});
   },[live]);
   useEffect(()=>{
-    choose(row?pending(row).map(item=>item.title):[]);
-    ask('');write('');setDue('');setSubject('');filterActivity('All');setItemFilter('All');
-  },[row]);
+    const assigned=row?pending(row).map(item=>item.title):[];
+    choose(dashboardDecline && assigned.includes('Gate pass') ? ['Gate pass'] : assigned);
+    ask(dashboardDecline && assigned.length ? 'Rejected' : '');write('');setDue('');setSubject('');filterActivity('All');setItemFilter('All');
+  },[row,dashboardDecline]);
   const campusStaff=live&&['Principal','Associate Warden','Warden'].includes(role);
   useEffect(()=>{
     if(!campusStaff||activeId||busy)return;
@@ -138,6 +139,12 @@ export default function ApprovalPreview({live=false}){
     key==='wait'?pending(r).length>0&&now-r.submitted>=Number(value)*hour:String(r[key])===value)));
   const queue=filtered.filter(r=>matches(r,tab));
   function fullPage(id){
+    if(dashboardRequestId){
+      const query=new URLSearchParams(location.search);
+      if(query.get('workspace')!=='warden')query.delete('workspace');
+      window.location.assign('/exit-approvals'+(query.size?'?'+query:'')+'#request-'+id);
+      return;
+    }
     history.pushState(null,'','#request-'+id);
     setPage(id);
     open(null);
@@ -150,10 +157,12 @@ export default function ApprovalPreview({live=false}){
     }else open(id);
   }
   function close(){
+    if(dashboardRequestId){onDashboardClose?.();return;}
     if(page){history.replaceState(null,'',location.pathname);setPage(null);}
     open(null);
   }
   function next(){
+    if(dashboardRequestId){close();return;}
     const index=queue.findIndex(r=>r.id===activeId);
     const following=[...queue.slice(index+1),...queue.slice(0,Math.max(0,index))].find(r=>pending(r).length);
     if(following)review(following.id);else close();
@@ -170,7 +179,9 @@ export default function ApprovalPreview({live=false}){
         saved=true;
         ask('');
         await refresh();
+        onDashboardDecision?.(action,row);
         notify(''+row.id+' · '+(action==='Notice'?'Notice sent':action));
+        if(dashboardRequestId&&action!=='Notice'){close();return;}
         if(action==='Approved'&&selected.length===pending(row).length)next();
       }catch(error){
         ask('');
@@ -281,13 +292,14 @@ export default function ApprovalPreview({live=false}){
   </div>;
   const actionable=decisions.includes(action);
   const confirm=actionable||action==='Reset';
-  return <ConfigProvider theme={workspaceTheme}><main className="ap-root">
-    {!page?list:<><header className="ap-top"><Button icon={<ArrowLeft size={16}/>} onClick={close}>Queue</Button><h1>Request {page}</h1>{!live&&<Tag color="blue">Local prototype</Tag>}</header>
+  return <ConfigProvider theme={workspaceTheme}><main className={dashboardRequestId?"ap-dashboard-embedded":"ap-root"}>
+    {dashboardRequestId?null:!page?list:<><header className="ap-top"><Button icon={<ArrowLeft size={16}/>} onClick={close}>Queue</Button><h1>Request {page}</h1>{!live&&<Tag color="blue">Local prototype</Tag>}</header>
       {body||<p>Sample request unavailable.</p>}{controls}</>}
-    <Drawer open={!!drawer&&!!row} onClose={close} size={row?.items.some(it=>it.file)?720:640}
+    <Drawer open={!!drawer&&(!!row||!!dashboardRequestId)} onClose={busy?undefined:close} closable={!busy} size={row?.items.some(it=>it.file)?'min(100%, 720px)':'min(100%, 640px)'}
       title={'Request '+drawer} extra={<Button onClick={()=>fullPage(drawer)} icon={<ArrowUpRight size={16}/>}>Open full page</Button>}
-      footer={drawer?controls:null} destroyOnHidden>{drawer&&body}</Drawer>
-    <Modal confirmLoading={busy} open={!!action} title={({Approved:'Approve applications',Correction:'Request correction',Rejected:'Reject applications',Notice:live?'Send notice':'Send sample notice',Reset:'Reset sample requests?',Profile:'Student profile',Document:'Supporting document · v1'})[action]}
+      footer={drawer?(dashboardRequestId&&action==='Rejected'?<div className="ap-actions"><Button disabled={busy} onClick={()=>ask('')}>Back</Button><Button danger type="primary" loading={busy} disabled={!selected.length||!note.trim()} onClick={commit}>Confirm decline</Button></div>:controls):null} destroyOnHidden>{drawer&&(body||<div><p>{context||'Loading request…'}</p><Button onClick={()=>refresh().catch(error=>notify(error.message))}>Refresh</Button></div>)}
+      {dashboardRequestId&&action==='Rejected'&&<section className="ap-card mt-4"><h3>Reason for declining</h3><Input.TextArea aria-label="Decline reason" value={note} onChange={event=>write(event.target.value)} rows={3} maxLength={1000}/></section>}</Drawer>
+    <Modal confirmLoading={busy} open={!!action&&!(dashboardRequestId&&action==='Rejected')} title={({Approved:'Approve applications',Correction:'Request correction',Rejected:'Reject applications',Notice:live?'Send notice':'Send sample notice',Reset:'Reset sample requests?',Profile:'Student profile',Document:'Supporting document · v1'})[action]}
       onCancel={()=>{ask('');write('');setDue('');}} footer={confirm?undefined:null}
       okText={({Approved:'Confirm approval',Correction:'Save correction',Rejected:'Confirm rejection',Notice:'Save notice',Reset:'Reset demo'})[action]}
       okButtonProps={{danger:action==='Rejected',disabled:actionable&&action!=='Approved'&&(!note.trim()||action==='Notice'&&live&&!subject.trim())}}

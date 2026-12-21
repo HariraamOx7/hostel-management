@@ -11,9 +11,8 @@ test('weekly rules support changes and temporary rules use dates only', async ()
     expect(screen.getAllByRole('button',{name:'Delete'})).toHaveLength(7);
     const row=screen.getByText('Sunday · outing').closest('tr');
     expect(within(row).queryByText('Edit')).toBeNull();
-    const gate=within(row).getByLabelText('Sunday · outing Gate pass');
-    fireEvent.change(gate,{target:{value:'Optional'}});
-    expect(gate).toHaveValue('Optional');
+    expect(within(row).queryByLabelText('Sunday · outing Gate pass')).toBeNull();
+    expect(within(row).getByText('00:00 – 24:00')).toBeVisible();
     click('Custom Rules');
     click('Create rule');
     click('Continue');

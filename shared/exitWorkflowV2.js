@@ -207,7 +207,7 @@ export function evaluateV2(p, input, student, now, evaluate) {
   );
   if (result.error) return result;
   const rule = p.rules.find((r) => r.id === result.ruleId);
-  const follow = t.gateApproval === 'FollowCheckout' && !rule;
+  const follow = input.requestType === undefined && t.gateApproval === 'FollowCheckout' && !rule;
   const plans = {};
   result.items.forEach((item, i) => {
     if (i === 1) return;

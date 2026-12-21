@@ -43,6 +43,12 @@ test('holiday review preserves revisions for both hostels and shows no publish b
   });
   const reload = vi.fn();
   render(<ExitEditor data={data} reload={reload} onDirty={vi.fn()} />);
+  fireEvent.click(screen.getAllByRole('button',{name:'Edit template'})[0]);
+  const template=within(await screen.findByRole('dialog'));
+  expect(template.queryByLabelText('Gate approval')).toBeNull();
+  expect(template.queryByLabelText('Gate pass')).toBeNull();
+  fireEvent.click(template.getByRole('button',{name:'Cancel'}));
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Quick change' }));
   const drawer = within(await screen.findByRole('dialog'));
   expect(drawer.getByLabelText('Date · IST')).toHaveValue('2027-01-04');
