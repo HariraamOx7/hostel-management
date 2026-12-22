@@ -9,7 +9,9 @@ import { ConfigProvider, Form, Input, InputNumber, Select, Table, Tabs } from 'a
 import { message } from '../common/workspaceFeedback';
 import Alert from '../common/WorkspaceAlert';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
-import { Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, FileText, Plus, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import '../common/ReportPreview.css';
+import ExpandDetail, { ExpandSection, ExpandTotals, expandDetail } from '../common/ExpandDetail';
 import moment from 'moment';
 import api, { messAPI } from '../../services/api';
 import { inventoryTheme } from './InventoryPageHeader';
@@ -18,6 +20,14 @@ import PurchaseSuggestions from './PurchaseSuggestions';
 import { useScopeForm, useWorkspaceScope } from '../common/WorkspaceScope';
 
 const money = value => `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const noFilters = { supplier: undefined, item: undefined, type: undefined, from: '', to: '', min: '', max: '' };
+const sortOptions = [{ value: 'date', label: 'Received on' }, { value: 'supplier', label: 'Supplier' }, { value: 'value', label: 'Total purchase value' }];
+const sorters = {
+  date: (a, b) => new Date(a.received_date) - new Date(b.received_date),
+  supplier: (a, b) => a.store_name.localeCompare(b.store_name),
+  value: (a, b) => Number(a.total_amount) - Number(b.total_amount),
+};
+const uniqueOptions = values => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(value => ({ value, label: value }));
 const emptyLine = () => ({ item_id: undefined, quantity: null, unit_price: null });
 const orderReferencePattern = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,79}$/;
 
@@ -57,6 +67,9 @@ export default function Purchases() {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState('history');
+  const [filters, setFilters] = useState(noFilters);
+  const [sort, setSort] = useState({ field: undefined, order: 'ascend' });
+  const setFilter = (name, value) => setFilters(current => ({ ...current, [name]: value }));
   const [form] = Form.useForm();
   useScopeForm(form, open, saving);
   const lines = Form.useWatch('items', form) || [];
@@ -141,7 +154,41 @@ export default function Purchases() {
     } catch (failure) { setSaveError(failure.response?.data?.message || failure.message || 'Unable to save this purchase. Please retry.'); }
     finally { pendingSave.current = false; setSaving(false); }
   }
-  const filtered = useMemo(() => history.filter(purchase => `${purchase.order_reference} ${purchase.store_name} ${purchase.items.map(line => line.item_name).join(' ')}`.toLowerCase().includes(search.trim().toLowerCase())), [history, search]);
+  const filtered = useMemo(() => history.filter(purchase => {
+    const text = `${purchase.order_reference} ${purchase.store_name} ${purchase.items.map(line => line.item_name).join(' ')}`.toLowerCase();
+    const day = moment(purchase.received_date).format('YYYY-MM-DD');
+    const value = Number(purchase.total_amount);
+    return text.includes(search.trim().toLowerCase())
+      && (!filters.supplier || purchase.store_name === filters.supplier)
+      && (!filters.item || purchase.items.some(line => line.item_name === filters.item))
+      && (!filters.type || (filters.type === 'order') === Boolean(purchase.order_reference))
+      && (!filters.from || day >= filters.from) && (!filters.to || day <= filters.to)
+      && (filters.min === '' || value >= Number(filters.min)) && (filters.max === '' || value <= Number(filters.max));
+  }), [history, search, filters]);
+  const supplierOptions = useMemo(() => uniqueOptions(history.map(purchase => purchase.store_name)), [history]);
+  const boughtItemOptions = useMemo(() => uniqueOptions(history.flatMap(purchase => purchase.items.map(line => line.item_name))), [history]);
+  const sorted = useMemo(() => sort.field
+    ? [...filtered].sort((a, b) => sorters[sort.field](a, b) * (sort.order === 'descend' ? -1 : 1))
+    : filtered, [filtered, sort]);
+  const activeCount = Object.values(filters).filter(value => value != null && value !== '').length + (sort.field ? 1 : 0);
+  const filtering = Boolean(search.trim()) || activeCount > 0;
+  const rangeError = filters.from && filters.to && filters.from > filters.to ? 'End date must be on or after the start date.'
+    : filters.min !== '' && filters.max !== '' && Number(filters.min) > Number(filters.max) ? 'Maximum value must be at least the minimum.' : '';
+  const clearFilters = () => { setSearch(''); setFilters(noFilters); setSort({ field: undefined, order: 'ascend' }); };
+  const choice = (key, label, placeholder, options) => (
+    <div className="report-filter-field"><strong className="purchase-filter-label">{label}</strong>
+      <div className="report-filter-select"><Select allowClear showSearch optionFilterProp="label" aria-label={`Filter by ${label.toLowerCase()}`}
+        placeholder={placeholder} options={options} value={filters[key]} onChange={value => setFilter(key, value)} style={{ width: '100%' }} /></div>
+    </div>
+  );
+  const range = (title, type, bounds) => (
+    <div className="report-filter-field"><strong className="purchase-filter-label">{title}</strong>
+      <div className="report-filter-range">{bounds.map(([key, label]) => (
+        <label key={key}>{label}<input type={type} step="any" aria-label={`${title} ${label.toLowerCase()}`}
+          value={filters[key]} onChange={event => setFilter(key, event.target.value)} /></label>
+      ))}</div>
+    </div>
+  );
   const reportUrl = purchase => {
     const params = new URLSearchParams({ kind: 'purchases', month: String(purchase.received_date).slice(0, 7) });
     if (purchase.order_reference) params.set('reference', purchase.order_reference);
@@ -149,12 +196,25 @@ export default function Purchases() {
     return `/inventory-reports?${params}`;
   };
   const lineColumns = [
-    { title: 'Stock transaction ID', dataIndex: 'id' },
+    { title: '#', key: 'index', width: 56, render: (_, __, index) => index + 1 },
     { title: 'Item', dataIndex: 'item_name' },
-    { title: 'Received quantity', render: (_, line) => `${line.quantity} ${line.unit}` },
-    { title: 'Purchase rate', dataIndex: 'unit_price', render: money },
-    { title: 'Line total', dataIndex: 'total', render: money },
+    { title: 'Stock transaction ID', dataIndex: 'id', width: 180 },
+    { title: 'Received quantity', align: 'right', render: (_, line) => `${line.quantity} ${line.unit}` },
+    { title: 'Purchase rate', dataIndex: 'unit_price', align: 'right', render: money },
+    { title: 'Line total', dataIndex: 'total', align: 'right', render: value => <strong>{money(value)}</strong> },
   ];
+  const purchaseDetail = purchase => (
+    <ExpandDetail title={`Purchase details for ${purchase.store_name}`} meta={[
+      { label: 'Order reference', value: purchase.order_reference || '—' },
+      { label: 'Received on', value: moment(purchase.received_date).format('DD MMM YYYY') },
+    ]}>
+      <ExpandSection title="Items received" count={purchase.items.length}>
+        <Table size="small" aria-label="Purchased items" columns={lineColumns} rowKey="id" dataSource={purchase.items} pagination={false} scroll={{ x: 640 }} />
+      </ExpandSection>
+      <ExpandTotals items={[{ label: 'Items', value: purchase.items.length }]}
+        total={{ label: 'Total purchase value', value: money(purchase.total_amount) }} />
+    </ExpandDetail>
+  );
   return <ConfigProvider theme={inventoryTheme}><section className="mess-design inventory-hub">
     <MessPageHeader title="Purchases"
       actions={<>
@@ -171,20 +231,53 @@ export default function Purchases() {
         {error && <Alert showIcon type="error" title={error} />}
         <WorkspaceToolbar className="mess-order-toolbar">
           <Input className="inventory-search" allowClear aria-label="Search purchases" placeholder="Search reference, supplier or item" value={search} onChange={event => setSearch(event.target.value)} />
+          <p className="purchase-summary" role="status">
+            <strong>{filtered.length}</strong> {filtered.length === 1 ? 'purchase' : 'purchases'}
+            <strong>{money(filtered.reduce((sum, purchase) => sum + Number(purchase.total_amount), 0))}</strong> total
+          </p>
         </WorkspaceToolbar>
-        <div className="mess-order-table">
-          <Table rowKey="key" loading={loading} dataSource={filtered} scroll={{ x: 780 }} pagination={{ defaultPageSize: 10, showSizeChanger: true }}
+        <div className="report-preview">
+          <details className="report-filter-panel"><summary>
+            <span className="report-filter-heading"><SlidersHorizontal size={15} aria-hidden="true" /><span>Filters &amp; sorting</span>
+              {activeCount > 0 && <span className="report-active-count">{activeCount} active</span>}</span>
+            <ChevronDown size={16} className="report-filter-chevron" aria-hidden="true" />
+          </summary>
+            <div className="report-sort-controls">
+              <div className="report-sort-field"><span>Sort by</span><Select allowClear aria-label="Sort purchases by" placeholder="Original order" options={sortOptions}
+                value={sort.field} onChange={field => setSort(current => ({ ...current, field }))} /></div>
+              <div className="report-sort-field report-sort-direction"><span>Order</span><Select aria-label="Sort direction" value={sort.order}
+                options={[{ value: 'ascend', label: 'Ascending' }, { value: 'descend', label: 'Descending' }]}
+                onChange={order => setSort(current => ({ ...current, order: order || 'ascend' }))} /></div>
+              <Button className="report-reset" icon={<RotateCcw size={14} />} onClick={clearFilters}>Clear filters and sorting</Button>
+            </div>
+            <div className="report-filter-grid">
+              {range('Received date', 'date', [['from', 'From'], ['to', 'To']])}
+              {choice('supplier', 'Supplier', 'All suppliers', supplierOptions)}
+              {choice('type', 'Type', 'All purchases', [{ value: 'order', label: 'With order reference' }, { value: 'direct', label: 'Direct purchase' }])}
+              {choice('item', 'Item bought', 'All items', boughtItemOptions)}
+              {range('Total value (₹)', 'number', [['min', 'Minimum'], ['max', 'Maximum']])}
+            </div>
+          </details>
+          {rangeError && <p role="alert">{rangeError}</p>}
+        </div>
+        <div className="mess-order-table mess-purchase-table">
+          <Table rowKey="key" rowClassName="purchase-row" loading={loading} dataSource={sorted} scroll={{ x: 780 }} pagination={{ defaultPageSize: 10, showSizeChanger: true }}
             columns={[
-              { title: 'Order reference', dataIndex: 'order_reference', render: reference => reference ? <strong>{reference}</strong> : '—' },
-              { title: 'Supplier store', dataIndex: 'store_name' },
-              { title: 'Items', render: (_, purchase) => purchase.items.map(line => line.item_name).join(', ') },
-              { title: 'Received on', dataIndex: 'received_date', render: date => moment(date).format('DD MMM YYYY') },
-              { title: 'Total purchase value', dataIndex: 'total_amount', render: money },
-              ...(can('inventory-reports') ? [{ title: 'Report', key: 'report', render: (_, purchase) => (
-                <a href={reportUrl(purchase)}>View purchase report</a>
+              { title: 'Supplier and reference', dataIndex: 'store_name', render: (name, purchase) => <div className="purchase-supplier">
+                <strong>{name}</strong>
+                {purchase.order_reference ? <span className="mess-order-reference">{purchase.order_reference}</span> : <small>Direct purchase</small>}
+              </div> },
+              { title: 'Items', render: (_, purchase) => <div className="purchase-items">
+                <span>{purchase.items[0]?.item_name}</span>
+                {purchase.items.length > 1 && <span className="purchase-more">+{purchase.items.length - 1} more</span>}
+              </div> },
+              { title: 'Received on', dataIndex: 'received_date', width: 150, render: date => moment(date).format('DD MMM YYYY') },
+              { title: 'Total purchase value', dataIndex: 'total_amount', width: 180, align: 'right', render: value => <strong className="mess-order-amount">{money(value)}</strong> },
+              ...(can('inventory-reports') ? [{ title: 'Report', key: 'report', width: 130, align: 'right', render: (_, purchase) => (
+                <a className="mess-order-report" aria-label="View purchase report" href={reportUrl(purchase)} onClick={event => event.stopPropagation()}><FileText size={14} aria-hidden="true" />Report</a>
               ) }] : []),
-            ]} expandable={{ expandedRowRender: order => <Table columns={lineColumns} rowKey="id" dataSource={order.items} pagination={false} /> }}
-            locale={{ emptyText: <div className="mess-order-empty">{search.trim() ? 'No purchases match this search.' : 'No purchases recorded yet.'}</div> }} />
+            ]} expandable={expandDetail(purchaseDetail)}
+            locale={{ emptyText: <div className="mess-order-empty">{filtering ? 'No purchases match these filters.' : 'No purchases recorded yet.'}</div> }} />
         </div>
       </section> },
       ...(canViewOrders ? [{ key: 'suggestions', label: 'Purchase Suggestions',

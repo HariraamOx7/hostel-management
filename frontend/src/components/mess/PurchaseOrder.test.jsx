@@ -107,11 +107,14 @@ it('shows old direct purchases and groups order lines without listing them twice
   ] } });
   render(<Purchases />, { wrapper: MemoryRouter });
   expect(await screen.findByText('PO-001')).toBeInTheDocument();
-  expect(screen.getAllByText('Rice')).toHaveLength(1);
-  expect(screen.getByText('Sugar')).toBeInTheDocument();
+  expect(screen.getAllByText('Rice', { ignore: 'option' })).toHaveLength(1);
+  expect(screen.getByText('Sugar', { ignore: 'option' })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Search purchases'), { target: { value: 'po-001' } });
   expect(screen.getByText('PO-001')).toBeInTheDocument();
-  expect(screen.queryByText('Sugar')).not.toBeInTheDocument();
+  expect(screen.queryByText('Sugar', { ignore: 'option' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters and sorting' }));
+  fireEvent.change(screen.getByLabelText('Received date from'), { target: { value: '2027-01-01' } });
+  expect(screen.getByText('No purchases match these filters.')).toBeInTheDocument();
 });
 
 it('keeps the direct entry form available to inventory staff and loads only permitted history', async () => {
