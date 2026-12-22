@@ -196,7 +196,7 @@ const MENU_STRUCTURE = {
     {
       title: 'Inventory & Stock',
       items: [
-        { id: 'single-page-daily-entry', label: 'Daily Consumption Entry', icon: Zap },
+        { id: 'single-page-daily-entry', label: 'Consumption', icon: Zap },
         { id: 'inventory', label: 'Inventory Management', icon: Package },
         { id: 'uoms', label: 'Units of Measure', icon: Settings },
         { id: 'record-consumption', label: 'Ad-hoc Consumption & Returns', searchLabels: ['Record Consumption', 'Special entry'], icon: Clipboard },

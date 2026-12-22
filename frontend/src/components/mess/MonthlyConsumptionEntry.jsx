@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { InputNumber, Select, Space, Table, Typography } from 'antd';
+import { Select, Space, Table, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2 } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
 import { useAuth } from '../../context/AuthContext';
@@ -10,7 +9,7 @@ import Alert from '../common/WorkspaceAlert';
 import { MonthStringSelector } from '../common/MonthSelector';
 import { PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
 import { useScopeDraft } from '../common/WorkspaceScope';
-import WorkspaceToolbar from '../common/WorkspaceToolbar';
+import ConsumptionRegister from './ConsumptionRegister';
 import { useInventoryWorkspace } from './InventoryWorkspace';
 import useConsumptionMonth from './useConsumptionMonth';
 import './MonthlyConsumptionEntry.css';
@@ -58,6 +57,7 @@ export default function MonthlyConsumptionEntry({ active, revision, onBusyChange
   const hosts = (inventory?.hostels || []).filter(row => !policy?.hostel_ids || policy.hostel_ids.map(Number).includes(Number(row.id)));
   const hostelId = shared ? undefined : assigned || hosts.find(row => row.id === hostel)?.id || (hosts.length === 1 ? hosts[0].id : undefined);
   const needsHostel = !shared && !hostelId;
+  const chooseHostel = !shared && !assigned && hosts.length > 1;
   const status = useConsumptionMonth(month, hostelId, { enabled: active && !needsHostel, monthly: true, revision: `${revision}:${retry}` });
   const reportLink = `/consumption-report?workspace=mess&month=${month}${hostelId ? `&hostel_id=${hostelId}` : ''}`;
   useScopeDraft(lines.some(line => line.item_id || line.quantity), busy);
@@ -67,7 +67,8 @@ export default function MonthlyConsumptionEntry({ active, revision, onBusyChange
     if (!active || needsHostel) return;
     let listening = true;
     messAPI.getItemStock(hostelId ? { hostel_id: hostelId } : undefined)
-      .then(({ data }) => { if (listening) setCatalog((data.data || []).filter(row => row.Item?.unit_id).map(row => row.Item)); })
+      .then(({ data }) => { if (listening) setCatalog((data.data || []).filter(row => row.Item?.unit_id)
+        .map(row => ({ ...row.Item, current_stock: row.current_stock, minimum_stock: row.minimum_stock }))); })
       .catch(() => { if (listening) setCatalogError('Unable to load the inventory items.'); });
     return () => { listening = false; };
   }, [active, needsHostel, hostelId, inventory?.id, retry]);
@@ -123,55 +124,37 @@ export default function MonthlyConsumptionEntry({ active, revision, onBusyChange
     }
   }
 
-  const columns = [
-    { title: 'Item', render: (_, line) => <Select className="monthly-item-select" aria-label="Item" showSearch optionFilterProp="label" value={line.item_id}
-      placeholder="Select an item" disabled={busy}
-      options={catalog.map(item => ({ value: item.id, label: item.name, disabled: lines.some(other => other.key !== line.key && other.item_id === item.id) }))}
-      onChange={item_id => updateLine(line.key, { item_id })} /> },
-    { title: 'Unit', width: 64, align: 'center', render: (_, line) => catalog.find(item => item.id === line.item_id)?.UOM?.abbreviation || '–' },
-    { title: 'Quantity used', width: 126, align: 'right', render: (_, line) => <InputNumber className="monthly-quantity" aria-label="Quantity used"
-      value={line.quantity} disabled={busy} min={0} max={99999999.99} precision={2} onChange={quantity => updateLine(line.key, { quantity })} /> },
-    { title: <span className="monthly-visually-hidden">Remove</span>, width: 54, align: 'center', render: (_, line) => <Button
-      aria-label="Remove item" title="Remove item" type="text" icon={<Trash2 size={16} />}
-      disabled={busy} onClick={() => setLines(current => current.filter(row => row.key !== line.key))} /> },
-  ];
-
-  return <div className="mess-panel">
-    <WorkspaceToolbar className="workspace-toolbar-labeled">
-      <div><label htmlFor="consumption-month">Billing month</label>
+  return <div className="consumption-surface">
+    <div className="consumption-bar">
+      <div className="consumption-field"><label htmlFor="consumption-month">Billing month</label>
         <MonthStringSelector id="consumption-month" aria-label="Billing month" value={month} max={today().slice(0, 7)}
           disabled={busy || Boolean(quote)} onChange={value => changeScope(setMonth, value)} />
       </div>
-      {!shared && !assigned && hosts.length > 1 && <div><label htmlFor="monthly-entry-hostel">Hostel</label>
-        <Select id="monthly-entry-hostel" value={hostelId} placeholder="Select hostel" disabled={busy || Boolean(quote)}
+      {chooseHostel && <div className="consumption-field"><label htmlFor="monthly-entry-hostel">Hostel</label>
+        <Select id="monthly-entry-hostel" aria-label="Hostel" value={hostelId} placeholder="Select hostel" disabled={busy || Boolean(quote)}
           options={hosts.map(row => ({ value: row.id, label: row.name }))} onChange={value => changeScope(setHostel, value)} />
       </div>}
-      {status.data?.label && <Typography.Text strong>{status.data.label}</Typography.Text>}
-    </WorkspaceToolbar>
-    <Space vertical size="middle" style={{ display: 'flex' }}>
+      <p className="consumption-scope">
+        {!chooseHostel && status.data?.label && <strong>{status.data.label}</strong>}
+        Enter each item's total use for the whole month.
+      </p>
+    </div>
+    <div className="consumption-messages">
       {needsHostel && <Alert persistent type="info" title="Choose a hostel to check this month." />}
       {status.loading && <Alert type="info" title="Checking the selected month…" />}
       {(status.error || catalogError || error) && <Alert type="error" showIcon title={error || status.error || catalogError}
         action={<Button onClick={() => { setCatalogError(''); setError(''); setRetry(value => value + 1); }}>Refresh</Button>} />}
-      {status.data?.blocked_reason && <Alert type="info" showIcon title={status.data.blocked_reason}
+      {status.data?.blocked_reason && <Alert persistent type="info" showIcon title={status.data.blocked_reason}
         action={status.data.method && <Link to={reportLink}>View Consumption Report</Link>} />}
       {status.data?.items && <MonthlyTotalsTable items={status.data.items} total={status.data.total_cost} label="Posted total" />}
-      {selectable && <>
-        <Typography.Text type="secondary">Enter the total quantity used this month for each item in its stock unit.</Typography.Text>
-        <div className="monthly-table-panel">
-          <Table className="monthly-table" rowKey="key" size="small" tableLayout="fixed" columns={columns}
-            dataSource={lines} pagination={false} scroll={{ x: 368 }} locale={{ emptyText: 'Add the items used this month.' }} />
-          <div className="monthly-table-footer">
-            <Button permissionAction="create" icon={<Plus size={16} />} disabled={busy} onClick={() => {
-              const key = ++nextLine.current;
-              setLines(current => [...current, { key }]);
-            }}>Add item</Button>
-            <Button permissionAction="create" type="primary" loading={busy && !quote}
-              disabled={!validLines.length || lines.length !== validLines.length} onClick={review}>Review monthly total</Button>
-          </div>
-        </div>
-      </>}
-    </Space>
+    </div>
+    {selectable && <ConsumptionRegister rows={lines} items={catalog} rowKey="key" disabled={busy}
+      onChange={(key, field, value) => updateLine(key, { [field]: value })}
+      onAdd={() => { const key = ++nextLine.current; setLines(current => [...current, { key }]); }}
+      onRemove={key => setLines(current => current.filter(row => row.key !== key))}
+      summary={lines.length > 0 && `${validLines.length} of ${lines.length} rows ready`}
+      action={<Button permissionAction="create" type="primary" loading={busy && !quote}
+        disabled={!validLines.length || lines.length !== validLines.length} onClick={review}>Review monthly total</Button>} />}
     <Modal permissionAction="create" open={Boolean(quote)} title="Review monthly consumption" okText="Post and deduct stock"
       confirmLoading={busy} onCancel={() => !busy && setQuote(null)} onOk={post} width={650}>
       {quote && <Space vertical size="middle" style={{ display: 'flex' }}>

@@ -118,8 +118,8 @@ it('blocks entry after a stock loading failure and allows a refresh', async () =
   await choose('Hostel for daily stock entry', 'Hostel A');
   await screen.findByText('Unable to load stock. Refresh stock before entering consumption.');
   expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Submit & Reduce Stock/ })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh Stock' }));
+  expect(screen.queryByRole('button', { name: 'Review daily total' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh stock' }));
   await screen.findByRole('spinbutton', { name: 'Quantity 1' });
   expect(messAPI.getItemStock).toHaveBeenLastCalledWith({ hostel_id: 1 });
 }, 30000);

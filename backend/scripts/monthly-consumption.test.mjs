@@ -128,3 +128,45 @@ test('weekly menu status waits for hostel attribution in a hostel-billed invento
   assert.deepEqual(status.body.data, { hostel_required: true });
   assert.equal((await call(monthlyConsumptionStatus, { ...req, query: { ...req.query, hostel_id: 3 } })).statusCode, 403);
 });
+
+test('a hostel-attribution inventory posts against the chosen hostel only', async t => {
+  const { state } = fixture(t);
+  InventoryBillingPolicy.findOne.mock.mockImplementation(async () => ({ ...scope, mode: 'hostel' }));
+  MonthlyConsumption.findOne.mock.mockImplementation(async () => state.posted);
+  const posted = await call(postMonthlyConsumption, request({ expected_total_cost: 1150 }, 2));
+  assert.equal(posted.statusCode, 201, posted.body.message);
+  assert.equal(state.posted.hostel_id, 2);
+  assert.equal(state.posted.scope_key, 'hostel:2');
+  assert.equal((await call(postMonthlyConsumption, request({ expected_total_cost: 1150, hostel_id: 1 }, 2))).statusCode, 403);
+});
+
+test('an admin posts a shared inventory total without choosing a hostel', async t => {
+  const { state } = fixture(t);
+  const req = {
+    user: { role: 'admin', userId: 5 },
+    staffWorkspace: { role: 'mess', hostel: null, inventory: { id: 10 } },
+    body: { month, items: [{ item_id: 7, quantity: 25 }], expected_total_cost: 1150 },
+    query: {},
+  };
+  const posted = await call(postMonthlyConsumption, req);
+  assert.equal(posted.statusCode, 201, posted.body.message);
+  assert.equal(state.posted.hostel_id, null);
+  assert.equal(state.posted.inventory_id, 10);
+});
+
+test('an admin chooses a hostel within a hostel-attribution inventory', async t => {
+  const { state } = fixture(t);
+  InventoryBillingPolicy.findOne.mock.mockImplementation(async () => ({ ...scope, mode: 'hostel' }));
+  MonthlyConsumption.findOne.mock.mockImplementation(async () => state.posted);
+  const admin = body => ({
+    user: { role: 'admin', userId: 5 },
+    staffWorkspace: { role: 'mess', hostel: null, inventory: { id: 10 } },
+    body: { month, items: [{ item_id: 7, quantity: 25 }], expected_total_cost: 1150, ...body },
+    query: {},
+  });
+  assert.equal((await call(postMonthlyConsumption, admin())).statusCode, 400);
+  assert.equal((await call(postMonthlyConsumption, admin({ hostel_id: 3 }))).statusCode, 403);
+  const posted = await call(postMonthlyConsumption, admin({ hostel_id: 2 }));
+  assert.equal(posted.statusCode, 201, posted.body.message);
+  assert.equal(state.posted.hostel_id, 2);
+});

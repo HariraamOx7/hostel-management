@@ -1,27 +1,25 @@
-import { cornerRadius } from '../../theme/cornerRadius';
 import workspaceTheme from '../../theme/workspaceTheme';
-import { MessMetric, MessPageHeader } from './MessPageDesign';
-import WorkspaceToolbar from '../common/WorkspaceToolbar';
+import { MessPageHeader } from './MessPageDesign';
 import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
 import { PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
 import { DatePicker } from '../common/MomentPickers';
 import { useScopeDraft } from '../common/WorkspaceScope';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Card, Tag, Select, InputNumber, Typography, Row, Col, Spin } from 'antd';
+import { Select, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import Alert from '../common/WorkspaceAlert';
-import { CheckCircle2, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { RefreshCw, TriangleAlert } from 'lucide-react';
 import { adminAPI, messAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useInventoryWorkspace } from './InventoryWorkspace';
 import useConsumptionMonth from './useConsumptionMonth';
 import { Link } from 'react-router-dom';
 import moment from 'moment';
+import ConsumptionRegister from './ConsumptionRegister';
 
-const { Option } = Select;
-const { Title, Text, Paragraph } = Typography;
+const { Text, Paragraph } = Typography;
 
-const { colorBgContainer, colorBgLayout, colorBorder, colorPrimary, colorText } = workspaceTheme.token;
+const { colorBorder } = workspaceTheme.token;
 
 const newRow = id => ({ id, item_id: null, quantity: '' });
 
@@ -211,6 +209,9 @@ const SinglePageDailyConsumption = ({ showHeader = true, active = true, revision
   const entryCount = flattenedSubmissionData.length;
   const hasIncompleteEntry = entries.some(row => (row.item_id || row.quantity) && !(row.item_id && Number(row.quantity) > 0));
 
+  const registerItems = useMemo(() => items.map(item => (item.UOM ? item
+    : { ...item, UOM: uomMap.get(item.unit_id) })), [items, uomMap]);
+
   const stockImpact = flattenedSubmissionData.map(item => ({
     id: item.item_id, name: item.item_name, unit: item.unit_name,
     before: item.current_stock, quantity: item.quantity_consumed,
@@ -278,192 +279,75 @@ const SinglePageDailyConsumption = ({ showHeader = true, active = true, revision
     }
   };
 
+  const reportLink = `/consumption-report?workspace=mess&month=${month}${needsHostel && selectedHostel ? `&hostel_id=${selectedHostel}` : ''}`;
+  const chooseHostel = needsHostel && !staff?.hostel && billingHostels.length !== 1;
+
   return (
-    <section className="mess-design mess-meal-entry">
-        {showHeader && <MessPageHeader title="Daily Consumption"
-          description={!staff?.headerScope && !sharedMode && selectedHostelName ? selectedHostelName : 'Record each item’s total quantity used on the selected date.'} />}
-        <Card className="mess-meal-controls">
-          {sharedMode && <Alert persistent className="mess-notice" type="info" showIcon title="Shared inventory entry"
-            description={`Enter the total quantity used across ${(inventory?.hostels || []).map(hostel => hostel.name).join(', ')}. Stock is deducted once and the ingredient cost belongs to this inventory's shared billing group.`} />}
-          {/* Date Selector & Action */}
-          <WorkspaceToolbar className="workspace-toolbar-labeled">
-            {needsHostel && !staff?.hostel && <div>
-              <label htmlFor="consumption-hostel" style={{ display: 'block', fontWeight: 600 }}>Hostel</label>
+    <section className="mess-design">
+        {showHeader && <MessPageHeader title="Consumption" />}
+        <div className="consumption-surface">
+          <div className="consumption-bar">
+            {chooseHostel && <div className="consumption-field">
+              <label htmlFor="consumption-hostel">Hostel</label>
               <Select id="consumption-hostel" aria-label="Hostel for daily stock entry"
-                placeholder="Select hostel" value={selectedHostel} onChange={changeHostel}
+                placeholder="Select hostel" value={selectedHostel ?? undefined} onChange={changeHostel}
                 loading={hostelsLoading} disabled={submitting || hostelsLoading}
-                style={{ minWidth: 220 }}
                 options={billingHostels.map(hostel => ({ value: hostel.id, label: hostel.name }))} />
             </div>}
-            <div className="flex flex-col gap-1">
+            <div className="consumption-field">
               <label htmlFor="daily-entry-date">Consumption date</label>
               <DatePicker
                 id="daily-entry-date"
                 value={consumptionDate}
                 onChange={(date) => setConsumptionDate(date || moment())}
-                format="YYYY-MM-DD"
+                format="DD MMM YYYY"
                 disabledDate={value => value.isAfter(moment(), 'day')}
                 allowClear={false}
               />
             </div>
-
-            <div className="workspace-toolbar-actions">
-              <Button onClick={fetchData}
-                disabled={loading || submitting || (needsHostel && !selectedHostel)}>Refresh Stock</Button>
-              <Button permissionAction="create" type="primary"
-                disabled={!canPost || submitting || !entryCount || hasIncompleteEntry}
-                onClick={() => setConfirmModalVisible(true)}>
-                Submit & Reduce Stock ({entryCount} items)
-              </Button>
+            {sharedMode ? <p className="consumption-scope">
+              <strong>Shared inventory entry</strong>
+              One total for {(inventory?.hostels || []).map(hostel => hostel.name).join(', ')}. Stock is deducted once.
+            </p> : <p className="consumption-scope">
+              {!chooseHostel && selectedHostelName && <strong>{selectedHostelName}</strong>}
+              Enter each item's total use for the day.
+            </p>}
+            <div className="consumption-bar-end">
+              <Button onClick={fetchData} icon={<RefreshCw size={16} />}
+                disabled={loading || submitting || (needsHostel && !selectedHostel)}>Refresh stock</Button>
             </div>
-          </WorkspaceToolbar>
-        </Card>
-
-        {isAdmin && hostelsError && <Alert type="error" showIcon title={hostelsError}
-          action={<Button onClick={fetchHostels} loading={hostelsLoading}>Retry hostels</Button>} />}
-        {needsHostel && !selectedHostel && !hostelsError && <Alert type="info" showIcon
-          title={hostelsLoading ? 'Loading hostels...' : hostels.length ? 'Select a hostel to load its stock and enter daily consumption.' : 'No hostels available. Add a hostel before recording consumption.'} />}
-        {loading && <div style={{ padding: 40, textAlign: 'center' }}>
-          <Spin size="large" />
-          <Paragraph>Loading Mess Raw Material Inventory Stock...</Paragraph>
-        </div>}
-        {loadError && <Alert type="error" showIcon title={loadError} />}
-        {monthlyPosted && <Alert persistent type="info" showIcon title="This month was recorded through Monthly Entry."
-          action={<Link to={`/consumption-report?workspace=mess&month=${month}${needsHostel && selectedHostel ? `&hostel_id=${selectedHostel}` : ''}`}>View Consumption Report</Link>} />}
-        {!monthlyPosted && dayPosted && <Alert persistent type="info" showIcon title="Consumption is already recorded for this date."
-          action={<Link to={`/consumption-report?workspace=mess&month=${month}${needsHostel && selectedHostel ? `&hostel_id=${selectedHostel}` : ''}`}>View Consumption Report</Link>} />}
-        {monthStatus.error && <Alert type="error" showIcon title={monthStatus.error} />}
-        {canEnterStock && <>
-        <div className="mess-grid mess-grid-triple">
-          <MessMetric label="Ready to deduct" value={`${entryCount} items`} />
-          <MessMetric label="Available inventory" value={`${items.length} materials`} />
-          <MessMetric label="Low stock alerts" value={`${lowStockCount} items low`} warning={lowStockCount > 0} />
-        </div>
-
-              <section className="mess-panel mess-meal-card">
-                <div className="mess-meal-card-heading">
-                  <h2>Daily item quantities</h2>
-                </div>
-
-                <div className="mess-meal-fields">
-                  {entries.map((row, index) => {
-                      const selectedItem = itemMap.get(row.item_id);
-                      const unitName = selectedItem?.UOM?.abbreviation || uomMap.get(selectedItem?.unit_id)?.abbreviation || 'units';
-                      const currentStock = selectedItem?.current_stock || 0;
-                      const isLow = selectedItem && currentStock <= selectedItem.minimum_stock;
-                      const isInsufficient = selectedItem && parseFloat(row.quantity || 0) > currentStock;
-
-                      return (
-                        <div key={row.id} className={`mess-meal-row${isInsufficient ? ' mess-meal-row-warning' : ''}`}>
-                          <Row gutter={[8, 8]} align="bottom">
-                            {/* Item Selector */}
-                            <Col xs={24} sm={13}>
-                              <label htmlFor={`daily-item-${row.id}`}>Item {index + 1}</label>
-                              <Select
-                                id={`daily-item-${row.id}`}
-                                aria-label={`Item ${index + 1}`}
-                                showSearch
-                                placeholder="Search & select raw item..."
-                                value={row.item_id}
-                                onChange={(val) => updateRowField(row.id, 'item_id', val)}
-                                style={{ width: '100%' }}
-                                optionLabelProp="label"
-                                optionFilterProp="children"
-                                filterOption={(input, option) =>
-                                  (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                                }
-                              >
-                                {items.map(item => (
-                                  <Option
-                                    key={item.id}
-                                    value={item.id}
-                                    label={item.name}
-                                    disabled={entries.some(entry => entry.id !== row.id && entry.item_id === item.id)}
-                                  >
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                      <span style={{ fontWeight: 600 }}>{item.name}</span>
-                                      <Tag style={{ fontSize: 10, margin: 0, borderRadius: cornerRadius.tag }}>
-                                        Stock: {item.current_stock} {item.UOM?.abbreviation || 'units'}
-                                      </Tag>
-                                    </div>
-                                  </Option>
-                                ))}
-                              </Select>
-                            </Col>
-
-                            {/* Quantity Input */}
-                            <Col xs={16} sm={8}>
-                              <label htmlFor={`daily-qty-${row.id}`}>Quantity used ({unitName})</label>
-                              <InputNumber
-                                id={`daily-qty-${row.id}`}
-                                aria-label={`Quantity ${index + 1}`}
-                                min={0.01}
-                                precision={2}
-                                step={0.5}
-                                placeholder="Qty"
-                                value={row.quantity}
-                                onChange={(val) => updateRowField(row.id, 'quantity', val)}
-                                style={{ width: '100%', borderRadius: cornerRadius.control }}
-                              />
-                            </Col>
-
-                            {/* Delete Row Button */}
-                            <Col xs={8} sm={3} style={{ textAlign: 'right' }}>
-                              <Button
-                                type="text"
-                                danger
-                                icon={<Trash2 size={16} />}
-                                onClick={() => removeRow(row.id)}
-                                title="Remove row"
-                              />
-                            </Col>
-                          </Row>
-
-                          {/* Live Stock Status Indicator */}
-                          {selectedItem && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 6, borderTop: `1px dashed ${colorBorder}` }}>
-                              <Text type={isInsufficient ? 'danger' : isLow ? 'warning' : 'secondary'} style={{ fontSize: 11, fontWeight: 600 }}>
-                                Available Stock: <strong>{currentStock} {unitName}</strong>
-                                {isInsufficient && ' (⚠️ Exceeds Available Stock!)'}
-                                {!isInsufficient && isLow && ' (⚠️ Low Stock Threshold)'}
-                              </Text>
-
-                              <Tag color={isInsufficient ? 'error' : isLow ? 'warning' : 'default'} variant="filled" style={{ borderRadius: cornerRadius.tag, fontSize: 10 }}>
-                                {unitName}
-                              </Tag>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    <Button icon={<Plus size={14} />} onClick={addRow}>
-                      Add item
-                    </Button>
-                </div>
-              </section>
-
-        <div className="mess-panel mess-meal-submit">
-          <div>
-            <h2>Ready to execute daily stock deduction?</h2>
-            <p>Submitting deducts the quantities entered and records their weighted-average stock cost.</p>
           </div>
-          <Button permissionAction="create" type="primary"
-            disabled={!canPost || submitting || !entryCount || hasIncompleteEntry}
-            onClick={() => setConfirmModalVisible(true)}
-          >
-            Review daily total
-          </Button>
+
+          <div className="consumption-messages">
+            {isAdmin && hostelsError && <Alert type="error" showIcon title={hostelsError}
+              action={<Button onClick={fetchHostels} loading={hostelsLoading}>Retry hostels</Button>} />}
+            {needsHostel && !selectedHostel && !hostelsError && <Alert persistent type="info" showIcon
+              title={hostelsLoading ? 'Loading hostels...' : hostels.length ? 'Select a hostel to load its stock and enter daily consumption.' : 'No hostels available. Add a hostel before recording consumption.'} />}
+            {loadError && <Alert type="error" showIcon title={loadError} />}
+            {monthlyPosted && <Alert persistent type="info" showIcon title="This month was recorded through Monthly Entry."
+              action={<Link to={reportLink}>View Consumption Report</Link>} />}
+            {!monthlyPosted && dayPosted && <Alert persistent type="info" showIcon title="Consumption is already recorded for this date."
+              action={<Link to={reportLink}>View Consumption Report</Link>} />}
+            {monthStatus.error && <Alert type="error" showIcon title={monthStatus.error} />}
+          </div>
+
+          {loading && <div className="consumption-skeleton" role="status" aria-label="Loading stock"><span /><span /><span /></div>}
+
+          {canEnterStock && <ConsumptionRegister rows={entries} items={registerItems} rowKey="id" disabled={submitting}
+            onChange={updateRowField} onAdd={addRow} onRemove={removeRow}
+            summary={<>
+              {lowStockCount > 0 && <span className="consumption-warning"><TriangleAlert size={13} aria-hidden="true" /> {lowStockCount} of {items.length} items low on stock · </span>}
+              {entryCount} {entryCount === 1 ? 'item' : 'items'} entered
+            </>}
+            action={<Button permissionAction="create" type="primary"
+              disabled={!canPost || submitting || !entryCount || hasIncompleteEntry || stockImpact.some(item => item.quantity > item.before)}
+              onClick={() => setConfirmModalVisible(true)}>Review daily total</Button>} />}
         </div>
 
+        {canEnterStock && <>
         {/* ─── Confirmation Modal ─── */}
         <Modal permissionAction="create"
-          title={
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <ShieldAlert color={colorPrimary} size={22} />
-              <span style={{ fontWeight: 800, fontSize: 18 }}>Confirm Daily Stock Consumption</span>
-            </div>
-          }
+          title="Confirm daily consumption"
           open={confirmModalVisible}
           onCancel={() => setConfirmModalVisible(false)}
           onOk={handleFinalSubmit}
@@ -477,29 +361,16 @@ const SinglePageDailyConsumption = ({ showHeader = true, active = true, revision
           cancelButtonProps={{ disabled: submitting }}
           width={640}
         >
-          <Paragraph type="secondary" style={{ fontSize: 13 }}>
-            You are submitting the following daily raw material consumption for <strong>{consumptionDate.format('MMMM DD, YYYY')}</strong>:
+          <Paragraph>
+            {consumptionDate.format('DD MMMM YYYY')}
+            {inventory && <> · <strong>{inventory.name}</strong></>}
           </Paragraph>
           {needsHostel && <Paragraph>Hostel: <strong>{selectedHostelName}</strong></Paragraph>}
-          {inventory && <Paragraph>Stock inventory: <strong>{inventory.name}</strong></Paragraph>}
-
-          <div style={{ maxHeight: 320, overflowY: 'auto', border: `1px solid ${colorBorder}`, borderRadius: cornerRadius.surface, padding: 12, marginBottom: 16 }}>
-            {flattenedSubmissionData.map((d, i) => (
-              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: i % 2 === 0 ? colorBgLayout : colorBgContainer, borderRadius: cornerRadius.compact, marginBottom: 4 }}>
-                <div>
-                  <span style={{ fontWeight: 700, color: colorText }}>{d.item_name}</span>
-                </div>
-                <span style={{ fontWeight: 800, color: colorPrimary }}>
-                  {d.quantity_consumed} {d.unit_name}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <Paragraph strong>Estimated stock after this entry</Paragraph>
-          <ul>
+          <ul className="consumption-review" style={{ borderColor: colorBorder }}>
             {stockImpact.map(item => <li key={item.id}>
-              {item.name} · {item.before} → {Number((item.before - item.quantity).toFixed(4))} {item.unit}
+              <span>{item.name}</span>
+              <strong>{item.quantity} {item.unit}</strong>
+              <Text type="secondary">{item.before} → {Number((item.before - item.quantity).toFixed(4))} {item.unit}</Text>
             </li>)}
           </ul>
         </Modal>
@@ -507,12 +378,7 @@ const SinglePageDailyConsumption = ({ showHeader = true, active = true, revision
 
         {/* ─── Success & Result Summary Modal ─── */}
         <Modal
-          title={
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <CheckCircle2 color={colorPrimary} size={24} />
-              <span style={{ fontWeight: 800, fontSize: 18 }}>Consumption Successfully Recorded!</span>
-            </div>
-          }
+          title="Consumption recorded"
           open={!!resultModalData}
           onOk={() => setResultModalData(null)}
           cancelButtonProps={{ style: { display: 'none' } }}
@@ -521,15 +387,10 @@ const SinglePageDailyConsumption = ({ showHeader = true, active = true, revision
         >
           {resultModalData && (
             <div>
-              <div style={{ background: colorBgLayout, border: `1px solid ${colorBorder}`, borderRadius: cornerRadius.surface, padding: 16, marginBottom: 20, textAlign: 'center' }}>
-                <Text type="secondary" style={{ fontSize: 12, fontWeight: 600 }}>TOTAL CONSUMPTION COST CALCULATED</Text>
-                <Title level={2} style={{ margin: '4px 0 0 0', color: colorPrimary, fontWeight: 800 }}>
-                  ₹{parseFloat(resultModalData.totalCost || 0).toFixed(2)}
-                </Title>
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  {resultModalData.itemCount} item(s) deducted for {resultModalData.date}
-                </Text>
-              </div>
+              <Paragraph>
+                {resultModalData.itemCount} {resultModalData.itemCount === 1 ? 'item' : 'items'} deducted for {resultModalData.date}.
+                Total cost <strong>₹{Number(resultModalData.totalCost || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>.
+              </Paragraph>
 
               {resultModalData.lowStockItems && resultModalData.lowStockItems.length > 0 && (
                 <Alert type="warning" showIcon title="Low Stock Warning for Reordering"

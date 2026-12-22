@@ -85,7 +85,7 @@ export const SCREENS = [
   screen('uoms', 'Units of Measure', 'Inventory & stock', ['mess'], crud, ['uoms']),
   screen('manage-inventories', 'Manage Inventories', 'Inventory & stock', [], crud, ['manage-inventories']),
   screen('inventory', 'Inventory / Items / Stock / Purchases', 'Inventory & stock', ['mess'], [...crud, 'export'], ['inventory', 'items', 'stock', 'inventory-transactions', 'purchase-by-store'], 'Inventory tabs share stock and purchase records.'),
-  screen('consumption', 'Consumption Entry / Record Consumption', 'Inventory & stock', ['mess'], ['view', 'create', 'edit'], ['single-page-daily-entry', 'record-consumption', 'daily-operations', 'daily-consumption']),
+  screen('consumption', 'Consumption', 'Inventory & stock', ['mess'], ['view', 'create', 'edit'], ['single-page-daily-entry', 'record-consumption', 'daily-operations', 'daily-consumption']),
   screen('stores', 'Manage Stores', 'Inventory & stock', ['mess'], crud, ['stores', 'item-store-mapping']),
   screen('purchase-orders', 'Purchase Orders', 'Inventory & stock', ['mess'], ['view', 'create', 'edit', 'export'], ['purchase-orders']),
   screen('procurement', 'Procurement workspace', 'Procurement', ['mess', 'supplier'], ['view'], ['procurement']),

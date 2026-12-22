@@ -455,7 +455,7 @@ export const INTENTS = [
     roles: ["mess"],
     action: "navigate",
     navigationPath: "/single-page-daily-entry",
-    response: "Opening Consumption Entry..."
+    response: "Opening Consumption..."
   },
   {
     intent: "PURCHASE_ORDERS",

@@ -10,7 +10,7 @@ export default function ConsumptionEntry() {
   const [monthlyBusy, setMonthlyBusy] = useState(false);
   const refresh = () => setRevision(value => value + 1);
   return <section className="mess-design">
-    <MessPageHeader title="Consumption Entry" />
+    <MessPageHeader title="Consumption" />
     <Tabs className="mess-tabs" activeKey={active} onChange={tab => { setActive(tab); refresh(); }} items={[
       { key: 'daily', label: 'Daily Entry', disabled: monthlyBusy,
         children: <SinglePageDailyConsumption showHeader={false} active={active === 'daily'} revision={revision} /> },
