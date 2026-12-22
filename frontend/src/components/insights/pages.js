@@ -9,6 +9,7 @@ export const INSIGHT_PAGES = {
   'today-numbers': page('Today in numbers', 'warden/today', ['warden']),
   'warden-maintenance': page('Maintenance', 'warden/maintenance', ['warden']),
   'room-history': page('Room history', 'warden/room-history', ['warden']),
+  'procurement-insights': page('Procurement insights', 'procurement', ['admin', 'principal', 'associate_warden']),
   'system-health': page('System health', 'system-health', ['admin']),
   'data-quality': page('Data quality', 'data-quality', ['admin']),
   'my-requests': page('My requests', 'my-requests', ['student']),

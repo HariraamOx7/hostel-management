@@ -58,3 +58,6 @@
 .insight-form label { display: flex; align-items: center; gap: var(--space-12); }
 .insight-form .insight-number { display: grid; gap: var(--space-4); }
 .insight-form p { margin: 0; }
+
+/* Narrow numeric columns must not split a heading inside a word. */
+.insight-page .ui-table th, .insight-page .ui-table .ui-sort-button { overflow-wrap: normal; word-break: normal; }

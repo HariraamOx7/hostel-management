@@ -3,6 +3,7 @@ import { auth, authorize } from '../middleware/auth.js';
 import { reminderSettings, saveReminderSettings } from '../services/feeDues.js';
 import * as staff from '../services/staffInsights.js';
 import * as people from '../services/peopleInsights.js';
+import { procurementInsightsPage } from '../services/procurementInsights.js';
 
 const router = express.Router();
 router.use(auth);
@@ -37,6 +38,7 @@ page('/warden/maintenance', ['admin', 'warden'], staff.maintenancePage);
 act('/warden/maintenance/:id/done', ['admin', 'warden'], staff.completeMaintenance);
 page('/warden/room-history', ['admin', 'warden'], staff.roomHistoryPage);
 
+page('/procurement', ['admin', 'principal', 'associate_warden'], procurementInsightsPage);
 page('/system-health', ['admin'], staff.systemHealthPage);
 page('/data-quality', ['admin'], staff.dataQualityPage);
 

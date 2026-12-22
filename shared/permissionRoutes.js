@@ -97,7 +97,7 @@ export function apiPermission(url, method = 'GET', role = '') {
       'warden/maintenance': 'warden-maintenance', 'warden/room-history': 'room-history', 'system-health': 'system-health',
       'data-quality': 'data-quality', 'my-requests': 'my-requests', 'fee-ledger': 'fee-ledger', 'tutor/hostellers': 'tutor-hostellers',
       'tutor/history': 'tutor-history', 'security/movement': 'security-movement', 'security/guests': 'guest-register',
-      'mess/plan-actual': 'mess-plan-actual', 'mess/cost-trends': 'mess-cost-trends' };
+      'mess/plan-actual': 'mess-plan-actual', 'mess/cost-trends': 'mess-cost-trends', procurement: 'procurement-insights' };
     if (!screens[key]) return { any: [] };
     // Actions on a page need its edit right; sending fee reminders is its own right.
     return request(screens[key], read ? 'view' : resource === 'fees' ? 'create' : 'edit');

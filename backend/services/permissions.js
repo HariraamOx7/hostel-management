@@ -16,6 +16,7 @@ export async function readPermissionPolicy(options = {}) {
     for (const id of Object.keys(grants[role])) {
       const screen = screenById[id];
       const supported = role === 'mess' && screen.group === 'Procurement' && screen.roles.includes(role)
+        || (screen.optIn && screen.roles.includes(role))
         ? screen.actions : grants[role][id];
       const stored = policy.grants?.[role]?.[id];
       if (stored === undefined && (NEW_SCREEN_IDS.has(id) || Object.hasOwn(HOSTEL_INFORMATION, id) || (role === 'supplier' && id === 'supplier-profile'))) continue;

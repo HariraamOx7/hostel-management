@@ -23,6 +23,7 @@ const oversightReports = [
 ];
 const principalMenu = [{ title: 'Workspace', items: [
   { id: 'dashboard', label: 'Hostel Overview', icon: Building2 }, ...oversightReports,
+  { id: 'procurement-insights', label: 'Procurement Insights', icon: BarChart2 },
   { id: 'workflow-settings', label: 'Workflow Settings', icon: Settings },
   { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen },
 ] }];
@@ -32,6 +33,7 @@ const associateWardenMenu = [{ title: 'Workspace', items: [
   { id: 'pending-too-long', label: 'Pending Too Long', icon: AlertCircle },
   { id: 'fees-dues', label: 'Fees and Dues', icon: DollarSign },
   { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }, ...oversightReports,
+  { id: 'procurement-insights', label: 'Procurement Insights', icon: BarChart2 },
   { id: 'workflow-settings', label: 'Workflow Settings', icon: Settings },
 ] }];
 
@@ -76,6 +78,7 @@ const MENU_STRUCTURE = {
           'Student Report', 'Mess Expense Report', 'Attendance Report', 'Monthly Mess Bill', 'Inventory & Purchase',
         ] },
         { id: 'fees-dues', label: 'Fees and Dues', icon: DollarSign },
+        { id: 'procurement-insights', label: 'Procurement Insights', icon: BarChart2 },
         { id: 'data-quality', label: 'Data Quality', icon: ClipboardList },
         { id: 'system-health', label: 'System Health', icon: Activity },
       ]

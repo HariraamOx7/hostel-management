@@ -27,9 +27,22 @@ test('fees are visible to admin, warden and associate warden only; reminder sett
   }
 });
 
-test('principal gains no new page', () => {
+test('principal gains no page until Admin grants one', () => {
   const grants = defaultPermissions();
   for (const { url, method } of paths) assert.equal(canCallApi(grants, 'principal', url, method), false, url);
+});
+
+test('procurement insights is admin only until granted', () => {
+  const url = '/api/insights/procurement';
+  const grants = defaultPermissions();
+  for (const role of ['principal', 'associate_warden', 'warden', 'mess']) assert.equal(canCallApi(grants, role, url, 'GET'), false, role);
+  assert.equal(canCallApi(grants, 'admin', url, 'GET'), true);
+  grants.principal['procurement-insights'] = ['view'];
+  grants.associate_warden['procurement-insights'] = ['view'];
+  const saved = validatePermissions(grants);
+  for (const role of ['principal', 'associate_warden']) assert.equal(canCallApi(saved, role, url, 'GET'), true, role);
+  grants.warden['procurement-insights'] = ['view'];
+  assert.throws(() => validatePermissions(grants), /not supported/);
 });
 
 test('view-only access cannot act', () => {

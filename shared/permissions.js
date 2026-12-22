@@ -29,11 +29,13 @@ function insightScreens() {
     screen('guest-register', 'Guest Register', 'Security', ['security'], ['view', 'edit'], ['guest-register']),
     screen('mess-plan-actual', 'Plan vs Actual', 'Mess & dining', ['mess'], ['view'], ['plan-actual']),
     screen('mess-cost-trends', 'Cost Trends', 'Mess & dining', ['mess'], ['view'], ['cost-trends']),
+    // Admin only until granted on Screen Permissions.
+    { ...screen('procurement-insights', 'Procurement Insights', 'Procurement', ['principal', 'associate_warden'], ['view'], ['procurement-insights']), optIn: true },
   ];
 }
 export const NEW_SCREEN_IDS = new Set(['fees-dues', 'fee-reminder-settings', 'pending-items', 'warden-numbers', 'warden-maintenance',
   'room-history', 'system-health', 'data-quality', 'my-requests', 'fee-ledger', 'tutor-hostellers', 'tutor-history',
-  'security-movement', 'guest-register', 'mess-plan-actual', 'mess-cost-trends']);
+  'security-movement', 'guest-register', 'mess-plan-actual', 'mess-cost-trends', 'procurement-insights']);
 export const SCREENS = [
   screen('dashboard', 'Dashboard', 'General', ['warden', 'mess', ...students, 'parent', 'tutor', 'security'], ['view'], ['dashboard','exit-strength']),
   screen('notifications', 'Notifications', 'General', ['warden', 'mess', ...students, 'parent', 'tutor', 'security', 'associate_warden', 'principal','supplier'], ['view', 'edit'], ['exit-notices']),
@@ -125,7 +127,7 @@ export const SCREENS = [
 ];
 export const screenById = Object.fromEntries(SCREENS.map(s => [s.id, s]));
 function initialActions(role, screen) {
-  if (!screen.roles.includes(role)) return [];
+  if (!screen.roles.includes(role) || (screen.optIn && role !== 'admin')) return [];
   if (role === 'mess' && screen.group === 'Procurement') return [];
   if (role === 'principal' && screen.id === 'workflow-settings') return [];
   if (role === 'principal' && screen.id === 'exit-approvals') return ['view'];

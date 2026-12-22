@@ -26,11 +26,19 @@ function Cell({ value }) {
   return <>{value.text}{value.sub && <small>{value.sub}</small>}</>;
 }
 
+// A link may carry its own query. Keep it apart from the path, and keep the current workspace.
+function target(to, current) {
+  const [pathname, query] = to.split('?');
+  const params = new URLSearchParams(current);
+  for (const [key, value] of new URLSearchParams(query)) params.set(key, value);
+  return { pathname, search: params.toString() };
+}
+
 // An action either opens another screen or sends one request, after confirmation when asked.
 function Action({ action, run, busy, label }) {
   const { search } = useLocation();
   const [choice, setChoice] = useState(action.select?.options.length === 1 ? action.select.options[0].value : undefined);
-  if (action.to) return <Link to={{ pathname: action.to, search }}>{action.label}</Link>;
+  if (action.to) return <Link to={target(action.to, search)}>{action.label}</Link>;
   const send = () => run(action, action.select ? { ...action.body, [action.select.name]: choice } : action.body);
   return <span className="insight-action">
     {action.select && <Select aria-label={`${action.select.label}: ${label}`} placeholder={action.select.label} value={choice}
@@ -50,7 +58,9 @@ function TablePanel({ panel, run, busy, canAct }) {
   if (panel.rows.some(row => allowed(row.actions).length)) columns.push({ key: 'actions', label: 'Action', sortable: false,
     render: row => <span className="insight-actions">{allowed(row.actions).map(action => <Action key={action.label} action={action} run={run}
       busy={busy === action.url + JSON.stringify(action.body)} label={row[panel.columns[0].key]?.text ?? row[panel.columns[0].key]} />)}</span> });
-  let rows = query ? panel.rows.filter(row => searchText(row).includes(query.trim().toLowerCase())) : panel.rows;
+  // Keyed by content and position, so a row never inherits the picked value of one that left the list.
+  let rows = panel.rows.map((row, index) => ({ key: index + JSON.stringify(row), ...row }));
+  if (query) rows = rows.filter(({ key, ...row }) => searchText(row).includes(query.trim().toLowerCase()));
   if (sort) rows = [...rows].sort((a, b) => {
     const [x, y] = [sortValue(a[sort.key]), sortValue(b[sort.key])];
     const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'en-IN', { numeric: true });
@@ -59,7 +69,7 @@ function TablePanel({ panel, run, busy, canAct }) {
   const toolbar = panel.action && canAct(panel.action.url);
   return <Panel title={panel.title} count={panel.rows.length || null} extra={toolbar &&
     <Action action={panel.action} run={run} busy={busy === panel.action.url + JSON.stringify(panel.action.body)} label={panel.title} />}>
-    {panel.rows.length > 8 && <Input.Search className="insight-search" allowClear aria-label={`Search ${panel.title}`} placeholder="Search name, roll number or detail"
+    {panel.search !== false && panel.rows.length > 8 && <Input.Search className="insight-search" allowClear aria-label={`Search ${panel.title}`} placeholder="Search name, roll number or detail"
       value={query} onChange={event => setQuery(event.target.value)} />}
     <DataTable label={panel.title} columns={columns} rows={rows} empty={query ? 'Nothing matches that search.' : panel.empty} sort={sort}
       onSort={key => setSort(current => ({ key, direction: current?.key === key && current.direction === 'ascending' ? 'descending' : 'ascending' }))} />
