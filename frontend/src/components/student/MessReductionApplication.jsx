@@ -157,7 +157,7 @@ export default function MessReductionApplication() {
     </RequestPanel>
   );
   return (
-    <StudentRequestPage title="Mess Reductions"
+    <StudentRequestPage title="Mess reductions"
       description="Apply for a mess reduction and track its approval."
       activeTab={activeTab} onTabChange={setActiveTab}
       tabs={[

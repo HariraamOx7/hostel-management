@@ -1,0 +1,7 @@
+/* Shared confirmation dialog (confirmAction). Rendered outside .workspace-ui, so it reads the root tokens. */
+.workspace-confirm .ant-modal-confirm-body { column-gap: var(--space-12, 12px); }
+.workspace-confirm .workspace-confirm-icon { flex: none; margin-top: 1px; color: var(--c-primary); }
+.workspace-confirm .workspace-confirm-icon.is-danger { color: var(--c-danger); }
+.workspace-confirm .ant-modal-confirm-title { color: var(--c-text); font-size: var(--text-lg, 16px); font-weight: var(--weight-semibold, 650); line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
+.workspace-confirm .ant-modal-confirm-content { margin-top: var(--space-4, 4px); color: var(--c-muted); font-size: var(--text-base, 14px); line-height: 1.55; }
+.workspace-confirm .ant-modal-confirm-btns { margin-top: var(--space-24, 24px); }

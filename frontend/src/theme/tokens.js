@@ -21,6 +21,7 @@ export const tokens = {
   radius: cornerRadius,
   shadow: { raised: '0 1px 2px rgb(15 23 42 / 6%)', overlay: '0 12px 32px rgb(15 23 42 / 16%)' },
   motion: { fast: '120ms', base: '200ms', ease: 'cubic-bezier(.2,.8,.2,1)' },
+  focus: { ring: '2px solid #2563eb', offset: '3px' },
   breakpoint: { phone: 480, tablet: 768, laptop: 1100, wide: 1440 },
 };
 
@@ -43,4 +44,6 @@ export function applyDesignTokens(element) {
   setGroup('shadow', tokens.shadow);
   setGroup('motion', tokens.motion);
   element.style.setProperty('--font-family', tokens.fontFamily);
+  element.style.setProperty('--focus-ring', tokens.focus.ring);
+  element.style.setProperty('--focus-offset', tokens.focus.offset);
 }

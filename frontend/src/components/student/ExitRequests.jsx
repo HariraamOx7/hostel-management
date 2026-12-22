@@ -153,8 +153,8 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
   const visible=requests.filter(row=>filter==='All'||row.status===filter);
   const showDraft=data?.draft&&['All','Draft'].includes(filter);
   const heading=<header className="exit-heading">
-    <div className="exit-identity"><span className="exit-icon"><DoorOpen size={24}/></span>
-      <div><h2>Hostel exit requests</h2>
+    <div className="exit-identity">{summary&&<span className="exit-icon"><DoorOpen size={24}/></span>}
+      <div>{summary?<h2>Hostel exit requests</h2>:<h1>Hostel exit requests</h1>}
         {data&&<p>{data.scope} <span className="exit-presence">{data.presence==='Unverified'?'Presence unverified':data.presence}</span></p>}
       </div>
     </div>
@@ -173,7 +173,9 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
     {data&&!data.ready&&<Alert type="info" title={data.message||'No published workflow for this hostel.'}/>}
     {summary&&requests.some(row=>row.status==="Correction required")&&<Alert type="warning" title="A request needs corrections"/>}
     {summary&&<CampusStatus info={requests.find(row=>row.campus)?.campus}/>}
-    {summary&&active&&<p>{active.id} · {active.status} · {format(active.trip.depart)} → {format(active.trip.returnAt)}</p>}
+    {summary&&active&&<p className="exit-active"><Tag color={statusColors[active.status]||'default'}>{active.status}</Tag>
+      <span>{active.trip.destination||'Request '+active.id}</span>
+      <span className="exit-active-dates"><time dateTime={active.trip.depart}>{format(active.trip.depart)}</time> to <time dateTime={active.trip.returnAt}>{format(active.trip.returnAt)}</time></span></p>}
     {!summary&&step<0&&data&&<div className="exit-panel exit-list">
       <header><h3>My requests <span className="exit-count">{visible.length+(showDraft?1:0)}</span></h3><Select size="large" aria-label="Filter requests" value={filter} onChange={setFilter}
         options={['All','Draft','Pending','Correction required','Approved','Ready for checkout','Currently outside','Overdue','Completed','Checkout expired','Rejected','Cancelled'].map(value=>({value,label:value==='All'?'All statuses':value}))}/></header>

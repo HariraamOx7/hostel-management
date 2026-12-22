@@ -97,7 +97,7 @@ const MyFoodOrders = () => {
       render: (_, r) => (
         <Space direction="vertical" size={0}>
           <Text strong className="text-slate-700">ORD-#{r.id}</Text>
-          <Text className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+          <Text type="secondary" className="text-xs">
             {moment(r.order_date).format('DD MMM, hh:mm A')}
           </Text>
         </Space>
@@ -110,7 +110,7 @@ const MyFoodOrders = () => {
         <Tag 
           icon={statusMap[status]?.icon} 
           color={statusMap[status]?.color} 
-          className="rounded-full border-none px-3 font-bold uppercase text-[10px]"
+          className="rounded-full border-none px-3"
         >
           {statusMap[status]?.label || status}
         </Tag>
@@ -154,9 +154,9 @@ const MyFoodOrders = () => {
 
   return (
     <ConfigProvider>
-      <StudentRequestPage title="Additional Food Requests"
+      <StudentRequestPage title="Additional food requests"
           description="Track the status and charges of your additional food requests."
-          actions={<Tag color="blue">{orders.filter(o => !['delivered', 'cancelled'].includes(o.status)).length} active</Tag>}>
+          actions={(active => active > 0 && <Tag color="blue">{active} active</Tag>)(orders.filter(o => !['delivered', 'cancelled'].includes(o.status)).length)}>
 
         <RequestPanel title="Order history" count={orders.length} filters={<>
             <DatePicker.RangePicker
@@ -191,21 +191,17 @@ const MyFoodOrders = () => {
               }}
             />
           ) : (
-            <div className="py-24 flex flex-col items-center justify-center bg-white">
-              <Empty 
-                image={<div className="bg-slate-50 p-8 rounded-full mb-4"><Inbox size={64} className="text-slate-200" /></div>}
-                description={
-                  <div className="space-y-1">
-                    <Text strong className="text-slate-600 text-lg block">No Requests Found</Text>
-                    <Text className="text-slate-400 block">Your institutional canteen order history for this period is empty.</Text>
-                  </div>
-                }
-              >
-                <Button type="link" onClick={() => { setDateRange(null); fetchOrders(); }} className="font-bold text-blue-600 mt-2">
-                  View All Orders
-                </Button>
-              </Empty>
-            </div>
+            <Empty className="student-empty"
+              image={<Inbox size={40} aria-hidden="true" />}
+              description={<>
+                <strong>No additional food requests{dateRange ? ' in these dates' : ''}</strong>
+                <span>{dateRange ? 'Clear the dates to see every request.' : 'Requests you make from Additional food appear here.'}</span>
+              </>}
+            >
+              {dateRange
+                ? <Button onClick={() => { setDateRange(null); fetchOrders(); }}>Show all dates</Button>
+                : <Button href="/food-order">Order additional food</Button>}
+            </Empty>
           )}
         </RequestPanel>
 

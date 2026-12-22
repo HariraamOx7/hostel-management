@@ -147,17 +147,17 @@ const StudentProfile = () => {
 
   return (
     <ConfigProvider>
-      <div className="module-page p-8 bg-slate-50 min-h-screen space-y-6">
+      <div className="module-page space-y-6">
         
         <header className="module-page-header">
           <div className="flex min-w-0 items-center gap-4">
             <Avatar size={64} src={profileImage(profile)} icon={<User size={25} />} />
             <div className="min-w-0">
-              <Title level={2}>{name || 'My Profile'}</Title>
-              {name && <Text type="secondary">My Profile</Text>}
+              <Title level={1}>{name || 'My profile'}</Title>
+              {name && <Text type="secondary">My profile</Text>}
             </div>
           </div>
-          <Button icon={<Key size={16} />} onClick={() => setIsChangingPassword(true)}>Password Settings</Button>
+          <Button icon={<Key size={16} />} onClick={() => setIsChangingPassword(true)}>Change password</Button>
         </header>
 
         <Row gutter={[18, 18]}>
@@ -212,7 +212,7 @@ const StudentProfile = () => {
             <Row gutter={[20, 20]}>
               {roommatesError ? <Col span={24}><Text type="secondary">Could not load roommates.</Text></Col> : roomMates.length > 0 ? roomMates.map((mate) => (
                 <Col lg={8} md={12} xs={24} key={mate.userId ?? mate.id}>
-                  <div className="p-5 rounded-surface bg-white border border-slate-100 shadow-sm hover:border-blue-200 transition-all group flex items-center gap-4">
+                  <div className="p-5 rounded-surface bg-white border border-slate-100 shadow-sm hover:border-blue-200 transition-colors group flex items-center gap-4">
                     <Avatar size={44} src={profileImage(mate)} icon={<User size={18} />} />
                     <div className="flex-1 min-w-0">
                       <Text strong className="block truncate text-slate-700">{mate.userName}</Text>

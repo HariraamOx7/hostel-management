@@ -136,7 +136,7 @@ const StudentOutpass = () => {
 
   return (
     <ConfigProvider>
-        <StudentRequestPage title="Gate Pass"
+        <StudentRequestPage title="Gate pass"
           description="Request a gate pass or open your approved pass QR code."
           actions={<Button icon={<RefreshCw size={16} />} onClick={fetchOutpasses} loading={loading}>Refresh</Button>}
           activeTab={activeTab ?? (currentOutpass ? 'status' : 'request')}
@@ -187,7 +187,7 @@ const StudentOutpass = () => {
                       {outpassRules && (
                         <div className="mt-4 text-xs text-slate-600 space-y-1">
                           {(outpassRules.require_parent_approval || outpassRules.require_tutor_approval) && (
-                            <div>Approvals needed: {[outpassRules.require_parent_approval && 'Parent', outpassRules.require_tutor_approval && 'Tutor', 'Warden'].filter(Boolean).join(' · ')}</div>
+                            <div>Approvals needed: {[outpassRules.require_parent_approval && 'Parent', outpassRules.require_tutor_approval && 'Tutor', 'Warden'].filter(Boolean).join(', ')}</div>
                           )}
                           {outpassRules.curfew_enabled && (
                             <div>Curfew hours: Exit {outpassRules.allowed_exit_from}–{outpassRules.allowed_exit_to}, same-day return by {outpassRules.curfew_return_by}</div>

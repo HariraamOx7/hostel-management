@@ -8,8 +8,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button, Skeleton, Tag } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import {
-  ArrowUpRight, Bed, CalendarDays, ChevronLeft, ChevronRight, CreditCard,
-  FileText, Home, LayoutGrid, Receipt, RefreshCw, Utensils,
+  Bed, CalendarDays, ChevronLeft, ChevronRight, CreditCard,
+  FileText, Home, LayoutGrid, RefreshCw, Utensils,
 } from 'lucide-react';
 import { Bar } from 'react-chartjs-2';
 import {
@@ -162,7 +162,6 @@ const StudentDashboard = () => {
   const metrics = [
     { label: 'Hostel', value: profile?.Hostel?.name || '—', icon: Home },
     { label: 'Allotted room', value: profile?.tbl_RoomAllotments?.[0]?.HostelRoom?.room_number || '—', icon: Bed },
-    { label: 'Annual fee reminder', value: Number(profile?.Hostel?.show_fee_reminder) === 1 ? 'Active' : 'Off', icon: Receipt },
   ];
   const shortcuts = [
     { label: 'Complaints', icon: FileText, view: 'submit-complaint' },
@@ -174,7 +173,7 @@ const StudentDashboard = () => {
     <section className="student-dashboard">
       <WorkspaceContextHeader
         headingAs="h1"
-        title="Student Overview"
+        title="Dashboard"
         description={profile?.userName}
         actions={<Button icon={<RefreshCw size={16} />} loading={loading} onClick={fetchDashboardData}>Refresh</Button>}
       />
@@ -200,7 +199,6 @@ const StudentDashboard = () => {
                 <Link to={'/' + view}>
                   <span className="student-shortcut-icon"><Icon size={18} aria-hidden="true" /></span>
                   <span className="student-shortcut-text">{label}{detail && <> <small>{detail}</small></>}</span>
-                  <ArrowUpRight className="student-shortcut-arrow" size={15} aria-hidden="true" />
                 </Link>
               </li>
             ))}

@@ -80,10 +80,8 @@ export default function MyMessCharges({ isTabbed = false }) {
       <header className="oversight-bar">
         <div className="oversight-bar-row">
           <div className="oversight-bar-title">
-            <span className="oversight-bar-icon"><Utensils size={20} aria-hidden="true" /></span>
             <div>
-              <span className="oversight-role">Student</span>
-              <div className="oversight-title-line"><Heading id="student-mess-title">Mess Details</Heading></div>
+              <div className="oversight-title-line"><Heading id="student-mess-title">Mess details</Heading></div>
             </div>
           </div>
           <div className="oversight-bar-controls">

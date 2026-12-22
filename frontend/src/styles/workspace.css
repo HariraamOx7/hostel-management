@@ -378,8 +378,8 @@
 /* Composite controls already show focus on the outer field. */
 .workspace-ui :is(button, a):focus-visible,
 .workspace-ui input:not(:where(.ant-input-affix-wrapper input, .ant-input-number input, .ant-picker input, .ant-select input, .ant-checkbox-input, .ant-radio-input)):focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 3px;
+  outline: var(--focus-ring, 2px solid #2563eb);
+  outline-offset: var(--focus-offset, 3px);
 }
 .workspace-main:focus { outline: none; }
 .workspace-ui .ant-statistic-content { font-variant-numeric: tabular-nums; letter-spacing: -.035em; }

@@ -32,7 +32,7 @@ it('shows the student statement in Mess Details and keeps the payment action', a
   } } });
 
   render(<MyMessCharges />);
-  expect(screen.getByRole('heading', { name: 'Mess Details' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Mess details' })).toBeVisible();
   expect(await screen.findByText('₹1,100.00')).toBeVisible();
   expect(screen.getByText('water fee')).toBeVisible();
   expect(screen.getByText('Present')).toBeVisible();

@@ -1,16 +1,19 @@
+/* Hallmark · v2.0.0 · redesign: restyle (brand kept) · scope: app · genre: modern-minimal · tokens: DESIGN.md (slate, duty blue, Inter) */
+/* critique: student pages only; other roles unchanged until their wave */
 .workspace-content:is([data-workspace='student'], [data-workspace='lapc']),
 .student-dashboard {
-  --student-ink: #17263c;
-  --student-muted: #526681;
-  --student-border: #dbe4f0;
-  --student-blue: #2458db;
-  --student-subtle: #f4f7fb;
-  --student-gap: 18px;
+  /* Student pages read the shared design tokens (DESIGN.md); no local colours. */
+  --student-ink: var(--c-text);
+  --student-muted: var(--c-muted);
+  --student-border: var(--c-border);
+  --student-blue: var(--c-primary);
+  --student-subtle: var(--c-panel);
+  --student-gap: var(--space-24);
   color: var(--student-ink);
 }
 
 .workspace-content:is([data-workspace='student'], [data-workspace='lapc']) :is(
-  .workspace-context-heading, .module-page-header, .module-page-heading
+  .workspace-context-heading, .module-page-header, .module-page-heading, :where(.exit-requests:not(.exit-summary)) > .exit-heading
 ) {
   min-width: 0;
   margin-bottom: var(--student-gap);
@@ -18,10 +21,24 @@
   border-bottom: 1px solid var(--student-border);
 }
 
-.workspace-content:is([data-workspace='student'], [data-workspace='lapc']) :is(.module-page-header, .module-page-heading) :is(h1, h2) {
+.workspace-content:is([data-workspace='student'], [data-workspace='lapc']) :is(.workspace-context-heading, .module-page-header, .module-page-heading, :where(.exit-requests:not(.exit-summary)) > .exit-heading) :is(h1, h2) {
+  margin: 0;
   color: var(--student-ink);
-  font-size: clamp(25px, 2.4vw, 30px);
-  overflow-wrap: anywhere;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+.workspace-content:is([data-workspace='student'], [data-workspace='lapc']) :is(.workspace-context-heading p, .module-page-header .ant-typography-secondary) {
+  margin: var(--space-4) 0 0;
+  color: var(--student-muted);
+  font-size: var(--text-base);
+}
+/* Page titles carry no icon tile: the sidebar already shows where you are. */
+.workspace-content:is([data-workspace='student'], [data-workspace='lapc']) .module-page-header .workspace-page-icon { display: none; }
+@media (max-width: 640px) {
+  .workspace-content:is([data-workspace='student'], [data-workspace='lapc']) :is(.workspace-context-heading, .module-page-header, .module-page-heading, :where(.exit-requests:not(.exit-summary)) > .exit-heading) :is(h1, h2) { font-size: var(--text-2xl); }
 }
 
 .workspace-content:is([data-workspace='student'], [data-workspace='lapc']) .ant-card:where(:not(.ant-card-borderless)) {
@@ -30,9 +47,9 @@
 }
 
 .workspace-content:is([data-workspace='student'], [data-workspace='lapc']) .ant-table-thead > tr > th:not(.request-queue-card *) {
-  background: #edf2f8;
+  background: var(--c-panel);
   color: var(--student-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .student-dashboard { display: grid; gap: var(--student-gap); container-type: inline-size; min-width: 0; }
@@ -41,7 +58,7 @@
 .student-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 166px), 1fr)); margin: 0; }
 .student-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 .student-overview { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
-.student-panel { min-width: 0; border: 1px solid var(--student-border); border-radius: var(--ui-radius-surface); background: #fff; }
+.student-panel { min-width: 0; border: 1px solid var(--student-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); }
 .student-panel-padded, .student-metric { padding: 16px; }
 .student-metric dt, .student-panel-heading h2 { display: flex; align-items: center; gap: 8px; }
 .student-metric dt { color: var(--student-muted); font-size: 13px; font-weight: 550; }
@@ -66,10 +83,11 @@
   font-size: 13px;
   font-weight: 600;
 }
-.student-shortcuts a:is(:hover, :focus-visible) { border-color: #b9d0fa; background: #edf2ff; color: var(--student-blue); }
-.student-shortcut-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: var(--ui-radius-control); background: #e8f0ff; color: var(--student-blue); }
+.student-shortcuts a:is(:hover, :focus-visible) { border-color: var(--c-info-border); background: var(--c-primary-tint); color: var(--c-primary-deep); }
+.student-shortcuts a:active { background: var(--c-info-border); }
+.student-shortcut-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: var(--ui-radius-control); background: var(--c-primary-tint); color: var(--student-blue); }
 .student-shortcut-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.student-shortcut-text small { display: block; margin-top: 2px; color: var(--student-muted); font-size: 11px; font-weight: 500; }
+.student-shortcut-text small { display: block; margin-top: 2px; color: var(--student-muted); font-size: var(--text-xs); font-weight: 500; }
 .student-shortcut-arrow { flex: none; color: var(--student-muted); }
 .student-year-picker { display: flex; align-items: center; gap: 7px; padding: 3px; border: 1px solid var(--student-border); border-radius: var(--ui-radius-control); background: var(--student-subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
 .student-year-picker .ant-btn { width: 34px; height: 32px; }
@@ -77,12 +95,12 @@
 .student-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
 .student-calendar-weekday { padding: 3px 0; }
 .student-calendar-day { display: grid; place-items: center; min-height: 30px; border-radius: var(--ui-radius-compact); background: var(--student-subtle); color: var(--student-muted); font-size: 12px; font-weight: 600; }
-.student-calendar-day[data-outside-month='true'] { background: transparent; color: #71839a; }
+.student-calendar-day[data-outside-month='true'] { background: transparent; color: var(--c-subtle); }
 .student-calendar-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .student-calendar-legend .ant-tag { margin-inline-end: 0; border-color: transparent; }
-.student-dashboard :is(.student-calendar-day, .student-attendance-tag)[data-status='P'] { background: #e8f7ee; color: #166338; }
-.student-dashboard :is(.student-calendar-day, .student-attendance-tag)[data-status='A'] { background: #feedef; color: #9c263d; }
-.student-dashboard :is(.student-calendar-day, .student-attendance-tag)[data-status='OD'] { background: #e8f0ff; color: #244eb3; }
+.student-dashboard :is(.student-calendar-day, .student-attendance-tag)[data-status='P'] { background: var(--c-success-bg); color: var(--c-success); }
+.student-dashboard :is(.student-calendar-day, .student-attendance-tag)[data-status='A'] { background: var(--c-danger-bg); color: var(--c-danger); }
+.student-dashboard :is(.student-calendar-day, .student-attendance-tag)[data-status='OD'] { background: var(--c-info-bg); color: var(--c-info); }
 
 .student-request-page { display: grid; gap: var(--student-gap); min-width: 0; }
 .workspace-content .student-request-page .workspace-context-header .workspace-context-heading { margin-bottom: 0; }
@@ -95,7 +113,7 @@
   padding: 3px;
   border: 1px solid var(--student-border);
   border-radius: var(--ui-radius-control);
-  background: #eaf0f7;
+  background: var(--c-panel);
 }
 .student-request-tabs > .ant-tabs-nav .ant-tabs-tab {
   justify-content: center;
@@ -107,7 +125,7 @@
   color: var(--student-muted);
   font-size: 13px;
 }
-.student-request-tabs > .ant-tabs-nav .ant-tabs-tab-active { border-color: #cbdcfc; background: #fff; }
+.student-request-tabs > .ant-tabs-nav .ant-tabs-tab-active { border-color: var(--c-border-strong); background: var(--c-surface); }
 .student-request-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--student-blue); text-shadow: none; }
 .student-request-form { max-width: 760px; }
 .student-request-file {
@@ -116,7 +134,7 @@
   padding: 4px 10px 4px 4px;
   border: 1px solid var(--student-border);
   border-radius: var(--ui-radius-control);
-  background: #fff;
+  background: var(--c-surface);
   color: var(--student-muted);
   cursor: pointer;
 }
@@ -124,14 +142,14 @@
   min-height: 32px;
   margin-inline-end: 10px;
   padding: 4px 10px;
-  border: 1px solid #b9d0fa;
+  border: 1px solid var(--c-info-border);
   border-radius: var(--ui-radius-compact);
-  background: #e8f0ff;
-  color: #244eb3;
+  background: var(--c-primary-tint);
+  color: var(--c-primary-deep);
   font-weight: 600;
   cursor: pointer;
 }
-.student-request-file:not(:disabled):hover::file-selector-button { background: #d9e7ff; }
+.student-request-file:not(:disabled):hover::file-selector-button { background: var(--c-info-border); }
 .student-request-file:disabled,
 .student-request-file:disabled::file-selector-button { opacity: .65; cursor: not-allowed; }
 .student-request-tab-content { display: grid; gap: 14px; min-width: 0; }
@@ -151,4 +169,38 @@
 
 @container (max-width: 360px) {
   .student-shortcuts { grid-template-columns: minmax(0, 1fr); }
+}
+.student-dashboard > .exit-summary { margin-block: 0; }
+/* Fees tab: the month bar sits on the page, not as a full-bleed sticky band. */
+.student-request-page .oversight-bar { position: static; margin-inline: 0; padding: 0 0 var(--space-12); background: transparent; }
+.student-request-page .oversight-title-line > :is(h1, h2) { font-size: var(--text-xl); }
+/* Native date, select and text controls on student forms match the Ant Design controls beside them. */
+.student-request-page :is(select, input[type='date'], input[type='text'], textarea):not([class*='ant-']) {
+  min-height: 40px;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--ui-radius-control);
+  background-color: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--text-base);
+  transition: border-color var(--motion-fast) ease;
+}
+.student-request-page :is(select, input[type='date'], input[type='text'], textarea):not([class*='ant-']):hover:not(:disabled) { border-color: var(--c-primary); }
+.student-request-page :is(select, input[type='date'], input[type='text'], textarea):not([class*='ant-']):focus-visible { outline: var(--focus-ring); outline-offset: 1px; border-color: var(--c-primary); }
+.student-request-page :is(select, input[type='date'], input[type='text'], textarea):not([class*='ant-']):disabled { background-color: var(--c-panel); color: var(--c-subtle); cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .student-request-page :is(select, input[type='date'], input[type='text'], textarea):not([class*='ant-']) { transition: none; }
+}
+/* Empty states: one quiet icon, a plain sentence, and the next action. */
+.student-empty { display: grid; justify-items: center; gap: var(--space-8); margin: 0; padding: var(--space-48) var(--space-16); text-align: center; }
+.student-empty .ant-empty-image { height: auto; margin: 0; color: var(--c-subtle); }
+.student-empty .ant-empty-description { display: grid; gap: var(--space-4); color: var(--c-muted); }
+.student-empty .ant-empty-description strong { color: var(--c-text); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+/* Profile fields: in a narrow card the label sits above the value, so emails never break mid-word. */
+.student-profile-fields { container-type: inline-size; }
+@container (max-width: 380px) {
+  .student-profile-fields > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .student-profile-fields dt { font-size: var(--text-sm); }
+  .student-profile-fields dd { overflow-wrap: break-word; }
 }

@@ -1,55 +1,20 @@
 import React from 'react';
-import { Tabs, ConfigProvider, theme, App as AntdApp } from 'antd';
-import { Utensils, Building2 } from 'lucide-react';
-import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
+import { App as AntdApp } from 'antd';
+import StudentRequestPage from './StudentRequestPage';
 import MyMessCharges from './MyMessCharges';
 import MyHostelFee from './MyHostelFee';
-// import MyFeeHistory from './MyFeeHistory';
 
 const StudentFeeTabs = () => {
   const items = [
-    {
-      key: 'mess',
-      label: (
-        <span className="flex items-center gap-2">
-          <Utensils size={18} />
-          Mess Charges
-        </span>
-      ),
-      children: <MyMessCharges isTabbed={true} />,
-    },
-    {
-      key: 'hostel',
-      label: (
-        <span className="flex items-center gap-2">
-          <Building2 size={18} />
-          Hostel Fees
-        </span>
-      ),
-      children: <MyHostelFee isTabbed={true} />,
-    },
+    { key: 'mess', label: 'Mess charges', children: <MyMessCharges isTabbed={true} /> },
+    { key: 'hostel', label: 'Hostel fees', children: <MyHostelFee isTabbed={true} /> },
   ];
 
+  // The workspace theme comes from Layout; AntdApp keeps message and modal context for the tabs.
   return (
-    <ConfigProvider 
-      theme={{ 
-        algorithm: theme.defaultAlgorithm, 
-        token: { colorPrimary: '#2563eb' }
-      }}
-    >
-      <AntdApp>
-        <div className="module-page bg-slate-50 min-h-screen">
-          <WorkspaceContextHeader headingAs="h1" title="Fees and Payments" />
-          <Tabs 
-            defaultActiveKey="mess" 
-            items={items} 
-            className="fee-management-tabs"
-            type="card"
-            size="large"
-          />
-        </div>
-      </AntdApp>
-    </ConfigProvider>
+    <AntdApp>
+      <StudentRequestPage title="Fees and payments" tabs={items} defaultTab="mess" />
+    </AntdApp>
   );
 };
 

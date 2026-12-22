@@ -9,7 +9,7 @@
 .report-filter-panel > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; list-style: none; cursor: pointer; color: #475569; font-size: 13px; font-weight: 600; border-radius: var(--ui-radius-surface); }
 .report-filter-panel > summary::-webkit-details-marker { display: none; }
 .report-filter-panel > summary:hover { background: #f1f5f9; }
-.report-filter-panel > summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.report-filter-panel > summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .report-filter-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .report-filter-heading > svg { color: #64748b; flex-shrink: 0; }
 .report-filter-chevron { color: #64748b; transition: transform 150ms ease; flex-shrink: 0; }
