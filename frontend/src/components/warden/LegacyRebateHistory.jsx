@@ -6,6 +6,7 @@ import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { wardenAPI } from '../../services/api';
 import { useWardenHostelName } from './WardenWorkspace';
+import StudentNameLink from './StudentNameLink';
 
 export default function LegacyRebateHistory() {
   const hostelName = useWardenHostelName();
@@ -53,7 +54,7 @@ export default function LegacyRebateHistory() {
         pagination={{ pageSize: 10, showSizeChanger: false }}
         locale={{ emptyText: error ? 'Rebates could not be loaded' : query ? 'No rebates match your search' : 'No legacy rebates' }}
         columns={[
-          { title: 'Student', key: 'student', render: (_, row) => <><strong>{row.RebateStudent?.userName || `Student #${row.student_id}`}</strong>{row.RebateStudent?.roll_number && <div>{row.RebateStudent.roll_number}</div>}</> },
+          { title: 'Student', key: 'student', render: (_, row) => <><strong><StudentNameLink studentId={row.student_id}>{row.RebateStudent?.userName || `Student #${row.student_id}`}</StudentNameLink></strong>{row.RebateStudent?.roll_number && <div>{row.RebateStudent.roll_number}</div>}</> },
           { title: 'Category', dataIndex: 'rebate_type' },
           { title: 'Dates', key: 'dates', render: (_, row) => `${row.from_date} → ${row.to_date}` },
           { title: 'Status', dataIndex: 'status', render: value => <Tag>{value}</Tag> },

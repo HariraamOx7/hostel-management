@@ -21,7 +21,7 @@ it('asks the supplier to set a password after the first sign-in with the default
   auth.supplierLogin.mockResolvedValue({ success: true, activationToken: 'token-1' });
   authAPI.completeSupplierSetup.mockResolvedValue({ data: { token: 't', user: { id: 1 } } });
   render(<MemoryRouter><SupplierLogin/></MemoryRouter>);
-  fill('Email address', 'dairy@example.invalid'); fill('Password', 'Default-Pass-1');
+  fill('Username or email', 'dairy@example.invalid'); fill('Password', 'Default-Pass-1');
   fireEvent.click(screen.getByRole('button', { name: /^Sign In$/ }));
   expect(await screen.findByText('Choose your own password to continue.')).toBeInTheDocument();
   fill('New password', 'S3cure-passphrase'); fill('Confirm new password', 'S3cure-passphrase');
@@ -33,7 +33,7 @@ it('asks the supplier to set a password after the first sign-in with the default
 it('keeps a wrong password message visible', async () => {
   auth.supplierLogin.mockResolvedValue({ success: false, message: 'Incorrect email or password.' });
   render(<MemoryRouter><SupplierLogin/></MemoryRouter>);
-  fill('Email address', 'dairy@example.invalid'); fill('Password', 'nope');
+  fill('Username or email', 'dairy@example.invalid'); fill('Password', 'nope');
   fireEvent.click(screen.getByRole('button', { name: /^Sign In$/ }));
   expect(await screen.findByText('Incorrect email or password.')).toBeInTheDocument();
 });

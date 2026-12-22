@@ -17,8 +17,14 @@ import * as managedOrders from '../services/procurementOrders.js';
 
 procurementNotices.registerProcurementEvents();
 const router = express.Router();
-router.use((req, res, next) => enabledInventoryIds().length
-  ? next() : res.status(404).json({ message: 'Procurement is disabled.' }));
+router.use(async (req, res, next) => {
+  try {
+    return (await enabledInventoryIds()).length ? next() : res.status(404).json({ message: 'Procurement is disabled.' });
+  } catch (error) {
+    console.error('Procurement setting lookup failed:', error.message);
+    return res.status(503).json({ message: 'Unable to verify procurement access.' });
+  }
+});
 
 const respond = work => async (req, res) => {
   try {
@@ -51,6 +57,8 @@ const supplierId = req => {
 };
 const actorId = req => req.user.userId;
 router.get('/suppliers', staff(req => suppliers.listSuppliers(req.query)));
+router.post('/suppliers/precheck', staff(req => suppliers.precheck(req.body)));
+router.post('/suppliers/onboard', staff(req => suppliers.onboardSupplier(actorId(req), req.body)));
 router.post('/suppliers', staff(req => suppliers.createSupplier(actorId(req), req.body)));
 router.get('/suppliers/:supplierId', staff(req => suppliers.getSupplier(supplierId(req))));
 router.patch('/suppliers/:supplierId', staff(req => suppliers.updateSupplier(supplierId(req), actorId(req), req.body)));

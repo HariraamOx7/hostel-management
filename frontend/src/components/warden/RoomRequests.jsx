@@ -16,6 +16,7 @@ import {
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { wardenAPI } from "../../services/api";
+import StudentNameLink from './StudentNameLink';
 
 dayjs.extend(relativeTime);
 
@@ -117,7 +118,7 @@ const RoomRequests = () => {
         <Space gap={3}>
            <div className="p-2 bg-blue-50 rounded-control text-blue-600"><User size={18} /></div>
            <Space direction="vertical" size={0}>
-              <Text strong className="text-slate-700">{record.Student?.userName}</Text>
+              <Text strong className="text-slate-700"><StudentNameLink studentId={record.student_id}>{record.Student?.userName}</StudentNameLink></Text>
               <Text className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
                 Roll No: {record.Student?.roll_number || "UNSET"}
               </Text>
@@ -202,7 +203,7 @@ const RoomRequests = () => {
         <RequestReviewDialog
           title={intent === 'approved' ? 'Accept room request' : intent === 'rejected' ? 'Reject room request' : 'Review room request'}
           open={dialogOpen} busy={processing} onClose={() => setDialogOpen(false)}
-          resident={selectedRequest?.Student?.userName} hostel={scope?.name || user?.hostel?.name}
+          resident={selectedRequest && <StudentNameLink studentId={selectedRequest.student_id}>{selectedRequest.Student?.userName}</StudentNameLink>} hostel={scope?.name || user?.hostel?.name}
           status={selectedRequest && <Tag color={statusConfig[selectedRequest.status]?.color}
             className={selectedRequest.status === 'pending' ? 'request-pending-tag' : undefined}>
             {statusConfig[selectedRequest.status]?.label || selectedRequest.status}

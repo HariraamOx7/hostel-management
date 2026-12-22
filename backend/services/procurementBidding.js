@@ -137,7 +137,7 @@ export async function listRounds(req, supplier = false) {
   const { inventory, supplierId } = await scope(req, supplier);
   return read(`SELECT r.*, COUNT(DISTINCT l.id) AS item_count, COUNT(DISTINCT a.inventory_id) AS inventory_count,
     ${supplier ? '0' : 'COUNT(DISTINCT iv.supplier_id)'} AS invited_count, COUNT(DISTINCT CASE WHEN q.status='submitted' THEN q.supplier_id END) AS quote_count,
-    COUNT(DISTINCT CASE WHEN q.status='draft' THEN q.id END) AS draft_count
+    COUNT(DISTINCT CASE WHEN q.status='draft' THEN q.id END) AS draft_count, MAX(q.revision) AS quote_version
     FROM tbl_procurement_round r JOIN tbl_procurement_round_line l ON l.round_id=r.id
     JOIN tbl_procurement_round_allocation a ON a.round_line_id=l.id
     LEFT JOIN tbl_procurement_invitation iv ON iv.round_id=r.id

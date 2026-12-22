@@ -14,6 +14,7 @@ import { initialBillingDate } from '../../utils/billingDate';
 import { categoryInfo } from '../../utils/reductionOptions';
 import { StaffWorkspaceGuardContext } from '../../context/StaffWorkspaceContext';
 import { ScopeAnchor, useScopeDraft, useWorkspaceScope } from '../common/WorkspaceScope';
+import StudentNameLink from './StudentNameLink';
 
 const attendanceOptions = [
   { value: 'P', label: 'Present' },
@@ -115,7 +116,7 @@ export default function AttendanceRecords() {
     setChanges(Object.fromEntries(editable.map(row => [row.student_id, status])));
   };
   const columns = [
-    {title:'Student',key:'student',render:(_,row)=><><strong>{row.person?.userName || `Student #${row.student_id}`}</strong><span className="warden-record-meta">{row.person?.roll_number}</span></>},
+    {title:'Student',key:'student',render:(_,row)=><><strong><StudentNameLink studentId={row.student_id}>{row.person?.userName || `Student #${row.student_id}`}</StudentNameLink></strong><span className="warden-record-meta">{row.person?.roll_number}</span></>},
     ...(view==='monthly'?[{title:'Date',dataIndex:'date',key:'date'}]:[]),
     {title:'Attendance',key:'status',render:(_,row)=>{const status=changes[row.student_id] || row.status;return <Tag color={status==='P'?'green':status==='A'?'red':'blue'}>{({P:'Present',A:'Absent',OD:'OD'})[status] || 'Unmarked'}</Tag>;}},
     {title:'Source / approval',key:'source',render:(_,row)=>row.reduction_request_id?<><Tag color="purple">Approved reduction #{row.reduction_request_id}</Tag><div>{categoryInfo(row.ReductionRequest?.category)?.label}</div><div>{row.MarkedBy?.userName || 'Warden / admin'}</div></>:row.source || (row.id?'Manual':'No record')},
@@ -168,7 +169,7 @@ export default function AttendanceRecords() {
         pagination={wardenListPagination(view === 'daily' ? 5 : 10, view === 'daily' ? 'students' : 'student-days')} />
     </section>
     {view==='monthly'&&legacy.length>0&&<Card title="Legacy monthly totals"><Alert persistent type="warning" message="These imported totals do not identify individual attendance dates and do not grant reductions." />
-      <Table key={date.slice(0, 7)} rowKey="id" dataSource={legacy} scroll={{x:480}} pagination={wardenListPagination(10, 'students')} columns={[{title:'Student',key:'student',render:(_,r)=>r.Student?.userName || r.student_id},{title:'Recorded legacy total',dataIndex:'totalManDays',key:'days'}]} />
+      <Table key={date.slice(0, 7)} rowKey="id" dataSource={legacy} scroll={{x:480}} pagination={wardenListPagination(10, 'students')} columns={[{title:'Student',key:'student',render:(_,r)=><StudentNameLink studentId={r.student_id}>{r.Student?.userName || r.student_id}</StudentNameLink>},{title:'Recorded legacy total',dataIndex:'totalManDays',key:'days'}]} />
     </Card>}
     </div>
     {view==='daily'&&<div className="warden-save-bar" role="region" aria-label="Save attendance">

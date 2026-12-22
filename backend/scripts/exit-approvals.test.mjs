@@ -6,6 +6,7 @@ import { defaultPermissions } from '../../shared/permissions.js';
 import { ParentStudent, sequelize } from '../models/index.js';
 import { ExitRequest } from '../models/exitRequest.js';
 import router, { quickApprovalItems } from '../routes/exitApprovals.js';
+import { studentMovementCodes } from '../services/exitMovement.js';
 
 function request(mode='Sequential'){
   const matrix=Array.from({length:6},()=>Array(4).fill('Hidden'));
@@ -89,10 +90,11 @@ test('Admin can act only on matrix-assigned stages',()=>{
   assert.throws(()=>decide(row,admin,approval));
   row.snapshot.policy.matrix[4][3]='Approve';
   row.items=prepare(row.snapshot,row.items.map(({tasks,...item})=>({...item,status:'Pending'})));
-  assert(!eligible(row,row.items[2],admin.role));
-  Object.assign(row,decide(row,warden,{...approval,selected:['Mess reduction']}));
+  // Admin goes first even though the policy lists Warden earlier.
+  assert(!eligible(row,row.items[2],warden.role));
   assert(eligible(row,row.items[2],admin.role));
-  const updated=decide(row,admin,{...approval,selected:['Mess reduction'],revision:1});
+  Object.assign(row,decide(row,admin,{...approval,selected:['Mess reduction']}));
+  const updated=decide(row,warden,{...approval,selected:['Mess reduction'],revision:1});
   assert.equal(updated.items[2].status,'Approved');
   assert.equal(updated.status,'Pending');
 });
@@ -111,10 +113,10 @@ test('ordered stages, view only, stale and duplicate decisions',()=>{
 });
 test('parallel decisions, required rejection and reason enforcement',()=>{
   const row=request('Parallel');
-  Object.assign(row,decide(row,warden,approval));
-  assert.equal(row.status,'Pending');
-  assert.throws(()=>decide(row,associate,{...approval,action:'Rejected',revision:1}));
-  const result=decide(row,associate,{...approval,action:'Rejected',note:'Invalid dates',revision:1});
+  // Warden stays last even in a parallel policy.
+  assert.throws(()=>decide(row,warden,approval));
+  assert.throws(()=>decide(row,associate,{...approval,action:'Rejected'}));
+  const result=decide(row,associate,{...approval,action:'Rejected',note:'Invalid dates'});
   assert.equal(result.status,'Rejected');
 });
 test('correction pauses only selected task and access uses dedicated capability',()=>{
@@ -127,4 +129,23 @@ test('correction pauses only selected task and access uses dedicated capability'
   assert(canCallApi(grants,'warden','/api/exit-approvals/1/decision','POST'));
   grants.warden['exit-approvals']=['view'];
   assert(!canCallApi(grants,'warden','/api/exit-approvals/1/decision','POST'));
+});
+
+test('warden waits for every other approver, and the QR appears only then',()=>{
+  process.env.JWT_SECRET='test-fixture';
+  const matrix=Array.from({length:6},()=>Array(4).fill('Hidden'));
+  matrix[0][2]=matrix[3][0]=matrix[3][2]='Approve';
+  const snapshot={policy:{mode:'Parallel',matrix}};
+  const items=prepare(snapshot,['Checkout','Gate pass'].map(name=>({name,status:'Pending'})));
+  const row={id:1,student_id:2,hostel_id:3,createdAt:new Date(),trip:{requestType:'checkout_and_gate_pass'},
+    snapshot,items,status:state(items),history:[]};
+  // Checkout has only the warden, but the parent still owes the gate pass.
+  assert(!eligible(row,row.items[0],'Warden'));
+  assert.deepEqual(studentMovementCodes(row,row.status),{});
+  Object.assign(row,decide(row,{role:'Parent',id:5},{selected:['Gate pass'],revision:0,action:'Approved'}));
+  assert(eligible(row,row.items[0],'Warden'));
+  assert.deepEqual(Object.keys(studentMovementCodes(row,row.status)),['tripCode']);
+  Object.assign(row,decide(row,warden,{selected:['Checkout','Gate pass'],revision:1,action:'Approved'}));
+  assert.equal(row.status,'Ready for checkout');
+  assert.deepEqual(Object.keys(studentMovementCodes(row,row.status)),['tripCode','gatePassCode']);
 });

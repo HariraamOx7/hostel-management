@@ -21,7 +21,7 @@ const key=value=>createHash('sha256').update(value).digest('hex');
 const defaults={enabled:true,lead_hours:24,email_enabled:false,sms_enabled:false};
 
 export async function queueProcurementEvent(transaction,input){
-  if(!transaction||!enabledInventoryIds().length)return;
+  if(!transaction||!(await enabledInventoryIds(transaction)).length)return;
   const definition=catalog.get(input.eventType);
   if(!definition)throw new Error('Unknown procurement notification event');
   const event_key=key([input.eventType,input.recordType,input.recordId,input.supplierId||0,input.version||'1'].join(':'));
@@ -142,7 +142,7 @@ async function eligible(event,user,policy,scope){
   if(!['admin','mess','supplier'].includes(role)||role==='supplier'&&event.audience==='staff'||role!=='supplier'&&event.audience==='supplier')return false;
   const gate=roleGate(event,role);
   if(!gate||!can(policy.grants,role,gate)||!can(policy.grants,role,'notifications'))return false;
-  if(role==='admin')return scope.inventories.every(id=>enabledInventoryIds().includes(id));
+  if(role==='admin'){const enabled=await enabledInventoryIds();return scope.inventories.every(id=>enabled.includes(id));}
   const access=await procurementInventories({userId:user.userId,role,hostel_id:user.hostel_id});
   if(role==='supplier'){
     if(event.record_type==='invoice'&&!scope.approved)return false;
@@ -209,7 +209,7 @@ async function dispatchExternal(id){
   await Delivery.update(result,{where:{id, status:'sending'}});
 }
 export async function processProcurementNotifications(){
-  if(!enabledInventoryIds().length)return;
+  if(!(await enabledInventoryIds()).length)return;
   const events=await Event.findAll({where:{expanded_at:null},order:[['id','ASC']],limit:50});
   for(const event of events)await expandEvent(event.id);
   // A crashed external send has an uncertain delivery outcome. It requires a manual retry.
@@ -223,19 +223,20 @@ export async function processProcurementNotifications(){
   }
 }
 export async function runProcurementReminders(now=new Date()){
-  if(!enabledInventoryIds().length)return;
+  const enabled=await enabledInventoryIds();
+  if(!enabled.length)return;
   await sequelize.transaction(async tx=>{
     const [config]=await Setting.findOrCreate({where:{id:1},defaults,transaction:tx});
     const locked=await Setting.findByPk(config.id,{transaction:tx,lock:tx.LOCK.UPDATE});
     if(!locked.enabled)return;
     const horizon=new Date(+now+locked.lead_hours*3600000);
-    const periods=await models.ProcurementPeriod.findAll({where:{enabled:true,closes_at:{[Op.lte]:horizon},inventory_id:enabledInventoryIds()},transaction:tx});
+    const periods=await models.ProcurementPeriod.findAll({where:{enabled:true,closes_at:{[Op.lte]:horizon},inventory_id:enabled},transaction:tx});
     for(const period of periods){
       if(period.opens_at>now)continue;
       const closing=period.closes_at>now;
       await queueProcurementEvent(tx,{eventType:closing?'PERIOD_CLOSING_SOON':'PERIOD_CLOSED',recordType:'period',recordId:period.id,version:new Date(period.closes_at).toISOString(),message:period.name+(closing?' closes soon.':' has closed.')});
     }
-    const openPeriods=await models.ProcurementPeriod.findAll({where:{enabled:true,opens_at:{[Op.lte]:now},closes_at:{[Op.gt]:now},inventory_id:enabledInventoryIds()},transaction:tx});
+    const openPeriods=await models.ProcurementPeriod.findAll({where:{enabled:true,opens_at:{[Op.lte]:now},closes_at:{[Op.gt]:now},inventory_id:enabled},transaction:tx});
     for(const period of openPeriods)await queueProcurementEvent(tx,{eventType:'PERIOD_OPENED',recordType:'period',recordId:period.id,version:new Date(period.opens_at).toISOString(),message:period.name+' is open.'});
     const rounds=await models.ProcurementRound.findAll({where:{status:'published',closes_at:{[Op.gt]:now,[Op.lte]:horizon}},transaction:tx});
     for(const round of rounds){
@@ -245,7 +246,7 @@ export async function runProcurementReminders(now=new Date()){
         if(!submitted)await queueProcurementEvent(tx,{eventType:'QUOTATION_CLOSING_SOON',recordType:'round',recordId:round.id,supplierId:invitation.supplier_id,audience:'supplier',version:new Date(round.closes_at).toISOString(),message:round.code+' quotation deadline is approaching.'});
       }
     }
-    const stock=await read('SELECT inventory_id,SUM(CASE WHEN current_stock<=0 THEN 1 ELSE 0 END) empty_count,SUM(CASE WHEN current_stock>0 AND current_stock<=minimum_stock THEN 1 ELSE 0 END) low_count FROM tbl_itemstock WHERE inventory_id IN (:ids) GROUP BY inventory_id',{ids:enabledInventoryIds()},tx);
+    const stock=await read('SELECT inventory_id,SUM(CASE WHEN current_stock<=0 THEN 1 ELSE 0 END) empty_count,SUM(CASE WHEN current_stock>0 AND current_stock<=minimum_stock THEN 1 ELSE 0 END) low_count FROM tbl_itemstock WHERE inventory_id IN (:ids) GROUP BY inventory_id',{ids:enabled},tx);
     const day=now.toISOString().slice(0,10);
     for(const row of stock){
       if(Number(row.empty_count))await queueProcurementEvent(tx,{eventType:'OUT_OF_STOCK_DETECTED',recordType:'stock',recordId:row.inventory_id,version:day,message:row.empty_count+' item(s) are out of stock.',priority:'high'});
@@ -259,7 +260,7 @@ export async function runProcurementReminders(now=new Date()){
         EXISTS(SELECT 1 FROM tbl_procurement_order_line l WHERE l.order_id=po.id AND l.quantity-l.cancelled_quantity>
           COALESCE((SELECT SUM(dl.quantity) FROM tbl_procurement_dispatch_line dl WHERE dl.order_line_id=l.id),0)
           -COALESCE((SELECT SUM(rl.refused_quantity+rl.shortage_quantity) FROM tbl_procurement_receipt_line rl WHERE rl.order_line_id=l.id),0)) to_dispatch
-      FROM tbl_procurement_order po WHERE po.inventory_id IN (:ids) AND po.expected_at<=:horizon`,{ids:enabledInventoryIds(),horizon},tx);
+      FROM tbl_procurement_order po WHERE po.inventory_id IN (:ids) AND po.expected_at<=:horizon`,{ids:enabled,horizon},tx);
     for(const order of dueOrders){
       const overdue=+new Date(order.expected_at)<+now;
       if(overdue&&Number(order.pending))await queueProcurementEvent(tx,{eventType:'PO_DELAYED',recordType:'order',recordId:order.id,supplierId:order.supplier_id,audience:'both',version:String(order.expected_at),message:order.code+' is past its expected delivery date.',priority:'high'});

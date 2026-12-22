@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { wardenAPI } from '../../services/api';
 import moment from 'moment';
+import StudentNameLink from './StudentNameLink';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -73,7 +74,7 @@ const SuspensionManagement = () => {
         <Space gap={3}>
           <div className="p-2 bg-rose-50 rounded-control text-rose-600"><User size={18} /></div>
           <Space direction="vertical" size={0}>
-            <Text strong className="text-slate-700">{r.Student?.userName}</Text>
+            <Text strong className="text-slate-700"><StudentNameLink studentId={r.student_id}>{r.Student?.userName}</StudentNameLink></Text>
             <Text className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
               Roll: {r.Student?.roll_number || 'UNSET'}
             </Text>
@@ -148,7 +149,7 @@ const SuspensionManagement = () => {
 
         <SidePanel title="Review suspension" open={Boolean(selected)} width={880} footer={null} onCancel={() => setSelected(null)}>
           {selected && <Descriptions column={1} items={[
-            { key: 'student', label: 'Student', children: selected.Student?.userName || `Student #${selected.student_id}` },
+            { key: 'student', label: 'Student', children: <StudentNameLink studentId={selected.student_id}>{selected.Student?.userName || `Student #${selected.student_id}`}</StudentNameLink> },
             { key: 'roll', label: 'Roll number', children: selected.Student?.roll_number || '—' },
             { key: 'start', label: 'Start date', children: moment(selected.start_date).format('DD MMM YYYY') },
             { key: 'end', label: 'End date', children: selected.end_date ? moment(selected.end_date).format('DD MMM YYYY') : 'Open-ended' },

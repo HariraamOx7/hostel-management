@@ -12,7 +12,7 @@ import {
   createHostel, getHostels, getHostelById, updateHostel, deleteHostel,
 
   // User Management
-  createUser, getUsers, updateUser, deleteUser, getRoles, createRole,
+  createUser, getUsers, updateUser, changeUserPassword, deleteUser, getRoles, createRole,
 
   // Room Type Management
   createRoomType, getRoomTypes, updateRoomType, deleteRoomType,
@@ -103,6 +103,7 @@ router.post('/roles', createRole);
 router.post('/users', createUser);
 router.get('/users', getUsers);
 router.put('/users/:id', updateUser);
+router.put('/users/:id/password', changeUserPassword);
 router.delete('/users/:id', deleteUser);
 
 // Room Type Management

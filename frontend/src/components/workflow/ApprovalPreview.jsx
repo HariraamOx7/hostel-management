@@ -7,6 +7,7 @@ import workspaceTheme from '../../theme/workspaceTheme';
 import api from '../../services/api';
 import WorkflowNotice from './WorkflowNotice';
 import './ApprovalPreview.css';
+import StudentNameLink from '../warden/StudentNameLink';
 
 const hour=3600000;
 const dateAt=ms=>new Date(ms+5.5*hour).toISOString().slice(0,16);
@@ -45,11 +46,11 @@ function samples(){
       trip:{depart:dateAt(start),returnAt:dateAt(start+length*hour),destination,purpose,reason,contact:'00000 0000'+i}};
   });
 }
-function Identity({row}){
+function Identity({row,link}){
   const year=Number(row.batch)?Number(dateAt(Date.now()).slice(0,4))-row.batch+1:'Unavailable';
   return <div className="ap-person">
     <span className="ap-avatar">{row.name.split(' ').map(w=>w[0]).join('')}</span>
-    <div><strong>{row.name}</strong><p>{row.roll} · Room {row.room} · {row.dept} · Year {year}</p></div>
+    <div><strong>{link?<StudentNameLink studentId={row.studentId}>{row.name}</StudentNameLink>:row.name}</strong><p>{row.roll} · Room {row.room} · {row.dept} · Year {year}</p></div>
   </div>;
 }
 function readRows(){
@@ -253,7 +254,7 @@ export default function ApprovalPreview({live=false,dashboardRequestId=null,dash
   </div>;
   const body=row&&<div className={'ap-body exit-requests'+(page?' ap-wide':'')}>
     <div className="ap-stack">{flash}
-      <section className="ap-card"><header><Identity row={row}/><Button onClick={()=>ask('Profile')}>Profile</Button></header>
+      <section className="ap-card"><header><Identity row={row} link/></header>
         <CampusStatus info={row.campus}/><TripSchedule trip={row.trip}/><VisitDetails trip={row.trip}/></section>
       {live&&row.tutorMail&&<section className="ap-card">
         <h3>Tutor email · Checkout</h3>
@@ -299,14 +300,13 @@ export default function ApprovalPreview({live=false,dashboardRequestId=null,dash
       title={'Request '+drawer} extra={<Button onClick={()=>fullPage(drawer)} icon={<ArrowUpRight size={16}/>}>Open full page</Button>}
       footer={drawer?(dashboardRequestId&&action==='Rejected'?<div className="ap-actions"><Button disabled={busy} onClick={()=>ask('')}>Back</Button><Button danger type="primary" loading={busy} disabled={!selected.length||!note.trim()} onClick={commit}>Confirm decline</Button></div>:controls):null} destroyOnHidden>{drawer&&(body||<div><p>{context||'Loading request…'}</p><Button onClick={()=>refresh().catch(error=>notify(error.message))}>Refresh</Button></div>)}
       {dashboardRequestId&&action==='Rejected'&&<section className="ap-card mt-4"><h3>Reason for declining</h3><Input.TextArea aria-label="Decline reason" value={note} onChange={event=>write(event.target.value)} rows={3} maxLength={1000}/></section>}</Drawer>
-    <Modal confirmLoading={busy} open={!!action&&!(dashboardRequestId&&action==='Rejected')} title={({Approved:'Approve applications',Correction:'Request correction',Rejected:'Reject applications',Notice:live?'Send notice':'Send sample notice',Reset:'Reset sample requests?',Profile:'Student profile',Document:'Supporting document · v1'})[action]}
+    <Modal confirmLoading={busy} open={!!action&&!(dashboardRequestId&&action==='Rejected')} title={({Approved:'Approve applications',Correction:'Request correction',Rejected:'Reject applications',Notice:live?'Send notice':'Send sample notice',Reset:'Reset sample requests?',Document:'Supporting document · v1'})[action]}
       onCancel={()=>{ask('');write('');setDue('');}} footer={confirm?undefined:null}
       okText={({Approved:'Confirm approval',Correction:'Save correction',Rejected:'Confirm rejection',Notice:'Save notice',Reset:'Reset demo'})[action]}
       okButtonProps={{danger:action==='Rejected',disabled:actionable&&action!=='Approved'&&(!note.trim()||action==='Notice'&&live&&!subject.trim())}}
       onOk={()=>{if(action==='Reset'){setRows(samples());setFilters({});setTab(0);ask('');notify('Sample requests reset');}else commit();}}>
       {action==='Reset'&&<p>This clears local demo decisions only.</p>}
       {row&&<div className="ap-modal"><Identity row={row}/>
-        {action==='Profile'&&<p>{row.hostel} · Batch {row.batch} · {row.roll}</p>}
         {action==='Document'&&<><p>Sample document · {row.id}</p><p>I plan to visit {row.trip.destination}. {row.trip.reason}</p><p>Signed by {row.name}</p></>}
         {actionable&&<><p>{row.id} · {row.trip.destination}</p>
           {action!=='Notice'&&row.items.filter(it=>selected.includes(it.title)).map(it=><p key={it.title}><Check size={14}/> {it.title} {it.file}</p>)}
@@ -326,7 +326,7 @@ function QueueCard({row,now,urgent,review}) {
     <header>
       <span className="ap-avatar" aria-hidden="true">{row.name.split(' ').map(word=>word[0]).join('')}</span>
       <div className="ap-student">
-        <strong>{row.name}</strong>
+        <strong><StudentNameLink studentId={row.studentId}>{row.name}</StudentNameLink></strong>
         <div className="ap-student-meta">
           <span>{row.roll}</span><span>{row.dept} · Year {year}</span>
           <span>{row.hostel} · Room {row.room}</span>

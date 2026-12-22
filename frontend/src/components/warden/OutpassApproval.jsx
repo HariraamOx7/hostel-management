@@ -22,6 +22,7 @@ import { outpassAPI } from '../../services/api';
 import { fetchMyHostelWorkflowSettings } from '../../services/workflowSettingsClient';
 import { WorkflowStepsTags, pendingPreApprovalSummary } from '../common/WorkflowStageBadge';
 import moment from 'moment';
+import StudentNameLink from './StudentNameLink';
 
 const { Text } = Typography;
 
@@ -68,7 +69,7 @@ const studentColumn = {
     <Space size="middle" align="start">
       <Avatar src={record.Student?.profile_picture} alt="" size={40} />
       <Space direction="vertical" size={2}>
-        <Text strong>{record.Student?.userName}</Text>
+        <Text strong><StudentNameLink studentId={record.student_id}>{record.Student?.userName}</StudentNameLink></Text>
         <Text type="secondary">Roll: {record.Student?.roll_number || '—'}</Text>
         <ResidentDetails pass={record} />
       </Space>
@@ -407,7 +408,7 @@ function GateReview({ id, full, fullUrl, initialAction, canDecide, allowOverride
 
   const body = loadError ? <Alert type="error" title={loadError} action={<Button onClick={() => retry(value => value + 1)}>Retry</Button>} />
     : !pass ? <Skeleton active /> : <div className="gate-review">
-      <PersonHeader person={{ name: pass.Student?.userName, roll: pass.Student?.roll_number, hostel: pass.Hostel?.name }}
+      <PersonHeader studentId={pass.student_id} person={{ name: pass.Student?.userName, roll: pass.Student?.roll_number, hostel: pass.Hostel?.name }}
         badge={statusTag(pass.status)} />
       <ResidentDetails pass={pass} />
       <Timeline label="Gate pass times" steps={[

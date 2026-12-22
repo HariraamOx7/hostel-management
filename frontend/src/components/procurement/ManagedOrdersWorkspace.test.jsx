@@ -41,3 +41,17 @@ it('reviews counted goods before posting a managed receipt',async()=>{
     lines:[{order_line_id:2,delivered_quantity:10,refused_quantity:0,refusal_reason:''}],submission_key:expect.any(String),
   })));
 },30000);
+
+it('chooses rates in the comparison grid and previews only a complete selection',async()=>{
+  const offer=(id,name,rate)=>({id,supplier_name:name,revision:1,eligible:true,freight:0,freight_basis:'per_order',delivery_days:2,lines:[{round_line_id:1,quantity:10,unit_rate:rate}]});
+  api.get.mockResolvedValue({data:{data:{round:{id:3,status:'published',publication_version:1,closes_at:new Date(Date.now()-3600000)},
+    lines:[{id:1,item_name:'Rice',unit:'kg',quantity:10}],offers:[offer(1,'Kaveri',52),offer(2,'Sri',50)],full:[],split:null,recommended:null}}});
+  api.post.mockResolvedValue({data:{data:{total:500,fingerprint:'f',orders:[{}]}}});
+  render(<MemoryRouter><App><ManagedOrdersWorkspace page="rounds/compare" id={3} role="admin"/></App></MemoryRouter>);
+  const cell=await screen.findByRole('button',{name:/Rice from Sri at .* lowest rate/});
+  expect(screen.getByText('Choose a rate for each item.')).toBeTruthy();
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.click(cell);
+  await waitFor(()=>expect(api.post).toHaveBeenCalledWith('/procurement/rounds/3/comparison/preview',{selection:[{round_line_id:1,quote_id:2,quantity:10}]},expect.anything()));
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Review award'})).not.toBeDisabled());
+},30000);

@@ -1,4 +1,5 @@
 import SidePanel from '../common/SidePanel';
+import InventoryProcurementPanel from './InventoryProcurementPanel';
 import MonthSelector from '../common/MonthSelector';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
@@ -16,6 +17,7 @@ export default function ManageInventories() {
   const [hostels, setHostels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [procurement, setProcurement] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState('');
@@ -89,7 +91,7 @@ export default function ManageInventories() {
         </div>
       </WorkspaceToolbar>
       {error && <Alert type="error" showIcon title={error} className="mb-4" />}
-      <Table rowKey="id" loading={loading} dataSource={visibleInventories} scroll={{ x: 780 }}
+      <Table rowKey="id" loading={loading} dataSource={visibleInventories} scroll={{ x: 940 }}
         locale={{ emptyText: query ? 'No inventories match your search' : 'No inventories yet' }} columns={[
       { title: 'Inventory', dataIndex: 'name' },
       { title: 'Consumption & billing', render: (_, pool) => <Space orientation="vertical">
@@ -98,6 +100,10 @@ export default function ManageInventories() {
       </Space> },
       { title: 'Assigned hostels', render: (_, pool) => pool.hostels.length ? pool.hostels.map(hostel => <Tag key={hostel.id}>{hostel.name}</Tag>) : 'No hostels assigned' },
       { title: 'Description', dataIndex: 'description' },
+      { title: 'Procurement', key: 'procurement', width: 160, render: (_, pool) => <Space orientation="vertical">
+        <Tag color={pool.procurement_enabled ? 'green' : 'default'}>{pool.procurement_enabled ? 'On' : 'Off'}</Tag>
+        <Button aria-label={`Set up procurement for ${pool.name}`} onClick={() => setProcurement(pool)}>Set up</Button>
+      </Space> },
       { title: 'Actions', key: 'actions', align: 'center', width: 240, render: (_, pool) => <Space>
         <Button disabled={Boolean(deletingId)} onClick={() => open(pool)}>Edit / assign hostels</Button>
         <Button danger loading={deletingId === pool.id} disabled={Boolean(deletingId) || pool.hostels.length > 0}
@@ -127,5 +133,6 @@ export default function ManageInventories() {
         </Form.Item>
       </Form>
     </SidePanel>
+    {procurement && <InventoryProcurementPanel inventory={procurement} onClose={() => setProcurement(null)} onChanged={load} />}
   </section>;
 }

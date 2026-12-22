@@ -7,6 +7,7 @@ import InfoNotice from './InfoNotice';
 import { ArrowRight, Ban, CheckCircle2, MoveRight, Users } from 'lucide-react';
 import dayjs from 'dayjs';
 import './RoomAvailability.css';
+import StudentNameLink from '../warden/StudentNameLink';
 
 const REASON_PRESETS = ['Plumbing issue', 'Electrical fault', 'Broken furniture', 'Pest control', 'Painting / renovation'];
 
@@ -60,7 +61,7 @@ function RoomMovePreview({ from, moves, unplaced }) {
           <ul className="room-move-roster">
             {destination.residents.map(person => (
               <li key={person.student_id}>
-                <strong>{person.userName}</strong>
+                <strong><StudentNameLink studentId={person.resident_type === 'staff' ? null : person.student_id}>{person.userName}</StudentNameLink></strong>
                 {(person.roll_number || person.resident_type === 'staff') &&
                   <span>{[person.resident_type === 'staff' && 'Staff', person.roll_number].filter(Boolean).join(' · ')}</span>}
                 {person.fallback_used && <Tag color="gold">Rule fallback</Tag>}
@@ -73,7 +74,7 @@ function RoomMovePreview({ from, moves, unplaced }) {
         <Alert type="warning" showIcon
           title={`${unplaced.length} ${unplaced.length === 1 ? 'person still needs' : 'people still need'} a room`}
           description={<ul className="room-move-unplaced">{unplaced.map(person => (
-            <li key={person.student_id}><strong>{person.userName}</strong><span>{person.reason || 'No free bed'}</span></li>
+            <li key={person.student_id}><strong><StudentNameLink studentId={person.resident_type === 'staff' ? null : person.student_id}>{person.userName}</StudentNameLink></strong><span>{person.reason || 'No free bed'}</span></li>
           ))}</ul>}
         />
       )}
@@ -218,7 +219,7 @@ export default function RoomAvailabilityModal({ open, room, setAvailability, onC
               {!(handling === 'move' && movePlan) && <ul>
                 {occupants.map(person => (
                   <li key={person.student_id}>
-                    {person.userName}{person.roll_number ? ` · ${person.roll_number}` : ''}
+                    <StudentNameLink studentId={person.resident_type === 'staff' ? null : person.student_id}>{person.userName}</StudentNameLink>{person.roll_number ? ` · ${person.roll_number}` : ''}
                     {person.resident_type === 'staff' && <Tag color="purple">Staff</Tag>}
                   </li>
                 ))}

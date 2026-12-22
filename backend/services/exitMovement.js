@@ -1,5 +1,6 @@
 import {gateClock, offsetDay} from '../../shared/exitGateSchedule.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { awaitingOnlyWarden } from './exitApprovals.js';
 
 export const checkpoints = {
   checkout: 'Hostel checkout',
@@ -32,10 +33,12 @@ export function currentHostelCount(residents, rows) {
 export function studentMovementCodes(row, status) {
   if (!['Pending','Correction required','Ready for checkout','Checkout expired','Currently outside','Overdue','Completed'].includes(status))
     return {};
+  // No QR until every approver other than the warden has approved.
+  if(['Pending','Correction required'].includes(status)&&!awaitingOnlyWarden(row))return {};
   if(row.snapshot?.resolved){
-    if(!['Ready for checkout','Currently outside','Overdue'].includes(status))return {};
+    if(!['Pending','Ready for checkout','Currently outside','Overdue'].includes(status))return {};
     const result={tripCode:tripCode(row)};
-    if(entitled(row)&&!movementHistory(row).some(e=>e.checkpoint==='campusReturn'))result.gatePassCode=tripCode(row,'gate');
+    if(status!=='Pending'&&entitled(row)&&!movementHistory(row).some(e=>e.checkpoint==='campusReturn'))result.gatePassCode=tripCode(row,'gate');
     return result;
   }
   const result = {};

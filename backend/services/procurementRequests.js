@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Op, QueryTypes } from 'sequelize';
 import sequelize from '../config/database.js';
 import { Inventory } from '../models/inventory.js';
+import { User } from '../models/index.js';
 import { ProcurementPeriod as Period, ProcurementPeriodItem as PeriodItem, ProcurementRequest as Request,
   ProcurementRequestLine as Line, ProcurementDecision as Decision } from '../models/procurement.js';
 
@@ -81,7 +82,13 @@ async function detail(request, transaction) {
 
 export async function requests(inventoryId) {
   const rows = await Request.findAll({ where: { inventory_id: inventoryId }, order: [['id', 'DESC']] });
-  return Promise.all(rows.map(row => detail(row)));
+  const list = await Promise.all(rows.map(row => detail(row)));
+  // Names for reading; the ids stay for everything else.
+  const ids = [...new Set(list.flatMap(row => [row.requested_by, row.decision?.decided_by]).filter(Boolean))];
+  const users = ids.length ? await User.findAll({ where: { userId: ids }, attributes: ['userId', 'userName'] }) : [];
+  const names = new Map(users.map(user => [user.userId, user.userName]));
+  return list.map(row => ({ ...row, requested_by_name: names.get(row.requested_by) || null,
+    decision: row.decision && { ...row.decision.toJSON(), decided_by_name: names.get(row.decision.decided_by) || null } }));
 }
 
 function normalize(body) {

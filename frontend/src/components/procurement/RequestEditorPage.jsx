@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Input, InputNumber, Result, Select, Skeleton } from 'antd';
+import { Button, Input, InputNumber, Select, Skeleton } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { usePermissions } from '../../context/PermissionContext';
 import api from '../../services/api';
@@ -10,7 +10,7 @@ import FactList from '../ui/FactList';
 import ActionFooter from './ActionFooter';
 import './RequestEditorPage.css';
 import { currency, errorText } from './procurementFormat';
-import { requirementsPath } from './procurementRoutes';
+import { requirementsPath, suggestedItems } from './procurementRoutes';
 import { timeLeft, windowState } from './procurementStatus';
 
 const draftKey = (inventoryId, periodId) => `procurement-request-draft:${inventoryId}:${periodId}`;
@@ -44,6 +44,7 @@ export default function RequestEditorPage({ inventoryId, requestId, onSaved }) {
   const [review, setReview] = useState(false);
   const [category, setCategory] = useState(null);
   const [restored, setRestored] = useState(false);
+  const [prefill, setPrefill] = useState(null);
   const submission = useRef(null);
   const loaded = useRef(false);
 
@@ -58,7 +59,14 @@ export default function RequestEditorPage({ inventoryId, requestId, onSaved }) {
     return () => { live = false; };
   }, [base, requestId, revising]);
 
-  const period = useMemo(() => data?.periods.find(row => row.id === (revising ? revision?.period_id : periodParam)), [data, revising, revision, periodParam]);
+  const suggested = useMemo(() => suggestedItems(location.search), [location.search]);
+  const period = useMemo(() => {
+    if (revising || periodParam) return data?.periods.find(row => row.id === (revising ? revision?.period_id : periodParam));
+    if (!suggested.size) return undefined;
+    // Coming from stock suggestions: take the open period that allows most of those items.
+    const allowed = row => row.item_ids.filter(id => suggested.has(id)).length;
+    return data?.periods.filter(row => ['open', 'closing'].includes(windowState(row, Date.now()))).sort((a, b) => allowed(b) - allowed(a))[0];
+  }, [data, revising, revision, periodParam, suggested]);
   const available = useMemo(() => period ? data.catalogue.filter(item => period.item_ids.includes(item.id)) : [], [data, period]);
   const key = period && !revising ? draftKey(inventoryId, period.id) : null;
   const missing = revising && revision?.lines.some(line => !available.some(item => item.id === line.item_id && item.unit_id === line.unit_id));
@@ -76,8 +84,23 @@ export default function RequestEditorPage({ inventoryId, requestId, onSaved }) {
     }
     const saved = readDraft(key);
     const usable = (saved?.lines || []).filter(line => available.some(item => item.id === line.item_id && item.unit_id === line.unit_id));
-    if (usable.length) { setLines(usable); setRemarks(saved.remarks || ''); setRestored(true); }
-  }, [period, revision, revising, available, key]);
+    const next = [...usable];
+    if (suggested.size) {
+      const result = { added: 0, onTheWay: 0, notAllowed: 0, kept: 0 };
+      for (const [id, wanted] of suggested) {
+        const item = available.find(row => row.id === id);
+        if (!item) { result.notAllowed += 1; continue; }
+        if (next.some(line => line.item_id === id)) { result.kept += 1; continue; }
+        const quantity = Math.round((wanted - Number(item.inbound || 0)) * 100) / 100;
+        if (quantity <= 0) { result.onTheWay += 1; continue; }
+        next.push({ item_id: id, unit_id: item.unit_id, quantity, remarks: '' });
+        result.added += 1;
+      }
+      setPrefill(result);
+    }
+    if (next.length) { setLines(next); setRemarks(saved?.remarks || ''); }
+    if (usable.length) setRestored(true);
+  }, [period, revision, revising, available, key, suggested]);
 
   useEffect(() => {
     if (!key || !loaded.current) return;
@@ -92,6 +115,7 @@ export default function RequestEditorPage({ inventoryId, requestId, onSaved }) {
   const leave = () => {
     const next = new URLSearchParams(location.search);
     next.delete('period');
+    next.delete('items');
     navigate({ pathname: requirementsPath, search: next.toString() });
   };
   const itemOf = id => available.find(item => item.id === id);
@@ -117,24 +141,25 @@ export default function RequestEditorPage({ inventoryId, requestId, onSaved }) {
   }
 
   if (!can('procurement-requests', revising ? 'edit' : 'create')) {
-    return <Result status="403" title="You cannot raise requirements" subTitle="Ask an administrator for requirement access on this inventory."/>;
+    return <EmptyState title="You cannot raise requirements" reason="Ask an administrator for requirement access on this inventory."/>;
   }
-  if (loadError) return <Result status="warning" title={loadError} extra={<Button onClick={() => window.location.reload()}>Retry</Button>}/>;
+  if (loadError) return <EmptyState title={loadError} action={<Button onClick={() => window.location.reload()}>Retry</Button>}/>;
   if (!data) return <Skeleton active/>;
-  if (revising && !revision) return <Result status="404" title="This requirement was not found" extra={<Button onClick={leave}>Back to requirements</Button>}/>;
-  if (!period) return <Result status="404" title="Choose an open requirement period" extra={<Button onClick={leave}>Back to requirements</Button>}/>;
+  if (revising && !revision) return <EmptyState title="This requirement was not found" action={<Button onClick={leave}>Back to requirements</Button>}/>;
+  if (!period) return <EmptyState title={suggested.size && !periodParam ? 'No requirement period is open' : 'Choose an open requirement period'}
+    reason={suggested.size && !periodParam ? 'Ask an administrator to open one, then request these items again.' : undefined} action={<Button onClick={leave}>Back to requirements</Button>}/>;
   const state = windowState(period, now);
   if (!['open', 'closing'].includes(state)) {
-    return <Result status="info" title={`${period.name} is not accepting requirements`}
-      subTitle="The window has closed or is not open yet. Ask an administrator to extend it." extra={<Button onClick={leave}>Back to requirements</Button>}/>;
+    return <EmptyState title={`${period.name} is not accepting requirements`}
+      reason="The window has closed or is not open yet. Ask an administrator to extend it." action={<Button onClick={leave}>Back to requirements</Button>}/>;
   }
   if (revising && !['returned', 'rejected'].includes(revision.status)) {
-    return <Result status="info" title="This requirement can no longer be revised" extra={<Button onClick={leave}>Back to requirements</Button>}/>;
+    return <EmptyState title="This requirement can no longer be revised" action={<Button onClick={leave}>Back to requirements</Button>}/>;
   }
 
   const categories = [...new Set(available.map(item => item.category))];
   const options = available.filter(item => !category || item.category === category)
-    .map(item => ({ value: item.id, label: `${item.name} · ${item.unit}` }));
+    .map(item => ({ value: item.id, label: `${item.name} (${item.unit})` }));
   const reviewColumns = [
     { key: 'name', label: 'Item', render: row => <><strong>{row.item.name}</strong><br/><small>{row.item.category}</small></> },
     { key: 'quantity', label: 'Quantity', numeric: true, render: row => `${row.quantity} ${row.item.unit}` },
@@ -143,7 +168,7 @@ export default function RequestEditorPage({ inventoryId, requestId, onSaved }) {
   ];
   const rows = lines.map(line => ({ ...line, id: line.item_id, item: itemOf(line.item_id) }));
   const editColumns = [
-    { key: 'name', label: 'Item', render: row => <><strong>{row.item.name}</strong><br/><small>{row.item.category} · {row.item.unit_price == null ? 'Estimate unavailable' : `${currency(row.item.unit_price)} / ${row.item.unit}`}</small></> },
+    { key: 'name', label: 'Item', render: row => <><strong>{row.item.name}</strong><br/><small>{row.item.category}, {row.item.unit_price == null ? 'Estimate unavailable' : `${currency(row.item.unit_price)} / ${row.item.unit}`}</small></> },
     { key: 'stock', label: 'In stock', numeric: true, render: row => `${Number(row.item.stock)} ${row.item.unit}` },
     { key: 'usage', label: 'Expected usage', numeric: true, render: row => <InputNumber aria-label={`${row.item.name} expected usage`} min={0} placeholder="Optional" value={forecast[row.id]?.expected}
       onChange={expected => setForecast(old => ({ ...old, [row.id]: { ...old[row.id], expected } }))}/> },
@@ -161,13 +186,19 @@ export default function RequestEditorPage({ inventoryId, requestId, onSaved }) {
 
   return <div className="proc-editor">
     {error && <Alert persistent type="error" showIcon title={error} closable onClose={() => setError('')}/>}
-    <Alert persistent type="info" showIcon title={`${period.name} · ${timeLeft(period.closes_at, now)}`}
+    <Alert persistent type="info" showIcon title={`${period.name}. ${timeLeft(period.closes_at, now)}`}
       description={period.instructions || 'Choose authorised items for this requirement.'}/>
     {restored && !review && <Alert persistent type="info" showIcon title="Restored your unsent draft from this device."
       action={<Button size="small" onClick={() => { setLines([]); setRemarks(''); setRestored(false); submission.current = null; }}>Discard draft</Button>}/>}
+    {prefill && !review && <Alert persistent type={prefill.added ? 'success' : 'warning'} showIcon
+      title={prefill.added ? `${prefill.added} suggested ${prefill.added === 1 ? 'item' : 'items'} added. Check the quantities before submitting.` : 'No suggested items were added.'}
+      description={[prefill.added && 'Quantities already on the way are subtracted.',
+        prefill.kept && `${prefill.kept} already in your draft kept as entered.`,
+        prefill.onTheWay && `${prefill.onTheWay} left out: enough is on the way.`,
+        prefill.notAllowed && `${prefill.notAllowed} left out: not allowed in this period.`].filter(Boolean).join(' ')}/>}
     {missing && <Alert persistent type="warning" showIcon title="Some previous items or units changed and were removed. Review the current catalogue before submitting."/>}
     {review ? <>
-      <h3>Review before submitting</h3>
+      <h2>Review before submitting</h2>
       <FactList items={[{ label: 'Period', value: period.name }, { label: 'Items', value: lines.length },
         { label: 'Estimated total', value: currency(total) }, { label: 'Justification', value: remarks || '—' }]}/>
       <DataTable label="Requirement items" columns={reviewColumns} rows={rows}/>
@@ -187,7 +218,7 @@ export default function RequestEditorPage({ inventoryId, requestId, onSaved }) {
       <Input.TextArea id="request-justification" autoSize={{ minRows: 2, maxRows: 6 }} value={remarks}
         placeholder="Why this quantity is needed" onChange={event => { submission.current = null; setRemarks(event.target.value); }}/>
     </>}
-    <ActionFooter summary={`${lines.length} ${lines.length === 1 ? 'item' : 'items'} · Estimated ${currency(total)}`} problem={problem}>
+    <ActionFooter summary={`${lines.length} ${lines.length === 1 ? 'item' : 'items'}, estimated ${currency(total)}`} problem={problem}>
       {review
         ? <><Button disabled={busy} onClick={() => setReview(false)}>Back to editing</Button>
           <Button key="submit" type="primary" loading={busy} onClick={submit}>Submit requirement</Button></>

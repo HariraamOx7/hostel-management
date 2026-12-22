@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T01:11:11.147521+00:00",
+  "title": "Design System: Hostel Management",
+  "extensions": {
+    "colorMeta": {
+      "duty-blue": {
+        "role": "primary",
+        "displayName": "Duty Blue",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "#172554",
+          "#1e3a8a",
+          "#1d4ed8",
+          "#2563eb",
+          "#3b82f6",
+          "#93c5fd",
+          "#bfdbfe",
+          "#eff6ff"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1e293b",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "canvas-mist": {
+        "role": "neutral",
+        "displayName": "Canvas Mist",
+        "canonical": "#f4f7fb"
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Danger",
+        "canonical": "#b42318"
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Warning",
+        "canonical": "#9a5b00"
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Success",
+        "canonical": "#067647"
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Page title",
+        "purpose": "One h1 per page via WorkspacePageHeader."
+      },
+      "section-title": {
+        "displayName": "Section title",
+        "purpose": "Card and dialog titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Dense rows and default control text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form labels and table headers, sentence case."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Timestamps, secondary identifiers, badges."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Metric values and amounts with tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "raised",
+        "value": "0 1px 2px rgb(15 23 42 / 6%)",
+        "purpose": "Only permitted resting shadow."
+      },
+      {
+        "name": "overlay",
+        "value": "0 12px 32px rgb(15 23 42 / 16%)",
+        "purpose": "Dialogs, side panels, dropdowns, popovers."
+      }
+    ],
+    "motion": [
+      {
+        "name": "fast",
+        "value": "120ms",
+        "purpose": "Hover and press feedback."
+      },
+      {
+        "name": "base",
+        "value": "200ms",
+        "purpose": "Panel and state transitions."
+      },
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Standard easing."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "tablet",
+        "value": "768px"
+      },
+      {
+        "name": "laptop",
+        "value": "1100px"
+      },
+      {
+        "name": "wide",
+        "value": "1440px"
+      }
+    ],
+    "focusRing": {
+      "value": "2px solid #2563eb, offset 3px",
+      "source": "frontend/src/styles/workspace.css:379"
+    },
+    "android": {
+      "source": "mobile-app/src/theme/colors.js",
+      "primary": "#285AE8",
+      "text": "#172B4D",
+      "mutedText": "#52647D",
+      "background": "#F3F6FA",
+      "border": "#E3E8F0",
+      "borderStrong": "#75859A",
+      "radius": {
+        "sm": 10,
+        "md": 14,
+        "lg": 20,
+        "pill": 999
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single primary action in a region.",
+      "html": "<button class=\"ds-btn-primary\">Save register</button>",
+      "css": ".ds-btn-primary{font:600 14px Inter, system-ui, sans-serif;height:40px;padding:0 16px;border:0;border-radius:12px;background:#2563eb;color:#fff;cursor:pointer;transition:background-color 120ms}.ds-btn-primary:hover{background:#1d4ed8}.ds-btn-primary:active{background:#1e3a8a}.ds-btn-primary:focus-visible{outline:2px solid #2563eb;outline-offset:3px;}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive action that names its record.",
+      "html": "<button class=\"ds-btn-danger\">Remove supplier</button>",
+      "css": ".ds-btn-danger{font:600 14px Inter, system-ui, sans-serif;height:40px;padding:0 16px;border:0;border-radius:12px;background:#b42318;color:#fff;cursor:pointer}.ds-btn-danger:hover{background:#912018}.ds-btn-danger:active{background:#7a1a14}.ds-btn-danger:focus-visible{outline:2px solid #2563eb;outline-offset:3px;}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled text field that stays mounted while loading.",
+      "html": "<label class=\"ds-field\"><span>Roll number</span><input class=\"ds-input\" value=\"22CS041\"></label>",
+      "css": ".ds-field{display:grid;gap:6px;font:500 13px Inter, system-ui, sans-serif;color:#475569}.ds-input{font:400 14px Inter, system-ui, sans-serif;height:40px;padding:0 12px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;color:#1e293b}.ds-input:hover{border-color:#cbd5e1}.ds-input:focus-visible{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgb(37 99 235 / 10%)}.ds-input:active{border-color:#2563eb}"
+    },
+    {
+      "name": "Register Table",
+      "kind": "custom",
+      "refersTo": "table-header",
+      "description": "Signature: identity-first ruled rows.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Roll no.</th><th>Name</th><th>Status</th></tr></thead><tbody><tr><td>22CS041</td><td>Arun K</td><td><span class=\"ds-badge ds-ok\">Present</span></td></tr><tr><td>22CS014</td><td>Arun K</td><td><span class=\"ds-badge ds-bad\">Absent</span></td></tr></tbody></table>",
+      "css": ".ds-table{border-collapse:collapse;font:400 14px Inter, system-ui, sans-serif;color:#1e293b;background:#fff;font-variant-numeric:tabular-nums}.ds-table th{background:#f8fafc;color:#475569;font-weight:500;text-align:left;padding:12px 16px}.ds-table td{padding:12px 16px;border-top:1px solid #e2e8f0}.ds-table tbody tr:hover{background:#f8fafc}.ds-badge{display:inline-block;padding:2px 8px;border-radius:9999px;font-size:12px;border:1px solid}.ds-ok{color:#067647;background:#ecfdf3;border-color:#abefc6}.ds-bad{color:#b42318;background:#fef3f2;border-color:#f4c7c3}"
+    },
+    {
+      "name": "Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item-selected",
+      "description": "Sidebar destination; selected uses Duty Blue Tint.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" class=\"ds-nav-item is-selected\">Daily consumption</a><a href=\"#\" class=\"ds-nav-item\">Consumption report</a></nav>",
+      "css": ".ds-nav{display:grid;gap:2px;width:240px;font:500 14px Inter, system-ui, sans-serif}.ds-nav-item{display:flex;align-items:center;height:42px;padding:0 16px;border-radius:8px;color:#475569;text-decoration:none}.ds-nav-item:hover{background:#f8fafc;color:#1d4ed8}.ds-nav-item:active{background:#eff6ff}.ds-nav-item:focus-visible{outline:2px solid #2563eb;outline-offset:3px;}.ds-nav-item.is-selected{background:#eff6ff;color:#2563eb}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat white surface with a light rule.",
+      "html": "<section class=\"ds-card\"><h3>Block A</h3><p>42 of 48 beds occupied</p></section>",
+      "css": ".ds-card{font:400 14px Inter, system-ui, sans-serif;color:#1e293b;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px}.ds-card h3{margin:0 0 8px;font-size:16px;font-weight:650}.ds-card p{margin:0;color:#475569}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Register",
+    "overview": "Every screen should read like a well-kept register. The person or record comes first, rows are ruled and aligned, and each entry ends in an outcome nobody can misread. A warden scanning a column of roll numbers, a guard checking a pass and a student checking a fee should all trust what they see at a glance, without training.\n\nThe system is deliberately familiar: Ant Design controls, one sans family, one restrained blue for action and selection, and semantic tones for state. Craft shows as precision: aligned columns, tabular figures, consistent control heights, and states that differ in text and icon, not only colour. Nothing decorative competes with the task.\n\n**Rejected:**\n- gradients and decorative washes on working screens;\n- cards nested in cards;\n- tracked all-caps labels;\n- colour-only status;\n- success styling on anything that did not succeed.",
+    "keyCharacteristics": [
+      "Identity first: roll number with name, room with block, the record before its actions.",
+      "Flat surfaces separated by tone and borders. Shadow only for things that float.",
+      "One blue for primary action, selection and focus. Semantic tones carry state.",
+      "Tabular figures for every count, amount and date column.",
+      "Outcome surfaces follow the Gate Log rule (Components)."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Duty Blue marks what you can act on, what is selected and where focus is. It is never decoration, never a heading colour, never a background wash.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Colour Alone Rule",
+        "body": "Every status carries text, and outcomes also carry an icon. Tone reinforces the meaning; it never replaces it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Known Gaps Rule",
+        "body": "Phase 0.5 fixes these and adds nothing else:",
+        "section": "colors"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Labels, table heads, badges and navigation group titles are sentence case at body or label size, untracked. The sidebar's uppercase tracked group titles (`workspace.css:358`) are a known deviation, fixed in R3.",
+        "section": "typography"
+      },
+      {
+        "name": "The Fixed Scale Rule",
+        "body": "Product type does not scale fluidly. The `clamp()` sizes on metric values and data summaries are tolerated in the current code, and new work uses the fixed scale.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Only Rule",
+        "body": "If it does not float, it does not cast a shadow. These ad hoc shadows are drift, to retire as their components are touched:",
+        "section": "elevation"
+      },
+      {
+        "name": "The Gate Log Rule",
+        "body": "Any surface that reports an outcome must be readable at a glance from arm's length. This covers a scan result, an approval, a payment, or a saved or failed save. It has:",
+        "section": "components"
+      },
+      {
+        "name": "The Identity First Rule",
+        "body": "No action button appears before the record it acts on is identified. A student is always shown with their roll number.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** use Duty Blue (#2563eb) only for primary action, selection and focus.",
+      "**Do** put Slate Muted (#475569) text on Canvas Mist (#f4f7fb). Keep Slate Subtle (#64748b) on white only.",
+      "**Do** use tabular figures for counts, amounts and date columns.",
+      "**Do** keep radius by nesting: 16 surfaces, 12 controls, 8 compact, 4 tags.",
+      "**Do** give every data region loading, empty, error and full states.",
+      "**Do** show the 2px Duty Blue focus ring, 3px offset, immediately.",
+      "**Do** record Android values separately until phase 0.5.1 aligns them."
+    ],
+    "donts": [
+      "**Don't** introduce new colours or fonts in phase 0.5. The palette and Inter are kept.",
+      "**Don't** use #ff4d4f or any danger red below 4.5:1 for text.",
+      "**Don't** rely on Rule Light (#e2e8f0) or Rule Strong (#cbd5e1) as the only boundary of a control.",
+      "**Don't** use gradients, decorative washes, nested cards, or tracked all-caps labels on working screens.",
+      "**Don't** add resting shadows beyond Raised. Shadows mark floating layers.",
+      "**Don't** show a success glyph or tone on any outcome that did not succeed.",
+      "**Don't** put authorisation logic in a visual component. Permissions are decided by the feature and the server."
+    ]
+  }
+}

@@ -2,11 +2,12 @@ import ProcurementPilotFeedback from './ProcurementPilotFeedback';
 import ProcurementReports from './ProcurementReports';
 import { ProcurementPreferences, ProcurementReminders } from './ProcurementNotifications';
 import FinanceWorkspace from './FinanceWorkspace';
-import React, { useEffect, useState } from 'react';
-import { Button, Card, Empty, List, Result, Select, Skeleton } from 'antd';
-import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
-import api from '../../services/api';
-import { Navigate, useLocation, Link } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Select, Skeleton } from 'antd';
+import EmptyState from '../ui/EmptyState';
+import ProcurementOverview from './ProcurementOverview';
+import ProcurementPage from './ProcurementPage';
+import { Navigate, useLocation } from 'react-router-dom';
 import { requirementsPath } from './procurementRoutes';
 import RequirementWorkspace from './RequirementWorkspace';
 import RequestEditorPage from './RequestEditorPage';
@@ -15,81 +16,58 @@ import SupplierRecord from './suppliers/SupplierRecord';
 import SupplierProfilePage from './suppliers/SupplierProfilePage';
 import BiddingWorkspace from './BiddingWorkspace';
 import ManagedOrdersWorkspace from './ManagedOrdersWorkspace';
+import './procurement.css';
 
-function InventoryOverview({ inventoryId, role, page, requestId }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    if(page!=='')return;
-    api.get(`/procurement/inventories/${inventoryId}/overview`, { signal: controller.signal })
-      .then(response => {
-        if (!controller.signal.aborted) setData(response.data.data);
-      })
-      .catch(failure => {
-        if (!controller.signal.aborted) setError(failure.response?.data?.message || 'Unable to load procurement.');
-      });
-    return () => controller.abort();
-  }, [inventoryId, attempt, page]);
-  if (page === 'requirements/new' || page === 'requirements/revise') return <RequestEditorPage inventoryId={inventoryId} requestId={requestId} onSaved={()=>setAttempt(value=>value+1)}/>;
-  if (page === 'requirements') return <RequirementWorkspace inventoryId={inventoryId} role={role} onChanged={()=>setAttempt(value=>value+1)}/>;
-  if (error) return <Result title={error} status="warning" extra={
-    <Button onClick={() => { setError(''); setAttempt(value => value + 1); }}>Retry</Button>
-  }/>;
-  if (!data) return <Skeleton active/>;
-  const queues=data.queues||[];
-  return <div className="space-y-4">
-    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">{queues.map(queue=><a key={queue.key} href={'#queue-'+queue.key}><Card size="small"><div>{queue.label}</div><strong className="text-2xl">{queue.count}</strong></Card></a>)}</div>
-    {!queues.some(queue=>queue.count>0)&&<Card><Empty description="All clear" image={Empty.PRESENTED_IMAGE_SIMPLE}/></Card>}
-    {queues.filter(queue=>queue.count>0).map(queue=><Card id={'queue-'+queue.key} key={queue.key} title={queue.label} size="small">
-      <List dataSource={queue.rows} renderItem={row=><List.Item><Link to={row.path}>{row.label}</Link><span>{row.detail}</span></List.Item>}/>
-    </Card>)}
-  </div>;
+const titles = { requirements: 'Requirements', 'requirements/new': 'New requirement', 'requirements/revise': 'Revise requirement' };
+const describe = (page, role) => page === 'requirements'
+  ? role === 'admin' ? 'Open a period, then review what each inventory asks for.' : 'Raise requirements while a period is open, and follow each decision.'
+  : page === '' ? role === 'supplier' ? 'Quotations to send, orders to dispatch and money due, most urgent first.' : 'What needs you next, most urgent first.' : undefined;
 
+function InventoryPage({ inventoryId, role, page, requestId }) {
+  if (page === 'requirements/new' || page === 'requirements/revise') return <RequestEditorPage inventoryId={inventoryId} requestId={requestId}/>;
+  if (page === 'requirements') return <RequirementWorkspace inventoryId={inventoryId} role={role}/>;
+  return <ProcurementOverview inventoryId={inventoryId} role={role}/>;
 }
-
-const titles = { suppliers: 'Suppliers', 'suppliers/detail': 'Supplier', profile: 'Profile & settings', requirements: 'Requirements', 'requirements/new': 'New requirement', 'requirements/revise': 'Revise requirement' };
 
 function ProcurementWorkspaceContent({ inventories, role, selectedId, page = '', requestId = null }) {
   const location = useLocation();
   const [choice, setChoice] = useState(()=>Number(new URLSearchParams(location.search).get('inventory_id'))||null);
   if (!inventories) return <Skeleton active/>;
-  if (page==='notifications'||page==='reminders') return <section className="p-4 md:p-6"><WorkspaceContextHeader title={page==='notifications'?'Notification preferences':'Reminders and delivery log'}/>{page==='notifications'?<ProcurementPreferences/>:<ProcurementReminders/>}</section>;
+  if (page === 'notifications') return <ProcurementPage title="Notification preferences" description="Choose which procurement events reach you, and how."><ProcurementPreferences/></ProcurementPage>;
+  if (page === 'reminders') return <ProcurementPage title="Reminders and delivery log" description="When reminders go out, and whether each one arrived."><ProcurementReminders/></ProcurementPage>;
 
   // Supplier pages need no inventory, so a supplier who is still being verified can use them.
-  if (page === 'profile' && role === 'supplier') return <section className="p-4 md:p-6"><SupplierProfilePage/></section>;
-  if (page === 'suppliers' && role === 'admin') return <section className="p-4 md:p-6">
-    <WorkspaceContextHeader title="Suppliers" description="Verify suppliers, link seller records and assign inventories."/>
-    <SupplierDirectory/>
-  </section>;
-  if (page === 'suppliers/detail' && role === 'admin') return <section className="p-4 md:p-6"><SupplierRecord key={requestId} supplierId={requestId} inventories={inventories}/></section>;
+  if (page === 'profile' && role === 'supplier') return <section className="proc-page"><SupplierProfilePage/></section>;
+  if (page === 'suppliers' && role === 'admin') return <SupplierDirectory inventories={inventories}/>;
+  if (page === 'suppliers/detail' && role === 'admin') return <section className="proc-page"><SupplierRecord key={requestId} supplierId={requestId} inventories={inventories}/></section>;
   if (role === 'supplier' && !inventories.length && page === '') return <Navigate to={{ pathname: '/procurement/profile', search: location.search }} replace/>;
   const scoped = selectedId == null ? inventories : inventories.filter(row => row.id === selectedId);
-  if (!scoped.length) return <Result status="403" title="Procurement unavailable for this workspace"/>;
-  if(page==='reports')return <section className="p-4 md:p-6"><WorkspaceContextHeader title="Procurement reports"/><ProcurementReports inventories={scoped}/></section>;
+  if (!scoped.length) return <EmptyState title="Procurement is not available in this workspace" reason="Ask an administrator to assign an inventory to you."/>;
+  if (page === 'reports') return <ProcurementPage title="Procurement reports" description="Filter a report, check it on screen, then export it."><ProcurementReports inventories={scoped}/></ProcurementPage>;
 
-  if (['invoices','invoices/detail','payments'].includes(page)) return <FinanceWorkspace key={page+':'+requestId+':'+scoped[0].id} page={page} id={requestId} role={role}/>;
-  if (['rounds/compare','orders','orders/detail'].includes(page)) {
-    return <ManagedOrdersWorkspace key={page+':'+requestId+':'+scoped[0].id} page={page} id={requestId} role={role} inventoryId={scoped[0].id}/>;
+  // Admin and finance lists cover every permitted inventory, whatever inventory is selected elsewhere.
+  const scope = inventories.length === 1 ? inventories[0].name : 'All inventories';
+  if (['invoices', 'invoices/detail', 'payments'].includes(page)) return <FinanceWorkspace key={page + ':' + requestId + ':' + scoped[0].id} page={page} id={requestId} role={role} scope={scope}/>;
+  if (['rounds/compare', 'orders', 'orders/detail'].includes(page)) {
+    // Mess staff see one inventory's orders at a time, so the scope names that inventory.
+    return <ManagedOrdersWorkspace key={page + ':' + requestId + ':' + scoped[0].id} page={page} id={requestId} role={role} inventoryId={scoped[0].id} scope={role === 'mess' ? scoped[0].name : scope}/>;
   }
-  if (['rounds','rounds/new','rounds/detail','opportunities','opportunities/detail','quotes'].includes(page)) {
+  if (['rounds', 'rounds/new', 'rounds/detail', 'opportunities', 'opportunities/detail', 'quotes'].includes(page)) {
     return <BiddingWorkspace key={page + ':' + requestId} page={page} id={requestId} role={role}/>;
   }
   const current = scoped.find(row => row.id === choice) || scoped[0];
   const editing = page.startsWith('requirements/');
-  return <section className="p-4 md:p-6">
-    <WorkspaceContextHeader title={titles[page] || (role === 'supplier' ? 'Supplier overview' : 'Procurement')}
-      backTo={editing ? { pathname: requirementsPath, search: location.search } : undefined}
-      backLabel={editing ? 'Requirements' : undefined}
-      scope={scoped.length === 1 || editing ? current.name : undefined}
-      actions={scoped.length > 1 && !editing && <Select aria-label="Procurement inventory" value={current.id}
-        style={{ minWidth: 220, maxWidth: '100%' }} onChange={setChoice}
-        options={scoped.map(row => ({ value: row.id, label: row.name }))}/>}/>
-    <InventoryOverview key={current.id} inventoryId={current.id} role={role} page={page} requestId={requestId}/>
-  </section>;
+  return <ProcurementPage title={titles[page] || (role === 'supplier' ? 'Supplier overview' : 'Procurement')} description={describe(page, role)}
+    backTo={editing ? { pathname: requirementsPath, search: location.search } : undefined}
+    backLabel={editing ? 'Requirements' : undefined}
+    scope={scoped.length === 1 || editing ? current.name : undefined}
+    actions={scoped.length > 1 && !editing && <Select aria-label="Procurement inventory" value={current.id}
+      style={{ minWidth: 220, maxWidth: '100%' }} onChange={setChoice}
+      options={scoped.map(row => ({ value: row.id, label: row.name }))}/>}>
+    <InventoryPage key={current.id} inventoryId={current.id} role={role} page={page} requestId={requestId}/>
+  </ProcurementPage>;
 }
 
 export default function ProcurementWorkspace(props){
-  return <>{props.inventories?.length>0&&<ProcurementPilotFeedback role={props.role} overview={!props.page}/>}<ProcurementWorkspaceContent {...props}/></>;
+  return <div className="proc-area"><ProcurementWorkspaceContent {...props}/>{props.inventories?.length>0&&<ProcurementPilotFeedback role={props.role} overview={!props.page}/>}</div>;
 }

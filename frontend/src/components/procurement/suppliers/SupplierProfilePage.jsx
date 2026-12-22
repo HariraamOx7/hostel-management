@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Skeleton } from 'antd';
-import { Check, Circle } from 'lucide-react';
+import { Check, Circle, Pencil } from 'lucide-react';
 import api from '../../../services/api';
 import { usePermissions } from '../../../context/PermissionContext';
 import Alert from '../../common/WorkspaceAlert';
 import WorkspaceContextHeader from '../../common/WorkspaceContextHeader';
 import Panel from '../../ui/Panel';
 import StatusBadge from '../../ui/StatusBadge';
-import ActionFooter from '../ActionFooter';
 import { statusOf } from '../procurementStatus';
 import { errorText } from '../procurementFormat';
 import { SECTIONS } from './supplierFields';
@@ -30,6 +29,7 @@ export default function SupplierProfilePage() {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState('');
   const [saved, setSaved] = useState('');
+  const [chosen, setChosen] = useState('');
 
   const load = useCallback(async () => {
     try { setProfile((await api.get('/procurement/supplier/profile')).data.data); setProblem(''); }
@@ -49,7 +49,7 @@ export default function SupplierProfilePage() {
   const done = key => profile.sections.find(item => item.key === key);
 
   const save = async section => {
-    setSaving(section.key); setProblem(''); setSaved(''); setErrors({});
+    setSaving(section.key); setChosen(section.key); setProblem(''); setSaved(''); setErrors({});
     const values = Object.fromEntries(section.fields.map(({ name }) => [name, valueOf(section, name) ?? '']));
     // An empty account number means "keep the saved one".
     if (section.bank && !values.account_number) delete values.account_number;
@@ -69,30 +69,58 @@ export default function SupplierProfilePage() {
   };
   const canSubmit = ['pending_profile', 'needs_changes'].includes(profile.status);
   const firstMissing = profile.sections.find(item => !item.complete);
+  const current = SECTIONS.find(section => section.key === chosen) || SECTIONS.find(section => section.key === firstMissing?.key) || SECTIONS[0];
+  // Submitting sends only what was saved, so typed-but-unsaved changes hold it back.
+  const unsaved = SECTIONS.filter(section => section.fields.some(({ name }) => {
+    const key = `${section.key}.${name}`;
+    return Object.hasOwn(drafts, key) && drafts[key] !== String((section.bank ? (name === 'account_number' ? '' : profile.bank[name]) : profile.fields[name]) ?? '');
+  }));
+  const open = key => { setChosen(key); setSaved(''); setProblem(''); };
+  const mark = section => unsaved.includes(section) ? ['Unsaved', 'info', Pencil] : done(section.key)?.complete ? ['Complete', 'success', Check] : ['Needs details', 'warning', Circle];
+  const currentInfo = done(current.key);
 
   return <div className="supplier-page">
-    <WorkspaceContextHeader title="Profile & settings" description={`${profile.code} · ${STATUS_LINE[profile.status]}`}
-      actions={<StatusBadge dot tone={state.tone}>{state.label}</StatusBadge>} />
+    <WorkspaceContextHeader title="Profile & settings" description={profile.code} />
+    <div className="supplier-standing">
+      <StatusBadge dot tone={state.tone}>{state.label}</StatusBadge>
+      <div className="supplier-standing-text">
+        <p>{STATUS_LINE[profile.status]}</p>
+        {canSubmit && <small>{profile.complete ? 'Ready to submit' : `${profile.sections.filter(item => item.complete).length} of ${profile.sections.length} sections complete`}</small>}
+        {canSubmit && !profile.complete && <small className="supplier-todo">{`${firstMissing.label}: ${firstMissing.missing.join(', ')}`}</small>}
+        {canSubmit && unsaved.length > 0 && <small className="supplier-todo" role="status">{`Save ${unsaved.map(section => section.label.toLowerCase()).join(', ')} before submitting.`}</small>}
+      </div>
+      {canSubmit && <div className="supplier-actions">
+        {firstMissing && current.key !== firstMissing.key && <Button onClick={() => open(firstMissing.key)}>Go to {firstMissing.label.toLowerCase()}</Button>}
+        <Button type="primary" disabled={!profile.complete || unsaved.length > 0} loading={saving === 'submit'} onClick={submit}>Submit for verification</Button>
+      </div>}
+    </div>
     {profile.review_note && profile.status !== 'active' && <Alert persistent type="warning" showIcon title={profile.review_note} />}
-    {problem && <Alert persistent type="error" showIcon title={problem} />}
-    {saved && <Alert persistent type="success" showIcon title={saved} />}
 
-    {SECTIONS.map(section => {
-      const info = done(section.key);
-      return <Panel key={section.key} title={<span className="supplier-section-head">{section.label}
-        <StatusBadge tone={info?.complete ? 'success' : 'warning'}>{info?.complete ? <><Check size={12} aria-hidden="true" /> Complete</> : <><Circle size={12} aria-hidden="true" /> Needs details</>}</StatusBadge></span>}>
-        <SupplierForm idPrefix={`profile-${section.key}`} fields={section.fields} values={sectionValues(section)} errors={errors}
-          disabled={!editable || saving === section.key}
-          locked={profile.status === 'active' ? profile.restricted : []}
-          placeholders={section.bank && profile.bank.account_masked ? { account_number: `${profile.bank.account_masked} (leave blank to keep)` } : {}}
-          onChange={(name, value) => setDrafts(current => ({ ...current, [`${section.key}.${name}`]: value }))} />
-        {editable && <div style={{ marginTop: 12 }}><Button loading={saving === section.key} onClick={() => save(section)}>Save {section.label.toLowerCase()}</Button></div>}
-      </Panel>;
-    })}
-
-    {canSubmit && <ActionFooter summary={profile.complete ? 'Ready to submit' : `${profile.sections.filter(item => item.complete).length} of ${profile.sections.length} sections complete`}
-      problem={profile.complete ? undefined : `${firstMissing.label}: ${firstMissing.missing.join(', ')}`}>
-      <Button key="submit" type="primary" disabled={!profile.complete} loading={saving === 'submit'} onClick={submit}>Submit for verification</Button>
-    </ActionFooter>}
+    <div className="supplier-profile">
+      <nav className="supplier-sections" aria-label="Profile sections">
+        {SECTIONS.map(section => {
+          const [label, tone, Icon] = mark(section);
+          return <button type="button" key={section.key} aria-current={section === current ? 'true' : undefined} onClick={() => open(section.key)}>
+            <span>{section.label}</span><small className={`is-${tone}`}><Icon size={12} aria-hidden="true" /> {label}</small>
+          </button>;
+        })}
+      </nav>
+      <Panel key={current.key} title={current.label}>
+        {currentInfo && !currentInfo.complete && <p className="supplier-missing">Still needed: {currentInfo.missing.join(', ')}</p>}
+        <form onSubmit={event => { event.preventDefault(); if (editable && !saving) save(current); }}>
+          <SupplierForm idPrefix={`profile-${current.key}`} fields={current.fields} values={sectionValues(current)} errors={errors}
+            disabled={!editable || saving === current.key}
+            locked={profile.status === 'active' ? profile.restricted : []}
+            placeholders={current.bank && profile.bank.account_masked ? { account_number: `${profile.bank.account_masked} (leave blank to keep)` } : {}}
+            onChange={(name, value) => { setSaved(''); setDrafts(old => ({ ...old, [`${current.key}.${name}`]: value })); }} />
+          {editable && <div className="supplier-save">
+            {problem && <span className="supplier-error" role="alert">{problem}</span>}
+            {saved && <span className="supplier-saved" role="status">{saved}</span>}
+            <Button type="primary" htmlType="submit" loading={saving === current.key}>Save {current.label.toLowerCase()}</Button>
+          </div>}
+        </form>
+        {!editable && problem && <Alert persistent type="error" showIcon title={problem} />}
+      </Panel>
+    </div>
   </div>;
 }

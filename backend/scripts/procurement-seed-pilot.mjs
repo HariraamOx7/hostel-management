@@ -24,7 +24,7 @@ initAssociations();
 try{
   const [[target]]=await sequelize.query('SELECT DATABASE() AS database_name');
   assert.equal(target.database_name,'hostel_management');
-  assert.deepEqual(enabledInventoryIds(),[pilotId]);
+  assert.deepEqual(await enabledInventoryIds(),[pilotId]);
   const inventory=await Inventory.findByPk(pilotId);
   assert.equal(inventory?.name,'Sample Inventory (Demo)');
   const assignment=await InventoryHostel.findAll({where:{inventory_id:pilotId}});

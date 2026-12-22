@@ -21,6 +21,9 @@ import ButtonWave from './components/common/ButtonWave';
 import WeeklyMenuWorkspace from './components/mess/WeeklyMenuWorkspace';
 import EntryHostelDialog from './components/common/EntryHostelDialog';
 import ManageInventories from './components/admin/ManageInventories';
+import InsightPage from './components/insights/InsightPage';
+import FeeReminderSettings from './components/insights/FeeReminderSettings';
+import { INSIGHT_PAGES } from './components/insights/pages';
 import InventoryWorkspace from './components/mess/InventoryWorkspace';
 import WorkspaceScope from './components/common/WorkspaceScope';
 import WardenWorkspace from './components/warden/WardenWorkspace';
@@ -307,6 +310,11 @@ const DashboardRouter = () => {
     if (currentView === 'exit-movement' && ['warden','security'].includes(workspace)) return <ExitMovement/>;
     if (currentView === 'exit-approvals' && ['associate_warden','warden','parent','tutor','admin','principal'].includes(workspace)) return <ApprovalDashboard live />;
     if (currentView === 'manage-inventories' && user?.role === 'admin') return <ManageInventories />;
+    const insight = INSIGHT_PAGES[currentView];
+    if (insight?.roles.includes(workspace)) {
+      if (currentView === 'fee-reminders') return <FeeReminderSettings />;
+      return <InsightPage key={`${workspace}:${currentView}:${staff?.id ?? ''}`} title={insight.title} url={insight.url} role={workspace} />;
+    }
     switch (workspace) {
       case 'principal':
       case 'associate_warden':
@@ -580,7 +588,7 @@ const DashboardRouter = () => {
   const purchasesPage = workspace === 'mess' && ['purchase-orders', 'purchase-by-store'].includes(currentView);
   const permissionScreen = purchasesPage
     ? (can('purchase-orders', 'create') || (!can('inventory', 'create') && can('purchase-orders')) ? 'purchase-orders' : 'inventory')
-    : screenForView(workspace === 'security' && !informationView ? 'dashboard' :
+    : screenForView(workspace === 'security' && !informationView && !INSIGHT_PAGES[currentView] ? 'dashboard' :
         (isProcurementView(currentView) ? 'procurement' : useExitApprovals ? 'exit-approvals' : ({'leave-requests':'exit-approvals','my-leaves':'exit-requests','apply-leave':'exit-requests'})[currentView] || currentView), workspace);
   let page;
   if (workspace === 'supplier' && currentView === 'dashboard') {

@@ -12,6 +12,7 @@ import RoomOccupants from './RoomOccupants';
 import OccupancyDrillFilters, { emptyDrillFilters } from './OccupancyDrillFilters';
 import RoomOccupancyLists from './RoomOccupancyLists';
 import AssignResidentToRoomModal from './AssignResidentToRoomModal';
+import StudentNameLink from '../warden/StudentNameLink';
 
 const { Text } = Typography;
 
@@ -716,7 +717,7 @@ const RoomOccupancyAnalysis = ({
           ]}/>
           <Progress percent={inspectedRoom.capacity ? Math.round(inspectedRoom.occupied / inspectedRoom.capacity * 100) : 0} />
           <h3>Residents</h3>
-          {inspectedRoom.occupants?.length ? inspectedRoom.occupants.map(person => <Card size="small" key={person.userId}><Text strong>{person.userName}</Text><br/><Text type="secondary">{[person.roll_number, person.resident_type === 'staff' && 'Staff'].filter(Boolean).join(' · ')}</Text></Card>) : <Text type="secondary">{inspectedRoom.occupied ? `${inspectedRoom.occupied} occupants recorded` : 'No residents assigned'}</Text>}
+          {inspectedRoom.occupants?.length ? inspectedRoom.occupants.map(person => <Card size="small" key={person.userId}><Text strong><StudentNameLink studentId={person.resident_type === 'staff' ? null : person.userId}>{person.userName}</StudentNameLink></Text><br/><Text type="secondary">{[person.roll_number, person.resident_type === 'staff' && 'Staff'].filter(Boolean).join(' · ')}</Text></Card>) : <Text type="secondary">{inspectedRoom.occupied ? `${inspectedRoom.occupied} occupants recorded` : 'No residents assigned'}</Text>}
           <Space wrap>{assignment && Object.values(inspectedRoom.openSlotsByResident ?? {}).some(slots => slots > 0) && <Button type="primary" onClick={() => setAssignmentRoom(inspectedRoom)}>Assign resident</Button>}
             {setRoomAvailability && <Button onClick={() => setAvailabilityRoom(inspectedRoom)}>{inspectedRoom.availability === 'unavailable' ? 'Mark available' : 'Mark unavailable'}</Button>}</Space>
         </div>}

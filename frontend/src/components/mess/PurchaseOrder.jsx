@@ -1,9 +1,11 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { newRequirementPath, suggestedRequirementSearch } from '../procurement/procurementRoutes';
 import { usePermissions } from '../../context/PermissionContext';
 import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
-import { PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
+import { PermissionButton as Button } from '../common/PermissionControls';
+import ProcPanel from '../procurement/ProcPanel';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ConfigProvider, Form, Input, InputNumber, Select, Space, Table, Tabs, Typography } from 'antd';
+import { ConfigProvider, Form, Input, InputNumber, Select, Table, Tabs } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import Alert from '../common/WorkspaceAlert';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
@@ -21,6 +23,7 @@ const orderReferencePattern = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,79}$/;
 
 export default function Purchases() {
   const scope = useWorkspaceScope();
+  const navigate = useNavigate();
   const staff = useStaffWorkspace();
   const { can, policy } = usePermissions();
   const [awaitingReceipts,setAwaitingReceipts]=useState(0);
@@ -185,50 +188,60 @@ export default function Purchases() {
         </div>
       </section> },
       ...(canViewOrders ? [{ key: 'suggestions', label: 'Purchase Suggestions',
-        children: <PurchaseSuggestions onReceiveItem={canRecord ? start : undefined} receiveDisabled={!canOpenForm} /> }] : []),
+        children: <PurchaseSuggestions onReceiveItem={canRecord ? start : undefined} receiveDisabled={!canOpenForm}
+          onRequest={procurementId && can('procurement-requests', 'create') ? rows => navigate({ pathname: newRequirementPath,
+            search: suggestedRequirementSearch(window.location.search, procurementId, rows) }) : undefined} /> }] : []),
     ]} />
-    <Modal title="Record Purchase" open={open} width={920} onCancel={() => !saving && setOpen(false)}
-      onOk={() => form.submit()} okText="Save purchase & add stock" confirmLoading={saving} closable={!saving} mask={{ closable: !saving }} cancelButtonProps={{ disabled: saving }}>
-      <Alert persistent type="info" showIcon title="Save only after the items have arrived."
-        description="This adds the received quantities to the selected inventory and records their purchase rates. It does not create a Daily Expenses entry. Ingredient consumption is costed separately." style={{ marginBottom: 20 }} />
-      {scope?.name && !scope.headerScope && <Typography.Paragraph>Inventory · <strong>{scope.name}</strong></Typography.Paragraph>}
-      {saveError && <Alert type="error" showIcon title={saveError} style={{ marginBottom: 16 }} />}
-      <Form form={form} layout="vertical" name="record-purchase" onFinish={save} disabled={saving}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-          <Form.Item name="store_id" label="Supplier store" rules={[{ required: true, message: 'Choose a supplier store.' }]}>
-            <Select showSearch optionFilterProp="label" options={stores.map(store => ({ value: store.id, label: store.name }))} placeholder="Select store" />
-          </Form.Item>
-          {canReceiveOrder && <Form.Item name="order_reference" label={canRecordDirect ? 'Order reference (optional)' : 'Order reference'} required={!canRecordDirect}
-            rules={[{ validator: (_, value) => {
-              const reference = value?.trim() || '';
-              if (!reference && !canRecordDirect) return Promise.reject(new Error('Enter the order reference.'));
-              if (reference && !orderReferencePattern.test(reference)) return Promise.reject(new Error('Start with a letter or number. Use up to 80 letters, numbers, spaces, dots, slashes, underscores or hyphens.'));
-              return Promise.resolve();
-            } }]}>
-            <Input placeholder="e.g. PO-2026-001" maxLength={80} />
-          </Form.Item>}
-        </div>
-        <Form.List name="items" rules={[{ validator: (_, value) => value?.length ? Promise.resolve() : Promise.reject(new Error('Add at least one item.')) }]}>
-          {(fields, { add, remove }, { errors }) => <>
-            {fields.map(field => <div key={field.key} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
-              <Form.Item name={[field.name, 'item_id']} label="Item" style={{ flex: '2 1 220px' }} rules={[{ required: true, message: 'Choose an item.' }]}>
-                  <Select showSearch optionFilterProp="label" options={itemOptions} placeholder="Select item"
-                    onChange={itemId => form.setFieldValue(['items', field.name, 'unit_price'], defaultPrice(itemId))} />
+    <ProcPanel title="Record Purchase" subtitle={scope?.name && !scope.headerScope ? `Stock goes into ${scope.name}` : 'Goods that have arrived'} width={720}
+      open={open} onClose={() => !saving && setOpen(false)} onOk={() => form.submit()} okText="Save purchase & add stock" confirmLoading={saving}>
+      <div className="proc-form">
+        <Alert persistent type="info" showIcon title="Save only after the items have arrived."
+          description="This adds the received quantities to the selected inventory and records their purchase rates. It does not create a Daily Expenses entry. Ingredient consumption is costed separately." />
+        {saveError && <Alert type="error" showIcon title={saveError} />}
+        <Form form={form} layout="vertical" name="record-purchase" onFinish={save} disabled={saving}>
+          <section className="proc-section" aria-labelledby="record-purchase-delivery">
+            <h3 id="record-purchase-delivery">Delivery</h3>
+            <div className="proc-pair">
+              <Form.Item name="store_id" label="Supplier store" rules={[{ required: true, message: 'Choose a supplier store.' }]}>
+                <Select showSearch optionFilterProp="label" options={stores.map(store => ({ value: store.id, label: store.name }))} placeholder="Select store" />
               </Form.Item>
-              <Form.Item name={[field.name, 'quantity']} label="Received quantity" style={{ flex: '1 1 140px' }} rules={[{ required: true, type: 'number', min: 0.01, max: 99999999.99, message: 'Enter a positive quantity.' }]}>
-                <InputNumber min={0.01} max={99999999.99} precision={2} style={{ width: '100%' }} />
-              </Form.Item>
-              <Form.Item name={[field.name, 'unit_price']} label="Purchase rate (₹ / unit)" style={{ flex: '1 1 140px' }} rules={[{ required: true, type: 'number', min: 0, max: 99999999.99, message: 'Enter the purchase rate.' }]}>
-                <InputNumber min={0} max={99999999.99} precision={2} style={{ width: '100%' }} />
-              </Form.Item>
-              <Button danger type="text" aria-label={`Remove item ${field.name + 1}`} icon={<Trash2 size={16} />} onClick={() => remove(field.name)} style={{ marginTop: 30 }} />
-            </div>)}
-            <Form.ErrorList errors={errors} />
-            <Button icon={<Plus size={16} />} onClick={() => add(emptyLine())} disabled={saving || fields.length >= 200}>Add item</Button>
-          </>}
-        </Form.List>
-        <Typography.Paragraph style={{ marginTop: 20 }}><Space wrap><Typography.Text>{lines.filter(line => line?.item_id).length} items</Typography.Text><Typography.Text strong>Total purchase value: {money(total)}</Typography.Text></Space></Typography.Paragraph>
-      </Form>
-    </Modal>
+              {canReceiveOrder && <Form.Item name="order_reference" label={canRecordDirect ? 'Order reference (optional)' : 'Order reference'} required={!canRecordDirect}
+                rules={[{ validator: (_, value) => {
+                  const reference = value?.trim() || '';
+                  if (!reference && !canRecordDirect) return Promise.reject(new Error('Enter the order reference.'));
+                  if (reference && !orderReferencePattern.test(reference)) return Promise.reject(new Error('Start with a letter or number. Use up to 80 letters, numbers, spaces, dots, slashes, underscores or hyphens.'));
+                  return Promise.resolve();
+                } }]}>
+                <Input placeholder="e.g. PO-2026-001" maxLength={80} />
+              </Form.Item>}
+            </div>
+          </section>
+          <section className="proc-section" aria-labelledby="record-purchase-items">
+            <div className="proc-section-head"><h3 id="record-purchase-items">Items received</h3><span>{lines.filter(line => line?.item_id).length} items</span></div>
+            <Form.List name="items" rules={[{ validator: (_, value) => value?.length ? Promise.resolve() : Promise.reject(new Error('Add at least one item.')) }]}>
+              {(fields, { add, remove }, { errors }) => <>
+                <div>{fields.map(field => { const line = lines[field.name]; return <div key={field.key} className="proc-receive-row">
+                  <Form.Item name={[field.name, 'item_id']} label="Item" rules={[{ required: true, message: 'Choose an item.' }]}>
+                    <Select showSearch optionFilterProp="label" options={itemOptions} placeholder="Select item"
+                      onChange={itemId => form.setFieldValue(['items', field.name, 'unit_price'], defaultPrice(itemId))} />
+                  </Form.Item>
+                  <Form.Item name={[field.name, 'quantity']} label="Received quantity" rules={[{ required: true, type: 'number', min: 0.01, max: 99999999.99, message: 'Enter a positive quantity.' }]}>
+                    <InputNumber min={0.01} max={99999999.99} precision={2} style={{ width: '100%' }} />
+                  </Form.Item>
+                  <Form.Item name={[field.name, 'unit_price']} label="Purchase rate (₹ / unit)" rules={[{ required: true, type: 'number', min: 0, max: 99999999.99, message: 'Enter the purchase rate.' }]}>
+                    <InputNumber min={0} max={99999999.99} precision={2} style={{ width: '100%' }} />
+                  </Form.Item>
+                  <div className="proc-receive-value">Line value<strong>{money(Number(line?.quantity || 0) * Number(line?.unit_price || 0))}</strong></div>
+                  <Button danger type="text" aria-label={`Remove item ${field.name + 1}`} icon={<Trash2 size={16} />} onClick={() => remove(field.name)} />
+                </div>; })}</div>
+                <Form.ErrorList errors={errors} />
+                <div><Button icon={<Plus size={16} />} onClick={() => add(emptyLine())} disabled={saving || fields.length >= 200}>Add item</Button></div>
+              </>}
+            </Form.List>
+          </section>
+        </Form>
+        <div className="proc-total"><strong>Total purchase value: {money(total)}</strong></div>
+      </div>
+    </ProcPanel>
   </section></ConfigProvider>;
 }

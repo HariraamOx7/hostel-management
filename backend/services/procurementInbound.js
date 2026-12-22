@@ -3,7 +3,7 @@ import sequelize from '../config/database.js';
 import { enabledInventoryIds } from './procurementAccess.js';
 
 export async function confirmedInbound(inventoryId) {
-  if (!enabledInventoryIds().includes(Number(inventoryId))) return null;
+  if (!(await enabledInventoryIds()).includes(Number(inventoryId))) return null;
   const [receiptTables] = await sequelize.query("SHOW TABLES LIKE 'tbl_procurement_receipt_line'");
   if (!receiptTables.length) return null;
   {

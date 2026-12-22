@@ -5,6 +5,7 @@ import { Card, Form, InputNumber, Table, Tag, Space, Statistic, Row, Col, Typogr
 import { message } from '../common/workspaceFeedback';
 import { wardenAPI } from '../../services/api';
 import moment from 'moment';
+import StudentNameLink from './StudentNameLink';
 
 const { Title, Text } = Typography;
 
@@ -93,7 +94,7 @@ const GenerateMessBills = () => {
       title: 'Student Name',
       dataIndex: 'MessBillStudent',
       key: 'student',
-      render: (student) => <span>{student?.userName}</span>
+      render: (student, record) => <StudentNameLink studentId={record.student_id}>{student?.userName}</StudentNameLink>
     },
     {
       title: 'Total Fee',

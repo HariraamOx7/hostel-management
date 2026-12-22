@@ -11,6 +11,7 @@ import { defaultPermissions } from '../../shared/permissions.js';
 import { login, supplierLogin } from '../controllers/authController.js';
 import permissions from '../routes/permissions.js';
 import procurement from '../routes/procurement.js';
+import inventoryRoutes from '../routes/inventories.js';
 import { up as accessMigration } from '../migrations/20261219010000-procurement-access.js';
 
 const pipe = process.env.PROCUREMENT_TEST_PIPE;
@@ -25,6 +26,7 @@ app.post('/api/auth/login', login);
 app.post('/api/auth/supplier-login', supplierLogin);
 app.use('/api/permissions', permissions);
 app.use('/api/procurement', procurement);
+app.use('/api/inventories', inventoryRoutes);
 let server;
 try {
   assert.deepEqual(await sequelize.getQueryInterface().showAllTables(), []);
@@ -97,6 +99,21 @@ try {
   const scope = { 'X-Workspace': 'mess', 'X-Admin-Workspace-Inventory': String(north.id) };
   await get(buyer, overview(north), 200, scope);
   await get(buyer, overview(south), 403, scope);
+  await get(buyer, overview(south), 200);
+  async function put(token, row, enabled, expected) {
+    const res = await fetch(base + '/inventories/' + row.id + '/procurement', { method: 'PUT',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }) });
+    assert.equal(res.status, expected);
+    return (await res.json()).data;
+  }
+  await put(receiver, excluded, true, 403);
+  assert.equal((await put(buyer, excluded, true, 200)).enabled, true);
+  await get(buyer, overview(excluded), 200);
+  assert.equal((await put(buyer, excluded, false, 200)).steps.hostel, true);
+  await get(buyer, overview(excluded), 403);
+  await put(buyer, south, false, 200);
+  await get(buyer, overview(south), 403);
+  await put(buyer, south, true, 200);
   await get(buyer, overview(south), 200);
 
   const category = await ItemCategory.create({ name: 'Groceries' });

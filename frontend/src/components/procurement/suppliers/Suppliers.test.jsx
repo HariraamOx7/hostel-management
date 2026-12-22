@@ -1,4 +1,5 @@
 import React from 'react';
+import { App } from 'antd';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
@@ -68,3 +69,50 @@ it('locks college-controlled fields once the supplier is active', async () => {
   expect(await screen.findByLabelText('GST number')).toBeDisabled();
   expect(screen.getByText('Only the college can change this.')).toBeInTheDocument();
 });
+
+const openAdd = async (precheck, { inventories = [{ id: 4, name: 'Boys Mess' }] } = {}) => {
+  api.get.mockResolvedValue({ data: { data: { counts: {}, suppliers: [] } } });
+  api.post.mockImplementation(url => url.endsWith('/precheck') ? Promise.resolve({ data: { data: { errors: {}, username: null, sellers: [], ...precheck } } })
+    : Promise.resolve({ data: { data: { id: 9, account: { username: 'krstores2', email: 'kr@example.invalid', emailed: true } } } }));
+  render(<MemoryRouter><App><SupplierDirectory inventories={inventories}/></App></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add supplier' }));
+  const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  type('Business name', 'K R Stores'); type('Contact person', 'Ravi'); type('Mobile number', '9876543210'); type('Email', 'kr@example.invalid');
+};
+const saves = () => api.post.mock.calls.filter(([url]) => url.endsWith('/onboard'));
+const submit = () => fireEvent.click(screen.getAllByRole('button', { name: 'Add supplier' }).at(-1));
+
+it('adds a supplier in one save with a free username, then shows the sign-in details', async () => {
+  await openAdd({ username: 'krstores2' });
+  expect(screen.getByLabelText('Username')).toHaveValue('krstores');
+  await waitFor(() => expect(screen.getByLabelText('Username')).toHaveValue('krstores2'));
+  const password = screen.getByLabelText('Temporary password').value;
+  expect(password.length).toBeGreaterThanOrEqual(8);
+  submit();
+  expect(await screen.findByText('Copy sign-in details')).toBeInTheDocument();
+  expect(saves()).toHaveLength(1);
+  expect(saves()[0][1]).toMatchObject({ legal_name: 'K R Stores', inventory_ids: [4], seller: null, account: { username: 'krstores2', email: 'kr@example.invalid', password } });
+  expect(screen.getByText(password)).toBeInTheDocument();
+}, 30000);
+
+it('asks about a possible match before saving, and never picks one itself', async () => {
+  await openAdd({ sellers: [{ id: 7, name: 'KR Stores', purchases: 12, same_phone: true }] });
+  expect(await screen.findByText('Do you already buy from this supplier?')).toBeInTheDocument();
+  submit();
+  expect(await screen.findByText(/Choose one, so past purchases/)).toBeInTheDocument();
+  expect(saves()).toHaveLength(0);
+  fireEvent.click(screen.getByRole('radio', { name: /Yes, it is KR Stores/ }));
+  await waitFor(() => { if (!saves().length) submit(); expect(saves()).toHaveLength(1); }, { timeout: 5000 });
+  expect(saves()[0][1].seller).toEqual({ store_id: 7, confirmed: true });
+}, 30000);
+
+it('offers the free username when the chosen one is taken, and can skip the sign-in', async () => {
+  await openAdd({ username: 'krstores2', errors: { username: 'This username is taken.' } });
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ravi' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Use krstores2' }, { timeout: 5000 }));
+  expect(screen.getByLabelText('Username')).toHaveValue('krstores2');
+  fireEvent.click(screen.getByRole('checkbox', { name: /Create the supplier's sign-in now/ }));
+  submit();
+  await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 5000 });
+  expect(saves()[0][1].account).toBeNull();
+}, 30000);

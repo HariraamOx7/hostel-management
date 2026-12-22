@@ -31,6 +31,9 @@ import {
   Outpass
 } from '../models/index.js'; 
 import moment from 'moment';
+import { ParentPhoneAccount } from '../models/parentPhoneAccount.js';
+import { passwordError } from '../services/passwordSecurity.js';
+import { ensureActivity, getActivityContext } from '../services/activityContext.js';
 
 const resolveRoleRecord = async ({ roleId, role }) => {
   if (roleId) {
@@ -406,13 +409,15 @@ export const getUsers = async (req, res) => {
           as: 'ParentLinks',
           required: false,
           include: [{ model: User, as: 'Student', attributes: ['roll_number', 'userName'] }]
-        }
+        },
+        { association: 'PhoneLoginAccount', attributes: ['parent_id'], required: false }
       ],
       order: [['createdAt', 'DESC']]
     });
 
     res.json({ success: true, data: users.map(user => {
-      const { tbl_RoomAllotments = [], ...value } = user.toJSON();
+      const { tbl_RoomAllotments = [], PhoneLoginAccount, ...value } = user.toJSON();
+      value.phone_sign_in = Boolean(PhoneLoginAccount);
       value.room_number = tbl_RoomAllotments.sort((a, b) => b.id - a.id)[0]?.HostelRoom?.room_number ?? null;
       if (normalizeRole(value.role?.roleName) === 'student') value.role = { ...value.role, roleName: 'Student' };
       return value;
@@ -426,7 +431,8 @@ export const getUsers = async (req, res) => {
 export const updateUser = async (req, res) => {
   try {
     const { id } = req.params; // userId from params
-    const { username, email, roleId, role, hostel_id, password, studentRollNumbers } = req.body;
+    const { username, email, roleId, role, hostel_id, studentRollNumbers } = req.body;
+    if (req.body.password) return res.status(400).json({ success: false, message: 'Use Change password to set a new password.' });
 
     const user = await User.findByPk(id);
 
@@ -497,15 +503,6 @@ export const updateUser = async (req, res) => {
     }
     if ((email || null) !== user.userMail) updateData.verified_email = null;
 
-    if (password && password.trim()) {
-      if (targetIsStudent && (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72)) {
-        return res.status(400).json({ success: false, message: 'Use at least 8 characters and at most 72 UTF-8 bytes.' });
-      }
-      const salt = await bcrypt.genSalt(10);
-      updateData.password = await bcrypt.hash(password, salt);
-      updateData.must_change_password = targetIsStudent;
-    }
-
     const staffScopeChanged = (currentRoleName === 'staff' || roleNameLower === 'staff')
       && (currentRoleName !== roleNameLower || Number(user.hostel_id) !== Number(updateData.hostel_id));
     const updateUser = async transaction => {
@@ -555,6 +552,52 @@ export const updateUser = async (req, res) => {
     console.error('User update error:', error);
     if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// Only students and suppliers have a "set your own password" step at sign-in. Setting the flag
+// for anyone else would lock them out. Student setup identifies the account by roll number.
+const replacesPasswordAtSignIn = (role, user) => role === 'supplier' || (role === 'student' && Boolean(user.roll_number));
+
+// Sessions are bound to the password hash, so this also signs the user out on every device.
+export const changeUserPassword = async (req, res) => {
+  const refuse = (status, message) => res.status(status).json({ success: false, message });
+  try {
+    const { newPassword, confirmPassword } = req.body ?? {};
+    const weak = passwordError(newPassword, confirmPassword);
+    if (weak) return refuse(400, weak);
+    const userId = /^[1-9]\d*$/.test(req.params.id) ? Number(req.params.id) : null;
+    if (!Number.isSafeInteger(userId)) return refuse(404, 'User not found');
+    if (Number(req.user?.userId) === userId) return refuse(400, 'Enter your current password to change your own password.');
+
+    const user = await User.findByPk(userId, { include: [{ model: Role, as: 'role', attributes: ['roleName'] }] });
+    if (!user) return refuse(404, 'User not found');
+    if (user.status === false) return refuse(409, 'This account is inactive.');
+    if (await ParentPhoneAccount.findOne({ where: { parent_id: userId }, attributes: ['parent_id'] })) {
+      return refuse(409, 'This parent signs in with a mobile number and the student’s date of birth, so there is no password to change.');
+    }
+    if (await bcrypt.compare(newPassword, user.password)) return refuse(400, 'Choose a password different from the current password.');
+
+    const must_change_password = replacesPasswordAtSignIn(normalizeRole(user.role), user);
+    const password = await bcrypt.hash(newPassword, 10);
+
+    // Password fields are stripped from activity snapshots, so name the account on the entry itself.
+    const activity = getActivityContext();
+    if (activity) {
+      activity.reason = `Password changed for ${user.userName} (${user.role?.roleName || 'no role'}, user ${userId})`;
+      activity.search ||= new Set();
+      activity.search.add(user.userName);
+      if (user.roll_number) activity.search.add(user.roll_number);
+      await ensureActivity(activity);
+    }
+
+    const [updated] = await User.update({ password, must_change_password }, { where: { userId, status: true, password: user.password } });
+    if (!updated) return refuse(409, 'This account changed during the request. Try again.');
+    return res.json({ success: true, message: 'Password changed', data: { must_change_password } });
+  } catch (error) {
+    // Database errors can carry the query values. Log the name only.
+    console.error('Admin password change failed:', error.name);
+    return refuse(500, 'Unable to change the password. Try again.');
   }
 };
 

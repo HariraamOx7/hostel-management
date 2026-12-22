@@ -34,9 +34,9 @@ describe('Shared workspace navigation', { timeout: 30000 }, () => {
       ['Workspace', ['Overview']],
       ['Hostel Operations', ['Manage Hostels', 'Manage Residents', 'Manage Inventories', 'Manage Rooms', 'Room Occupancy Overview', 'Manage Batches', 'Monthly Attendance Import']],
       ['Requests', ['Exit Approvals', 'Mess Reductions', 'Gate Pass Logs']],
-      ['Reports', ['Reports']],
+      ['Reports', ['Reports', 'Fees and Dues', 'Data Quality', 'System Health']],
       ['Administration', ['Manage Users', 'Screen Permissions', 'Activity Logs']],
-      ['Configuration', ['Workflow Settings', 'Income Types', 'Expense Types', 'Units of Measure']],
+      ['Configuration', ['Workflow Settings', 'Fee Reminders', 'Income Types', 'Expense Types', 'Units of Measure']],
       ['Communication', ['Notices']],
     ]);
   });

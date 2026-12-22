@@ -1,17 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { App, Button, Card, Collapse, Empty, Input, InputNumber, Modal, Radio, Select, Space, Steps, Table, Tabs } from 'antd';
-import Alert from '../common/WorkspaceAlert';
+import React, { useEffect, useState } from 'react';
+import { App, Button, Collapse, Input, Select, Steps, Table } from 'antd';
+import { QuoteEditor, SupplierRounds } from './SupplierQuoting';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
-import { usePermissions } from '../../context/PermissionContext';
 import StatusBadge from '../ui/StatusBadge';
-import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
+import DataTable from '../ui/DataTable';
+import EmptyState from '../ui/EmptyState';
+import FactList from '../ui/FactList';
+import Panel from '../ui/Panel';
+import ProcPanel from './ProcPanel';
+import ProcurementPage, { LoadingPanel, LoadProblem, PagedTable, ProcurementTrail } from './ProcurementPage';
 import ActionFooter from './ActionFooter';
-import { currency, errorText } from './procurementFormat';
-import { statusOf } from './procurementStatus';
+import { currency, errorText, istDateTime, istMonth } from './procurementFormat';
+import { statusOf, timeLeft } from './procurementStatus';
 
 const base = '/procurement';
-const deadline = value => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+const deadline = istDateTime;
 const utcTime = value => new Date(value + ':00+05:30').toISOString();
 const isOpen = round => round.status === 'published' && +new Date(round.closes_at) > Date.now();
 const roundStatus = round => round.status === 'published' ? isOpen(round) ? 'open' : 'closed' : round.status;
@@ -35,40 +39,44 @@ function usePage() {
   const navigate = useNavigate(), location = useLocation();
   return path => navigate({ pathname: base + path, search: location.search });
 }
+const plural = (count, word) => `${count} ${word}${Number(count) === 1 ? '' : 's'}`;
 function AllocationLines({ lines }) {
-  return <Table size="small" rowKey={row => row.id || row.key} pagination={false} dataSource={lines} scroll={{ x: 550 }}
-    expandable={{ expandedRowRender: row => <ul className="m-0 list-none p-0">{row.allocations.map((a, i) => <li key={a.id || i}
-      className="flex justify-between gap-2 py-1"><span>{a.inventory_name} {a.request_code && ' · ' + a.request_code + ' v' + a.revision}</span><strong>{Number(a.quantity)} {row.unit}</strong></li>)}</ul> }}
-    columns={[{ title: 'Item', dataIndex: 'item_name' }, { title: 'Specification', dataIndex: 'specification' },
-      { title: 'Required', render: (_, row) => Number(row.quantity) + ' ' + row.unit }, { title: 'Destinations', render: (_, row) => new Set(row.allocations.map(a => a.inventory_name)).size }]}/>;
+  return <DataTable label="Consolidated items" rows={lines} columns={[
+    { key: 'item', label: 'Item', render: row => <><strong>{row.item_name}</strong>{row.specification && <><br/><small className="proc-wrap">{row.specification}</small></>}</> },
+    { key: 'required', label: 'Required', numeric: true, render: row => Number(row.quantity) + ' ' + row.unit },
+    { key: 'destinations', label: 'Going to', render: row => <details className="proc-details"><summary>{(count => count === 1 ? '1 inventory' : count + ' inventories')(new Set(row.allocations.map(a => a.inventory_name)).size)}</summary>
+      <ul className="proc-split">{row.allocations.map((a, i) => <li key={a.id || i}><span>{a.inventory_name}{a.request_code && ` (${a.request_code} v${a.revision})`}</span><strong>{Number(a.quantity)} {row.unit}</strong></li>)}</ul></details> },
+  ]}/>;
 }
-function RoundsList({ supplier, quotesOnly }) {
-  const { data, error, refresh } = useFetch(supplier ? '/supplier/opportunities' : '/rounds');
-  const [tab, setTab] = useState('open');
-  const go = usePage();
-  const eligible = useFetch(supplier ? null : '/rounds/eligible-requests');
-  const rounds = (data || []).filter(row => !quotesOnly || Number(row.quote_count) || Number(row.draft_count));
-  const listed = supplier ? rounds.filter(row => tab === 'open' ? isOpen(row) : !isOpen(row)) : rounds;
-  return <Space orientation="vertical" className="w-full">
-    {error && <Alert type="error" title={error}/>}
-    {!supplier && <Card title="Approved requirements waiting" extra={<Button type="primary" onClick={() => go('/rounds/new')} disabled={!eligible.data?.length}>Create round</Button>}>
-      <strong>{eligible.data?.length || 0} requirements</strong>
-    </Card>}
-    {supplier && <Tabs activeKey={tab} onChange={setTab} items={[{ key: 'open', label: 'Open' }, { key: 'closed', label: 'Closed' }]}/>}
-    {supplier ? (listed.length ? listed.map(row => <Card key={row.id} title={row.code} extra={<Badge round={row}/>}>
-      <p>{row.item_count} items · {row.inventory_count} destinations</p><p>Closes {deadline(row.closes_at)} IST</p>
-      <Button type="primary" onClick={() => go('/opportunities/' + row.id)}>{!isOpen(row) ? 'View quote' : Number(row.draft_count) ? 'Continue draft' : Number(row.quote_count) ? 'View quote' : 'Enter rates'}</Button>
-    </Card>) : <Empty description={data ? 'No requirements in this view' : 'Loading requirements'}/>) :
-      <Table rowKey="id" loading={!data && !error} dataSource={listed} scroll={{ x: 900 }} columns={[
-        { title: 'Round', dataIndex: 'code', render: (code, row) => <Button type="link" onClick={() => go('/rounds/' + row.id)}>{code}</Button> },
-        { title: 'Month', dataIndex: 'target_month' }, { title: 'Items', dataIndex: 'item_count' }, { title: 'Inventories', dataIndex: 'inventory_count' },
-        { title: 'Quotes', render: (_, row) => row.quote_count + ' / ' + row.invited_count },
-        { title: 'Deadline', render: (_, row) => deadline(row.closes_at) }, { title: 'Status', render: (_, row) => <Badge round={row}/> },
-      ]}/>}
-    <Button onClick={refresh}>Refresh</Button>
-  </Space>;
+function AdminRounds() {
+  const { data, error, refresh } = useFetch('/rounds');
+  const eligible = useFetch('/rounds/eligible-requests');
+  const go = usePage(), location = useLocation();
+  const waiting = eligible.data?.length || 0;
+  return <>
+    <div className="proc-danger-row">
+      <p>{eligible.error ? eligible.error : !eligible.data ? 'Checking approved requirements…' : waiting
+        ? <><strong>{plural(waiting, 'approved requirement')} ready for quotations.</strong> Group them into a round and invite suppliers.</>
+        : <><strong>No approved requirements are waiting.</strong> Approve a requirement first, then create a round from it.</>}</p>
+      <div className="proc-actions">{eligible.data && !waiting && <Button onClick={() => go('/requirements')}>Open requirements</Button>}
+        <Button type="primary" onClick={() => go('/rounds/new')} disabled={!waiting}>Create round</Button></div>
+    </div>
+    {error && <LoadProblem error={error} onRetry={refresh}/>}
+    {!data && !error && <LoadingPanel label="Rounds"/>}
+    {data && <Panel title="Rounds" count={data.length} extra={<Button onClick={() => { refresh(); eligible.refresh(); }}>Refresh</Button>}>
+      <PagedTable label="Bidding rounds" rows={data} rowHref={row => ({ pathname: base + '/rounds/' + row.id, search: location.search })}
+        empty="No bidding rounds yet" emptyReason="A round asks suppliers to quote for approved requirements." columns={[
+          { key: 'code', label: 'Round' },
+          { key: 'month', label: 'Month', render: row => istMonth(row.target_month) },
+          { key: 'items', label: 'Items', numeric: true, render: row => row.item_count },
+          { key: 'inventories', label: 'Inventories', numeric: true, render: row => row.inventory_count },
+          { key: 'quotes', label: 'Quotes in', numeric: true, render: row => `${row.quote_count} of ${row.invited_count}` },
+          { key: 'deadline', label: 'Deadline', render: row => deadline(row.closes_at) },
+          { key: 'status', label: 'Status', render: row => <Badge round={row}/> },
+        ]}/>
+    </Panel>}
+  </>;
 }
-
 function consolidate(rows) {
   const groups = new Map();
   for (const request of rows) for (const line of request.lines) {
@@ -112,18 +120,25 @@ function RoundBuilder() {
       else { refresh(); setStep(0); }
     } finally { setBusy(false); }
   }
+  const problem = !rows.length ? 'Choose at least one requirement.' : !sameMonth ? 'Choose requirements for the same month.'
+    : step === 2 && !invited.length ? 'Choose at least one supplier.'
+    : step === 3 && !closes ? 'Set a closing time.' : step === 3 && +new Date(utcTime(closes)) <= Date.now() ? 'The closing time must be in the future.' : undefined;
   return <>
-    <Steps current={step} items={['Choose requirements','Check quantities','Choose suppliers','Deadline and publish'].map(title => ({ title }))} className="mb-5"/>
-    {error && <Alert type="error" title={error}/>}
-    {step === 0 && <Card><Table rowKey="id" dataSource={data || []} loading={!data && !error} rowSelection={{ selectedRowKeys: selected, onChange: setSelected }}
-      columns={[{title:'Request',render:(_,r)=>r.code+' · v'+r.revision},{title:'Inventory',dataIndex:'inventory_name'},{title:'Month',dataIndex:'target_month'},{title:'Items',render:(_,r)=>r.lines.length}]} scroll={{x:650}}/></Card>}
-    {step === 1 && <Card title="Consolidated items"><AllocationLines lines={lines}/></Card>}
-    {step === 2 && <Card title="Eligible suppliers"><Table rowKey="id" dataSource={suppliers} rowSelection={{ selectedRowKeys: invited, onChange: setInvited, getCheckboxProps: row => ({ disabled:Number(row.covered)!==destinations.length }) }}
-      columns={[{title:'Supplier',dataIndex:'name'},{title:'Code',dataIndex:'code'},{title:'Destination coverage',render:(_,r)=>r.covered+' / '+destinations.length},{title:'Eligibility', render:(_,r)=> Number(r.covered)===destinations.length?'Eligible':'Missing inventory assignment'}]}/></Card>}
-    {step === 3 && <Space orientation="vertical" className="w-full"><Card title="Deadline and instructions"><label>Closing time (IST)<Input type="datetime-local" value={closes} onChange={e=>setCloses(e.target.value)}/></label>
-      <label>Instructions<Input.TextArea value={instructions} onChange={e=>setInstructions(e.target.value)}/></label></Card>
-      <Card title="Round summary"><p>{rows.length} requirements · {destinations.length} inventories · {invited.length} suppliers</p><AllocationLines lines={lines}/></Card></Space>}
-    <ActionFooter summary={selected.length+' requirements selected'} problem={!sameMonth?'Choose requirements for the same month.':undefined}>
+    <Steps size="small" current={step} items={['Choose requirements','Check quantities','Choose suppliers','Deadline and publish'].map(title => ({ title }))}/>
+    {error && <LoadProblem error={error} onRetry={refresh}/>}
+    {step === 0 && <Panel title="Approved requirements" count={data?.length}><Table rowKey="id" size="middle" dataSource={data || []} loading={!data && !error} pagination={{ hideOnSinglePage: true }}
+      locale={{ emptyText: <EmptyState title="No approved requirements are waiting" reason="Approve a requirement first, then come back to create a round."/> }}
+      rowSelection={{ selectedRowKeys: selected, onChange: setSelected, getCheckboxProps: row => ({ 'aria-label': 'Choose ' + row.code }) }}
+      columns={[{title:'Request',render:(_,r)=>r.code+' v'+r.revision},{title:'Inventory',dataIndex:'inventory_name'},{title:'Month',render:(_,r)=>istMonth(r.target_month)},{title:'Items',align:'right',render:(_,r)=>r.lines.length}]} scroll={{x:560}}/></Panel>}
+    {step === 1 && <Panel title="Consolidated items" count={lines.length}><AllocationLines lines={lines}/></Panel>}
+    {step === 2 && <Panel title="Suppliers to invite" count={suppliers.length}><Table rowKey="id" size="middle" dataSource={suppliers} pagination={{ hideOnSinglePage: true }}
+      locale={{ emptyText: <EmptyState title="No active suppliers found" reason="Activate a supplier and assign it to these inventories."/> }}
+      rowSelection={{ selectedRowKeys: invited, onChange: setInvited, getCheckboxProps: row => ({ disabled:Number(row.covered)!==destinations.length, 'aria-label': 'Invite ' + row.name }) }}
+      columns={[{title:'Supplier',dataIndex:'name'},{title:'Code',dataIndex:'code'},{title:'Inventories covered',render:(_,r)=>r.covered+' of '+destinations.length},{title:'Can quote', render:(_,r)=> Number(r.covered)===destinations.length?<StatusBadge tone="success">Yes</StatusBadge>:<StatusBadge tone="warning">Not assigned to every inventory</StatusBadge>}]} scroll={{x:560}}/></Panel>}
+    {step === 3 && <><Panel title="Deadline and instructions"><div className="proc-form proc-form-narrow"><label>Closing time (IST)<Input type="datetime-local" value={closes} onChange={e=>setCloses(e.target.value)}/><small>Suppliers can revise a quotation until this time.</small></label>
+      <label>Instructions<Input.TextArea rows={3} value={instructions} onChange={e=>setInstructions(e.target.value)}/><small>Optional. Every invited supplier sees this.</small></label></div></Panel>
+      <Panel title="Round summary"><div className="proc-panel-body"><FactList items={[{label:'Requirements',value:rows.length},{label:'Inventories',value:destinations.length},{label:'Suppliers invited',value:invited.length}]}/><AllocationLines lines={lines}/></div></Panel></>}
+    <ActionFooter summary={plural(selected.length, 'requirement') + ' selected'} problem={problem}>
       {step > 0 && <Button disabled={busy||!!createdId} onClick={()=>setStep(step-1)}>Back</Button>}
       {step < 3 ? <Button type="primary" loading={busy} disabled={!rows.length||!sameMonth||(step===2&&!invited.length)} onClick={next}>Continue</Button>
         : <Button type="primary" loading={busy} disabled={!closes||+new Date(utcTime(closes))<=Date.now()} onClick={publish}>Publish round</Button>}
@@ -135,8 +150,9 @@ function RoundRecord({ id }) {
   const { data, error, refresh } = useFetch('/rounds/'+id);
   const { message } = App.useApp();
   const [action,setAction]=useState(''), [value,setValue]=useState(''), [choices,setChoices]=useState([]), [chosen,setChosen]=useState([]), [busy,setBusy]=useState(false);
-  if (error) return <Alert type="error" title={error}/>;
-  if (!data) return <Card loading/>;
+  const location=useLocation();
+  if (error) return <LoadProblem error={error} onRetry={refresh}/>;
+  if (!data) return <LoadingPanel label="Bidding round"/>;
   const editable=['draft','published'].includes(data.status);
   const change=async()=>{
     setBusy(true);
@@ -152,90 +168,69 @@ function RoundRecord({ id }) {
       setChoices(res.data.data.filter(r=>Number(r.covered)===destinations.length&&!data.invitations.some(a=>a.supplier_id===r.id)));setChosen([]);setAction('invitations');
     }catch(err){message.error(errorText(err));}
   }
-  return <Space orientation="vertical" className="w-full">
-    <Card title={data.code} extra={<Badge round={data}/>}><p>Closes {deadline(data.closes_at)} IST</p><p>{data.instructions}</p>
-      <Space wrap>{data.status==='draft'&&<Button type="primary" onClick={()=>setAction('publish')}>Publish</Button>}
+  const requests=[...new Set(data.lines.flatMap(line=>line.allocations.map(a=>a.request_code)).filter(Boolean))];
+  const supplierName=q=>data.invitations.find(row=>row.supplier_id===q.supplier_id)?.name||q.code;
+  const quoted=new Set(data.quotes.map(q=>q.supplier_id)).size;
+  const open=title=>{setValue('');setAction(title);};
+  const actionTitle={deadline:'Extend deadline',invitations:'Invite suppliers',cancel:'Cancel round',publish:'Publish round'}[action];
+  return <>
+    <Panel title={data.code} extra={<Badge round={data}/>}><div className="proc-panel-body">
+      <ProcurementTrail steps={[
+        {label:'Requirements',value:requests.length?requests.length>2?requests.length+' requirements':requests.join(', '):'Not recorded',to:requests.length?{pathname:base+'/requirements',search:location.search}:undefined},
+        {label:'Quote round',value:data.code,current:true},
+        {label:'Purchase orders',value:data.status==='awarded'?'Open purchase orders':undefined,to:data.status==='awarded'?{pathname:base+'/orders',search:location.search}:undefined},
+      ]}/>
+      <FactList items={[{label:'Closes',value:deadline(data.closes_at)+' IST'},{label:'Time left',value:isOpen(data)?timeLeft(data.closes_at,Date.now()):'Closed'},
+        {label:'Quotes in',value:quoted+' of '+data.invitations.length},{label:'Items',value:data.lines.length}]}/>
+      {data.instructions&&<p className="proc-muted">{data.instructions}</p>}
+      <div className="proc-actions">{data.status==='draft'&&<Button type="primary" onClick={()=>open('publish')}>Publish</Button>}
         {data.quotes.length>0&&<Button type="primary" onClick={()=>go('/rounds/'+id+'/compare')}>Compare quotations</Button>}
-        {editable&&<><Button onClick={()=>{setValue('');setAction('deadline');}}>Extend deadline</Button><Button onClick={inviteMore}>Invite more suppliers</Button><Button danger onClick={()=>{setValue('');setAction('cancel');}}>Cancel round</Button></>}
-        <Button onClick={()=>window.print()}>Print indent</Button></Space>
-    </Card>
-    <Card title="Consolidated items"><AllocationLines lines={data.lines}/></Card>
-    <Card title="Supplier responses"><Table rowKey="supplier_id" dataSource={data.invitations} pagination={false} columns={[
-      {title:'Supplier',dataIndex:'name'},{title:'Response',render:(_,row)=>data.quotes.some(q=>q.supplier_id===row.supplier_id)?'Submitted':row.sent_at?'Invited':'Pending publication'},
-      {title:'Quoted revisions',render:(_,row)=>data.quotes.filter(q=>q.supplier_id===row.supplier_id).length}]}/></Card>
-    <Card title="Submitted quotations"><Collapse items={data.quotes.map(q=>({key:q.id,label:(data.invitations.find(r=>r.supplier_id===q.supplier_id)?.name||q.code)+' · v'+q.revision,children:<>
-      <p>Delivery {q.delivery_days} days · Freight {currency(q.freight)} ({q.freight_basis})</p>
-      {q.lines.map(line=><p key={line.id}>{data.lines.find(r=>r.id===line.round_line_id)?.item_name} · {line.availability} · {line.quantity} · {line.unit_rate==null?'—':currency(line.unit_rate)}</p>)}</>}))}/></Card>
-    <Modal open={!!action} title={action==='deadline'?'Extend deadline':action==='invitations'?'Invite suppliers':action==='cancel'?'Cancel round':'Publish round'} onCancel={()=>setAction('')} confirmLoading={busy}
-      onOk={change} okButtonProps={{disabled:action==='cancel'&&!value.trim()||action==='deadline'&&!value||action==='invitations'&&!chosen.length}}>
-      {action==='deadline'&&<Input type="datetime-local" aria-label="New deadline IST" value={value} onChange={e=>setValue(e.target.value)}/>}
-      {action==='cancel'&&<Input.TextArea placeholder="Reason" value={value} onChange={e=>setValue(e.target.value)}/>}
-      {action==='invitations'&&<Select mode="multiple" style={{width:'100%'}} value={chosen} onChange={setChosen} options={choices.map(r=>({value:r.id,label:r.name}))}/>}
-    </Modal>
-  </Space>;
+        {editable&&<><Button onClick={()=>open('deadline')}>Extend deadline</Button><Button onClick={inviteMore}>Invite more suppliers</Button></>}
+        <Button onClick={()=>window.print()}>Print indent</Button></div>
+    </div></Panel>
+    <Panel title="Supplier responses" count={data.invitations.length}><DataTable label="Supplier responses" rows={data.invitations.map(row=>({...row,key:row.supplier_id}))} empty="No suppliers invited yet" columns={[
+      {key:'name',label:'Supplier'},
+      {key:'response',label:'Response',render:row=>data.quotes.some(q=>q.supplier_id===row.supplier_id)?<StatusBadge dot tone="success">Submitted</StatusBadge>:row.sent_at?<StatusBadge dot tone="info">Invited</StatusBadge>:<StatusBadge dot tone="neutral">Sent on publishing</StatusBadge>},
+      {key:'revisions',label:'Versions submitted',numeric:true,render:row=>data.quotes.filter(q=>q.supplier_id===row.supplier_id).length}]}/></Panel>
+    <Panel title="Submitted quotations" count={data.quotes.length}>{data.quotes.length?<Collapse ghost items={data.quotes.map(q=>({key:q.id,label:supplierName(q)+' v'+q.revision,children:<div className="proc-panel-body">
+      <FactList items={[{label:'Delivery',value:plural(q.delivery_days,'day')},{label:'Freight',value:currency(q.freight)+(q.freight_basis==='per_delivery'?' per delivery':' per order')}]}/>
+      <DataTable label={'Quotation from '+supplierName(q)} rows={q.lines} columns={[
+        {key:'item',label:'Item',render:line=>data.lines.find(row=>row.id===line.round_line_id)?.item_name},
+        {key:'availability',label:'Can supply',render:line=>({available:'In full',partial:'In part',unavailable:'No'})[line.availability]||line.availability},
+        {key:'quantity',label:'Quantity',numeric:true,render:line=>Number(line.quantity)},
+        {key:'rate',label:'Rate',numeric:true,render:line=>line.unit_rate==null?'—':currency(line.unit_rate)}]}/></div>}))}/>
+      :<EmptyState title="No quotations yet" reason={isOpen(data)?'Suppliers can submit until the deadline.':'No supplier quoted before the deadline.'}/>}</Panel>
+    <Panel title="Consolidated items" count={data.lines.length}><AllocationLines lines={data.lines}/></Panel>
+    {editable&&<div className="proc-danger-row"><p><strong>Cancel this round.</strong> Suppliers can no longer quote, and no orders are issued from it.</p><Button danger onClick={()=>open('cancel')}>Cancel round</Button></div>}
+    {action&&<ProcPanel open title={actionTitle} subtitle={data.code} onClose={()=>setAction('')} confirmLoading={busy} onOk={change} okText={action==='invitations'?'Send invitations':actionTitle} cancelText="Back"
+      okButtonProps={{danger:action==='cancel',disabled:action==='cancel'&&!value.trim()||action==='deadline'&&!value||action==='invitations'&&!chosen.length}}>
+      <div className="proc-form">
+        {action==='publish'&&<p>Invited suppliers are told straight away and can quote until {deadline(data.closes_at)} IST.</p>}
+        {action==='deadline'&&<label>New deadline (IST)<Input type="datetime-local" value={value} onChange={e=>setValue(e.target.value)}/><small>Now closes {deadline(data.closes_at)}.</small></label>}
+        {action==='cancel'&&<label>Reason<Input.TextArea rows={4} value={value} onChange={e=>setValue(e.target.value)}/></label>}
+        {action==='invitations'&&(choices.length?<label>Suppliers<Select mode="multiple" aria-label="Suppliers" value={chosen} onChange={setChosen} options={choices.map(r=>({value:r.id,label:r.name}))}/></label>:<p>Every supplier who covers these inventories is already invited.</p>)}
+      </div></ProcPanel>}
+  </>;
 }
 
-function QuoteEditor({ round, refresh }) {
-  const { message }=App.useApp();
-  const { can }=usePermissions();
-  const latest=round.quotes[0];
-  const [lines,setLines]=useState(()=>Object.fromEntries((latest?.lines||[]).map(row=>[row.round_line_id,{...row,quantity:Number(row.quantity),unit_rate:row.unit_rate==null?null:Number(row.unit_rate)}])));
-  const [terms,setTerms]=useState({delivery_days:latest?.delivery_days||null,freight:latest?.freight==null?0:Number(latest.freight),freight_basis:latest?.freight_basis||'per_order',terms:latest?.terms||''});
-  const [review,setReview]=useState(false),[busy,setBusy]=useState(false);
-  const key=useRef(null);
-  const writable=isOpen(round)&&can('supplier-quotations',latest?.status==='submitted'?'create':'edit');
-  const patch=(line,values)=>setLines(old=>({...old,[line.id]:{...old[line.id],round_line_id:line.id,...values}}));
-  const valid=round.lines.every(line=>{
-    const row=lines[line.id];
-    return row&& (row.availability==='unavailable'||(row.quantity>0&&row.quantity<=Number(line.quantity)&&row.unit_rate>0));
-  })&&terms.delivery_days>0&&terms.freight>=0;
-  const total=Object.values(lines).reduce((s,row)=>s+Number(row.quantity||0)*Number(row.unit_rate||0),0)+Number(terms.freight||0);
-  async function save(submit) {
-    const body={...terms,base_revision:latest?.revision||0,publication_version:round.publication_version,
-      lines:Object.values(lines)};
-    const fingerprint=JSON.stringify(body);
-    if(key.current?.fingerprint!==fingerprint) key.current={fingerprint,key:crypto.randomUUID()};
-    setBusy(true);
-    try {
-      if(submit) await api.post(base+'/rounds/'+round.id+'/quotes',{...body,submission_key:key.current.key});
-      else await api.put(base+'/supplier/opportunities/'+round.id+'/draft',body);
-      message.success(submit?'Quotation submitted':'Draft saved'); refresh();
-    } catch(err){message.error(errorText(err));} finally{setBusy(false);}
-  }
-  return <Space orientation="vertical" className="w-full">
-    <Card title={round.code} extra={<Badge round={round}/>}><p>Closes {deadline(round.closes_at)} IST</p>{round.instructions&&<p>{round.instructions}</p>}
-      {latest?.status==='submitted'&&<StatusBadge tone="success">Submitted · v{latest.revision}</StatusBadge>}</Card>
-    {round.lines.map(line=>{
-      const value=lines[line.id]||{};
-      return <Card key={line.id} title={line.item_name} extra={Number(line.quantity)+' '+line.unit}>
-        <p>{line.specification}</p><details><summary>{new Set(line.allocations.map(a=>a.inventory_name)).size} destinations</summary>{line.allocations.map((a,i)=><p key={i}>{a.inventory_name} · {a.quantity} {line.unit}</p>)}</details>
-        <Radio.Group disabled={!writable||review} value={value.availability} onChange={e=>patch(line,{availability:e.target.value,quantity:e.target.value==='available'?Number(line.quantity):e.target.value==='unavailable'?0:null})}
-          options={[{label:'Can supply',value:'available'},{label:'Part',value:'partial'},{label:'No',value:'unavailable'}]}/>
-        {value.availability==='partial'&&<label className="block mt-2">Offered quantity<InputNumber disabled={!writable||review} min={0.01} max={Number(line.quantity)-0.01} value={value.quantity} onChange={quantity=>patch(line,{quantity})}/></label>}
-        {value.availability&&value.availability!=='unavailable'&&<label className="block mt-2">Rate ₹ / {line.unit}<InputNumber disabled={!writable||review} min={0.01} precision={2} value={value.unit_rate} onChange={unit_rate=>patch(line,{unit_rate})}/></label>}
-        <p className="text-right font-semibold">{currency(Number(value.quantity||0)*Number(value.unit_rate||0))}</p>
-      </Card>;
-    })}
-    <Card title="Delivery and terms"><Space wrap>
-      <label>Freight ₹<InputNumber disabled={!writable||review} min={0} precision={2} value={terms.freight} onChange={freight=>setTerms(old=>({...old,freight}))}/></label>
-      <label>Freight basis<Select disabled={!writable||review} value={terms.freight_basis} onChange={freight_basis=>setTerms(old=>({...old,freight_basis}))} options={[{value:'per_order',label:'Per order'},{value:'per_delivery',label:'Per delivery'}]}/></label>
-      <label>Delivery days<InputNumber disabled={!writable||review} min={1} max={365} precision={0} value={terms.delivery_days} onChange={delivery_days=>setTerms(old=>({...old,delivery_days}))}/></label>
-      </Space><Input.TextArea disabled={!writable||review} placeholder="Commercial terms" value={terms.terms} onChange={e=>setTerms(old=>({...old,terms:e.target.value}))}/></Card>
-    {writable&&<ActionFooter summary={Object.keys(lines).length+' of '+round.lines.length+' items · '+currency(total)+' incl. one freight charge'} problem={!valid?'Complete each item and delivery terms.':undefined}>
-      {review?<><Button onClick={()=>setReview(false)}>Back</Button><Button type="primary" loading={busy} disabled={!valid} onClick={()=>save(true)}>Submit quotation</Button></>:
-        <><Button loading={busy} disabled={!can('supplier-quotations','edit')} onClick={()=>save(false)}>Save draft</Button><Button type="primary" disabled={!valid||!can('supplier-quotations','create')} onClick={()=>setReview(true)}>Review</Button></>}
-    </ActionFooter>}
-    {round.quotes.length>0&&<Card title="Quotation history">{round.quotes.map(row=><p key={row.id}>{row.code} · v{row.revision} · {row.status}</p>)}</Card>}
-  </Space>;
-}
 function Opportunity({ id }) {
   const {data,error,refresh}=useFetch('/supplier/opportunities/'+id);
-  if(error)return <Alert type="error" title={error}/>;
-  return data?<QuoteEditor key={data.quotes[0]?.updatedAt||data.id} round={data} refresh={refresh}/>:<Card loading/>;
+  if(error)return <LoadProblem error={error} onRetry={refresh}/>;
+  return data?<QuoteEditor key={data.quotes[0]?.updatedAt||data.id} round={data} refresh={refresh}/>:<LoadingPanel label="Quotation"/>;
 }
+const PAGES = {
+  rounds: ['Bidding rounds', 'Ask suppliers to quote for approved requirements, then compare what they offer.'],
+  'rounds/new': ['Create round', 'Combine approved requirements and invite suppliers to quote.'],
+  'rounds/detail': ['Bidding round'],
+  opportunities: ['Open requirements'], 'opportunities/detail': ['Quotation'], quotes: ['My quotations'],
+};
 export default function BiddingWorkspace({ page, id, role }) {
-  const titles={'rounds':'Bidding rounds','rounds/new':'Create round','rounds/detail':'Bidding round','opportunities':'Open requirements','opportunities/detail':'Quotation','quotes':'My quotations'};
-  return <section className="p-4 md:p-6"><WorkspaceContextHeader title={titles[page]}/>
-    {page==='rounds/new'?<RoundBuilder/>:page==='rounds/detail'?<RoundRecord id={id}/>:page==='opportunities/detail'?<Opportunity id={id}/>:<RoundsList supplier={role==='supplier'} quotesOnly={page==='quotes'}/>}
-  </section>;
+  const location = useLocation();
+  const [title, description] = PAGES[page];
+  const parent = page.startsWith('rounds/') ? ['/rounds', 'Bidding rounds'] : page === 'opportunities/detail' ? ['/opportunities', 'Open requirements'] : null;
+  return <ProcurementPage title={title} description={description}
+    backTo={parent ? { pathname: base + parent[0], search: location.search } : undefined} backLabel={parent?.[1]}>
+    {page==='rounds/new'?<RoundBuilder/>:page==='rounds/detail'?<RoundRecord id={id}/>:page==='opportunities/detail'?<Opportunity id={id}/>
+      :role==='supplier'?<SupplierRounds quotesOnly={page==='quotes'}/>:<AdminRounds/>}
+  </ProcurementPage>;
 }

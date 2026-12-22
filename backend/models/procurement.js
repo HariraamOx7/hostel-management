@@ -16,6 +16,13 @@ export const ProcurementSeller = sequelize.define('ProcurementSeller', {
   verified_by: actor(),
 }, { tableName: 'tbl_procurement_seller', updatedAt: false });
 
+// The in-app switch for one inventory. Without a row, PROCUREMENT_INVENTORY_IDS decides.
+export const ProcurementInventorySetting = sequelize.define('ProcurementInventorySetting', {
+  inventory_id: reference('tbl_inventory', true),
+  enabled: { ...required(DataTypes.BOOLEAN), defaultValue: false },
+  updated_by: actor(),
+}, { tableName: 'tbl_procurement_inventory_setting' });
+
 export const ProcurementPeriod = sequelize.define('ProcurementPeriod', {
   id: id(),
   inventory_id: { ...reference('tbl_inventory'), allowNull: true },

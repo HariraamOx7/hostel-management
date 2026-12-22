@@ -32,7 +32,7 @@ api.interceptors.request.use(async (config) => {
   const path = (config.url || '').split('?')[0];
   const catalogue = config.workspaceCatalogue && config.method === 'get' && path === '/inventories';
   const wardenApproval = workspace === 'warden' && /^\/exit-approvals(?:\/|$)/.test(path);
-  const scopedRoute = !catalogue && (wardenApproval || /^\/(warden|mess|menu-planning|inventories|procurement)(?:\/|$)|^\/outpass\/(warden|approve|reject)(?:\/|$)/.test(path));
+  const scopedRoute = !catalogue && (wardenApproval || /^\/(warden|mess|menu-planning|inventories|procurement|insights\/(?:fees|warden|mess|data-quality))(?:\/|$)|^\/outpass\/(warden|approve|reject)(?:\/|$)/.test(path));
   if (config.responseType === 'blob' && /\/mess\/.*(report|export)/i.test(path) && !config.reportFormatConfirmed) {
     const format = await requestReportFormat({ title: 'Choose export format', formats: ['xlsx'] });
     if (!format) throw new axios.CanceledError('Report generation cancelled.');
@@ -79,6 +79,8 @@ export const inventoryAPI = {
   list: options => api.get('/inventories', options),
   create: data => api.post('/inventories', data),
   update: (id, data) => api.put(`/inventories/${id}`, data),
+  procurement: id => api.get(`/inventories/${id}/procurement`),
+  setProcurement: (id, enabled) => api.put(`/inventories/${id}/procurement`, { enabled }),
 };
 
 // Response interceptor to handle errors
@@ -204,6 +206,7 @@ export const adminAPI = {
   createUser: (data) => api.post('/admin/users', data),
   getUsers: (params) => api.get('/admin/users', { params }),
   updateUser: (id, data) => api.put(`/admin/users/${id}`, data),
+  changeUserPassword: (id, data) => api.put(`/admin/users/${id}/password`, data),
   deleteUser: (id) => api.delete(`/admin/users/${id}`),
 
   // Room Type Management - Complete CRUD

@@ -10,6 +10,7 @@ export default function SidePanel({
   okButtonProps, cancelButtonProps, closable = true, keyboard = true,
   mask, maskClosable, className = '', styles, destroyOnHidden, forceRender,
   afterClose, extra, children, embedded = false, zIndex, getContainer,
+  subtitle, closePlacement,
 }) {
   const close = onClose || onCancel;
   const pending = useRef(false);
@@ -38,9 +39,10 @@ export default function SidePanel({
     <h3>{title}</h3><div className="workspace-side-panel-embedded-body">{children}</div>{panelFooter}
   </section> : null;
   const panelSize = size || (typeof width === 'number' ? `min(100%, ${width}px)` : `min(100%, ${width})`);
-  return <Drawer placement="right" open={open ?? visible} title={title} extra={extra}
+  return <Drawer placement="right" open={open ?? visible} extra={extra}
+    title={subtitle ? <>{title}<span className="workspace-side-panel-subtitle">{subtitle}</span></> : title}
     size={panelSize} className={`workspace-side-panel ${className}`}
-    onClose={canClose ? close : undefined} closable={canClose}
+    onClose={canClose ? close : undefined} closable={canClose && closePlacement ? { placement: closePlacement } : canClose}
     keyboard={canClose && keyboard}
     mask={typeof mask === 'boolean' ? mask : { ...mask, closable: canClose && Boolean(mask?.closable ?? maskClosable ?? false) }}
     footer={panelFooter} destroyOnHidden={destroyOnHidden} forceRender={forceRender}

@@ -14,6 +14,7 @@ import { message } from '../common/workspaceFeedback';
 import { RefreshCw } from 'lucide-react';
 import { wardenAPI } from '../../services/api';
 import moment from 'moment';
+import StudentNameLink from './StudentNameLink';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -112,7 +113,7 @@ const ComplaintManagement = () => {
 
   const columns = [
     { title: 'Resident', key: 'resident', render: (_, row) => <>
-      <Text strong>{row.Student?.userName || `Resident #${row.student_id}`}</Text>
+      <Text strong><StudentNameLink studentId={row.student_id}>{row.Student?.userName || `Resident #${row.student_id}`}</StudentNameLink></Text>
       {row.Student?.roll_number && <div className="text-xs text-slate-500">{row.Student.roll_number}</div>}
     </> },
     { title: 'Complaint', dataIndex: 'subject', render: (subject, row) => <>
@@ -166,7 +167,7 @@ const ComplaintManagement = () => {
         <RequestReviewDialog
           title={selectedComplaint ? `Review complaint #${selectedComplaint.id}` : 'Review complaint'}
           open={showModal} busy={actionLoading} onClose={() => setShowModal(false)}
-          resident={selectedComplaint && (selectedComplaint.Student?.userName || `Resident #${selectedComplaint.student_id}`)}
+          resident={selectedComplaint && <StudentNameLink studentId={selectedComplaint.student_id}>{selectedComplaint.Student?.userName || `Resident #${selectedComplaint.student_id}`}</StudentNameLink>}
           hostel={scope?.name || user?.hostel?.name}
           status={selectedComplaint && <Tag color={statusConfig[selectedComplaint.status]?.color}
             className={selectedComplaint.status === 'submitted' ? 'request-pending-tag' : undefined}>

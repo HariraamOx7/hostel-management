@@ -16,6 +16,7 @@ import { approvedReduction, categoryInfo, reductionCategories, reductionStatus }
 import ReductionEvidence from './ReductionEvidence';
 import { WorkflowStepsTags, pendingPreApprovalSummary } from './WorkflowStageBadge';
 import { reductionApprovalAction } from '../../../../shared/workflowSettings.js';
+import StudentNameLink from '../warden/StudentNameLink';
 
 const pendingReduction = row => ['pending_admin', 'needs_correction'].includes(row.status);
 
@@ -68,7 +69,7 @@ export default function ReductionReview({ role: screenRole }) {
   };
   const visible = filterRequests(rows, search, row => [row.id]);
   const columns = [
-    { title: 'Student', key: 'student', render: (_, row) => <><strong>{row.Student?.userName || `Student #${row.student_id}`}</strong><div>{row.Student?.roll_number}</div></> },
+    { title: 'Student', key: 'student', render: (_, row) => <><strong><StudentNameLink studentId={row.student_id}>{row.Student?.userName || `Student #${row.student_id}`}</StudentNameLink></strong><div>{row.Student?.roll_number}</div></> },
     ...(role === 'admin' ? [{ title: 'Hostel', key: 'hostel', render: (_, row) => row.Hostel?.name }] : []),
     { title: 'Category', key: 'category', render: (_, row) => <>{categoryInfo(row.category)?.label || 'Legacy request'}<div><Tag>{row.attendance_status === 'A' ? 'Absent' : row.attendance_status || 'Unclassified'} on approval</Tag></div></> },
     { title: 'Start → end date', key: 'period', render: (_, row) => <>{row.from_date} → {row.to_date}<div>{row.requested_days} days, inclusive</div></> },
@@ -104,7 +105,7 @@ export default function ReductionReview({ role: screenRole }) {
             pagination={requestPagination} loading={loading} scroll={{ x: 1020 }} />}
     </RequestQueue>
     <RequestReviewDialog open={Boolean(selected)} title={selected ? `Review reduction request #${selected.id}` : 'Review reduction request'}
-      onClose={closeReview} busy={saving} resident={selected?.Student?.userName} hostel={selected?.Hostel?.name}
+      onClose={closeReview} busy={saving} resident={selected && <StudentNameLink studentId={selected.student_id}>{selected.Student?.userName}</StudentNameLink>} hostel={selected?.Hostel?.name}
       status={selected && <Tag color={approvedReduction(selected) ? 'success' : selected.status === 'pending_admin' ? 'warning' : 'default'}
         className={selected.status === 'pending_admin' ? 'request-pending-tag' : undefined}>{reductionStatus(selected)}</Tag>}
       details={selected ? [['From', selected.from_date], ['To', selected.to_date], ['Days', selected.requested_days],

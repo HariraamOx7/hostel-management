@@ -15,6 +15,7 @@ import {
 import { wardenAPI, messAPI } from '../../services/api';
 import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
 import moment from 'moment';
+import StudentNameLink from './StudentNameLink';
 const { Title, Text } = Typography;
 const { Panel } = Collapse;
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -238,7 +239,7 @@ function MonthlyRegister({ staff, hostelName, selectedMonth, setSelectedMonth })
       title: 'Student Name',
       dataIndex: 'MessBillStudent',
       key: 'student',
-      render: (student) => <span>{student?.userName || 'Unknown'}</span>
+      render: (student, record) => <StudentNameLink studentId={record.student_id}>{student?.userName || 'Unknown'}</StudentNameLink>
     },
     {
       title: 'Bill Amount',

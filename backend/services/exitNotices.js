@@ -1,5 +1,5 @@
 import { returnReminder } from './campusPresence.js';
-import { access } from './exitApprovals.js';
+import { access, awaitingOnlyWarden } from './exitApprovals.js';
 import { tutorMailEnabled } from './exitMailConfig.js';
 import { Op } from 'sequelize';
 import sequelize from '../config/database.js';
@@ -67,9 +67,13 @@ export async function queueApproverAlerts(row, previous, transaction) {
   if (!row.snapshot?.policy?.events?.includes('Approval required') ||
       !['Pending','Correction required','Ready for checkout','Currently outside','Overdue','Completed'].includes(row.status)) return;
   const reopened = row.items.filter(item => item.status==='Pending');
+  // Alert the warden only when it is really their turn across the whole request.
+  const turn=(items,item)=>(item.current||[]).filter(role=>
+    role!=='Warden'||item.name==='Mess reduction'||awaitingOnlyWarden({items}));
   const newRoles = new Set(reopened.flatMap(item => {
     const former=previous.find(entry=>entry.name===item.name && entry.status==='Pending');
-    return (item.current||[]).filter(role=>!former?.current?.includes(role));
+    const before=former?turn(previous,former):[];
+    return turn(row.items,item).filter(role=>!before.includes(role));
   }));
   if(tutorMailEnabled()&&!reopened.some(item=>item.name!=='Checkout'&&item.current?.includes('Tutor'))) newRoles.delete('Tutor');
   if(!newRoles.size)return;

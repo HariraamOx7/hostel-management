@@ -10,6 +10,30 @@ export const HOSTEL_INFORMATION = {
 const crud = ['view', 'create', 'edit', 'delete'];
 const students = ['student'];
 const screen = (id, label, group, roles, actions = ['view'], views = [], note = '') => ({ id, label, group, roles: ['admin', ...roles.filter(r => r !== 'admin')], actions, views, note });
+// Summary pages served by /api/insights. They keep their defaults on installs with a saved policy.
+function insightScreens() {
+  return [
+    screen('fees-dues', 'Fees and Dues', 'Fees', ['warden', 'associate_warden'], ['view', 'create'], ['fees-dues'], 'Add / submit allows sending fee reminders.'),
+    screen('fee-reminder-settings', 'Fee Reminder Settings', 'Fees', [], ['view', 'edit'], ['fee-reminders']),
+    screen('pending-items', 'Pending Too Long', 'Oversight', ['associate_warden'], ['view', 'edit'], ['pending-too-long'], 'Edit allows reminders and complaint assignment.'),
+    screen('warden-numbers', 'Today in Numbers', 'Students', ['warden'], ['view'], ['today-numbers']),
+    screen('warden-maintenance', 'Maintenance Jobs', 'Rooms', ['warden'], ['view', 'edit'], ['warden-maintenance']),
+    screen('room-history', 'Room History', 'Rooms', ['warden'], ['view'], ['room-history']),
+    screen('system-health', 'System Health', 'Administration', [], ['view'], ['system-health']),
+    screen('data-quality', 'Data Quality', 'Administration', [], ['view'], ['data-quality']),
+    screen('my-requests', 'My Requests', 'Student services', ['student'], ['view'], ['my-requests']),
+    screen('fee-ledger', 'Fee Ledger', 'Student services', ['student'], ['view'], ['fee-ledger']),
+    screen('tutor-hostellers', 'My Hostellers', 'Tutor services', ['tutor'], ['view'], ['tutor-hostellers']),
+    screen('tutor-history', 'Decision History', 'Tutor services', ['tutor'], ['view'], ['tutor-history']),
+    screen('security-movement', 'Today’s Movement', 'Security', ['security'], ['view'], ['movement-today']),
+    screen('guest-register', 'Guest Register', 'Security', ['security'], ['view', 'edit'], ['guest-register']),
+    screen('mess-plan-actual', 'Plan vs Actual', 'Mess & dining', ['mess'], ['view'], ['plan-actual']),
+    screen('mess-cost-trends', 'Cost Trends', 'Mess & dining', ['mess'], ['view'], ['cost-trends']),
+  ];
+}
+export const NEW_SCREEN_IDS = new Set(['fees-dues', 'fee-reminder-settings', 'pending-items', 'warden-numbers', 'warden-maintenance',
+  'room-history', 'system-health', 'data-quality', 'my-requests', 'fee-ledger', 'tutor-hostellers', 'tutor-history',
+  'security-movement', 'guest-register', 'mess-plan-actual', 'mess-cost-trends']);
 export const SCREENS = [
   screen('dashboard', 'Dashboard', 'General', ['warden', 'mess', ...students, 'parent', 'tutor', 'security'], ['view'], ['dashboard','exit-strength']),
   screen('notifications', 'Notifications', 'General', ['warden', 'mess', ...students, 'parent', 'tutor', 'security', 'associate_warden', 'principal','supplier'], ['view', 'edit'], ['exit-notices']),
@@ -97,6 +121,7 @@ export const SCREENS = [
   screen('tutor-portal', 'Tutor Approvals / Assigned Students', 'Tutor services', ['tutor'], ['view', 'approve'], ['tutor-approvals', 'exit-approvals'], 'Tutors can review and decide assigned students’ checkout, outpass, and mess reduction requests.'),
   screen('gate-activity', 'Gate Activity / Students Outside', 'Security', ['security'], ['view']),
   screen('gate-scan', 'Scan / Verify Gate Pass', 'Security', ['security'], ['view', 'create'], ['exit-movement']),
+  ...insightScreens(),
 ];
 export const screenById = Object.fromEntries(SCREENS.map(s => [s.id, s]));
 function initialActions(role, screen) {

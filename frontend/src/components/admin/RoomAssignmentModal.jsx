@@ -6,6 +6,7 @@ import { Search, UserMinus, Users } from 'lucide-react';
 import { adminAPI } from '../../services/api';
 import { roomHasOccupants } from '../../utils/roomDirectory';
 import WorkspaceAlert from '../common/WorkspaceAlert';
+import StudentNameLink from '../warden/StudentNameLink';
 
 export function getRoomOccupants(room) {
   return (room?.tbl_RoomAllotments || [])
@@ -272,7 +273,7 @@ export default function RoomAssignmentModal({
                     className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2.5 py-1.5"
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-slate-800">{student.userName}</div>
+                      <div className="truncate text-sm font-medium text-slate-800"><StudentNameLink studentId={student.resident_type === 'staff' ? null : student.userId}>{student.userName}</StudentNameLink></div>
                       <div className="truncate text-xs text-slate-500">
                         {student.roll_number || student.userMail || 'No roll number'}
                         {student.resident_type === 'staff' ? ' · Staff resident' : ''}

@@ -12,6 +12,7 @@ import { access, eligible, indexRequest } from '../services/exitApprovals.js';
 import { resolveAssignedStudents, verifyTutorOwnsStudent } from '../controllers/tutorController.js';
 import { ROLE_LABELS, can } from '../../shared/permissions.js';
 import { OVERSIGHT_COLLEGES } from '../../shared/roles.js';
+import { wardenLast } from '../../shared/exitEvaluation.js';
 
 const router=express.Router();
 router.use(auth);
@@ -125,7 +126,8 @@ router.get('/',handle(async(req,res,actor,where)=>{
       const mine=!emailOnly&&actor.approve&&eligible(row,item,actor.role);
       const status=mine?'Pending':item.status==='Pending'?
         (['Rejected','Cancelled'].includes(row.status)?'Closed':'Awaiting '+item.current?.join(' + ')):item.status;
-      const stages=row.snapshot.resolved?.plans[item.name]?.stages;
+      const plan=row.snapshot.resolved?.plans[item.name]?.stages;
+      const stages=plan&&wardenLast(plan);
       const stage=stages?.findIndex(group=>group.some(role=>item.current?.includes(role)));
       const nextStage=stage>=0&&item.status==='Pending'?stages[stage+1]:undefined;
       return {title:item.name,status,canDecide:mine,nextStage,file:files.find(f=>f.request_id===row.id&&f.item===item.name)?.name};

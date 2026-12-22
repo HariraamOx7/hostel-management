@@ -103,7 +103,8 @@ test('linked approval issues no early QR, requires checkout, permits late return
   assert.deepEqual(row.items.map(i => i.name), ['Checkout']);
   assert.deepEqual(row.items[0].current, ['Tutor']);
   Object.assign(row, decide(row, { role: 'Tutor', id: 4 }, { revision: 0, selected: ['Checkout'], action: 'Approved' }));
-  assert.deepEqual(studentMovementCodes(row, row.status), {});
+  // Only the warden is left, so the hostel QR is ready for the warden to scan.
+  assert.deepEqual(Object.keys(studentMovementCodes(row, row.status)), ['tripCode']);
   Object.assign(
     row,
     decide(

@@ -13,13 +13,15 @@ import { MessEmpty } from './MessPageDesign';
 
 const formatQuantity = (value, unit) => `${Number(value).toFixed(2)}${unit ? ` ${unit}` : ''}`;
 
-const PurchaseSuggestions = ({ onReceiveItem, receiveDisabled }) => {
+const PurchaseSuggestions = ({ onReceiveItem, receiveDisabled, onRequest }) => {
+  const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pickerValue, setPickerValue] = useState(dayjs());
   const [data, setData] = useState([]);
 
   const fetchData = async () => {
     setLoading(true);
+    setSelected([]);
     try {
       const params = {
         month: pickerValue.month() + 1,
@@ -87,11 +89,15 @@ const PurchaseSuggestions = ({ onReceiveItem, receiveDisabled }) => {
           value={pickerValue} onChange={value => setPickerValue(value || dayjs())} />
         <div className="workspace-toolbar-actions">
           <Button onClick={fetchData} loading={loading}>Refresh</Button>
+          {onRequest && <Button type="primary" permissionScreen="procurement-requests" permissionAction="create" disabled={loading || !data.length}
+            onClick={() => onRequest(selected.length ? data.filter(row => selected.includes(row.item_id)) : data)}>
+            {selected.length ? `Request ${selected.length} from suppliers` : 'Request all from suppliers'}
+          </Button>}
           <Button permissionScreen="purchase-orders" permissionAction="export" onClick={handleExport}>Export Order</Button>
         </div>
       </WorkspaceToolbar>
       <div className="mess-order-table">
-        <Table rowKey="item_id" columns={columns} dataSource={data} loading={loading} pagination={false} scroll={{ x: 600 }}
+        <Table rowKey="item_id" rowSelection={onRequest ? { selectedRowKeys: selected, onChange: setSelected } : undefined} columns={columns} dataSource={data} loading={loading} pagination={false} scroll={{ x: 600 }}
           locale={{ emptyText: <MessEmpty icon={PackageSearch} title="No purchase suggestions" description="There are no stock replenishment suggestions for this month." /> }} />
       </div>
     </section>

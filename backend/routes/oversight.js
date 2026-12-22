@@ -33,7 +33,7 @@ const within = values => ({ [Op.in]: values });
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const residentStatuses = ['active', 'suspended'];
 
-async function loadScope(user) {
+export async function loadScope(user) {
   const assignment = user.oversight_scope;
   const colleges = Array.isArray(assignment?.colleges)
     ? [...new Set(assignment.colleges)].filter(value => OVERSIGHT_COLLEGES.includes(value)) : [];
@@ -70,7 +70,7 @@ function selectScope(scope, query) {
   };
 }
 
-async function residents(scope, studentId) {
+export async function residents(scope, studentId) {
   const names = new Map(scope.hostels.map(hostel => [hostel.id, hostel.name]));
   const enrollments = await Enrollment.findAll({
     attributes: ['id', 'student_id', 'hostel_id', 'college', 'department', 'erp_batch_year', 'roll_number', 'status', 'enrollment_date'],

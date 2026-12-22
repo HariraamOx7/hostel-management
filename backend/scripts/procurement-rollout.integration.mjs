@@ -52,9 +52,9 @@ try{
   assert.equal((await ProcurementPeriod.findByPk(created.id)).name,'Pilot period');
   const {enabledInventoryIds}=await import('../services/procurementAccess.js');
   process.env.PROCUREMENT_INVENTORY_IDS=String(inventory.id);
-  assert.deepEqual(enabledInventoryIds(),[inventory.id]);
+  assert.deepEqual(await enabledInventoryIds(),[inventory.id]);
   delete process.env.PROCUREMENT_INVENTORY_IDS;
-  assert.deepEqual(enabledInventoryIds(),[]);
+  assert.deepEqual(await enabledInventoryIds(),[]);
   assert.equal(await ProcurementPeriod.count(),1);
   const {ProcurementPilotFeedback}=await import('../models/procurementNotifications.js');
   assert.equal(await ProcurementPilotFeedback.count(),0);

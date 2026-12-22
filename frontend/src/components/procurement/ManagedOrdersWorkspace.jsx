@@ -1,19 +1,22 @@
 import { OrderFinanceCard } from './FinanceWorkspace';
 import React, { useEffect, useRef, useState } from 'react';
-import { App, Button, Card, Input, InputNumber, Select, Space, Table } from 'antd';
-import Alert from '../common/WorkspaceAlert';
+import { App, Button, Input, InputNumber, Select } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
-import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
-import SidePanel from '../common/SidePanel';
+import ProcPanel from './ProcPanel';
 import StatusBadge from '../ui/StatusBadge';
 import Stepper from '../ui/Stepper';
 import DataTable from '../ui/DataTable';
+import FactList from '../ui/FactList';
+import Panel from '../ui/Panel';
+import QuoteComparisonGrid, { leftToAllocate } from './QuoteComparisonGrid';
+import ActionFooter from './ActionFooter';
+import ProcurementPage, { LedgerSummary, LineList, LoadingPanel, LoadProblem, PagedTable, ProcurementTrail } from './ProcurementPage';
 import { usePermissions } from '../../context/PermissionContext';
-import { currency, errorText } from './procurementFormat';
+import { currency, errorText, istDateTime } from './procurementFormat';
 
 const base='/procurement';
-const showDate=value=>value?new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}):'—';
+const showDate=istDateTime;
 const stages={to_dispatch:['To dispatch','neutral'],part_received:['Part received','warning'],received:['Received','success'],part_dispatched:['Part dispatched','warning'],dispatched:['Dispatched','info'],cancelled:['Cancelled','danger']};
 function Badge({status}){const [label,tone]=stages[status]||[status,'neutral'];return <StatusBadge dot tone={tone}>{label}</StatusBadge>;}
 function useData(path){
@@ -27,8 +30,8 @@ function useData(path){
 function useGo(){const navigate=useNavigate(),location=useLocation();return path=>navigate({pathname:base+path,search:location.search});}
 function Comparison({id}){
   const {data,error,refresh}=useData('/rounds/'+id+'/comparison');
-  if(error)return <Alert type="error" title={error} action={<Button onClick={refresh}>Retry</Button>}/>;
-  return data?<ComparisonForm key={data.round.publication_version+':'+data.round.status} data={data} refresh={refresh}/>:<Card loading/>;
+  if(error)return <LoadProblem error={error} onRetry={refresh}/>;
+  return data?<ComparisonForm key={data.round.publication_version+':'+data.round.status} data={data} refresh={refresh}/>:<LoadingPanel/>;
 }
 function ComparisonForm({data,refresh}){
   const {message}=App.useApp();const go=useGo();
@@ -39,18 +42,18 @@ function ComparisonForm({data,refresh}){
   const submission=useRef(null);
   const open= data.round.status==='published';
   const closed=+new Date(data.round.closes_at)<=Date.now();
+  const short=data.lines.find(line=>leftToAllocate(line,selection)!==0);
+  const incomplete=!selection.length?'Choose a rate for each item.':short?(()=>{const left=leftToAllocate(short,selection);
+    return left>0?`${short.item_name}: ${left} ${short.unit} still to choose.`:`${short.item_name}: ${-left} ${short.unit} too many.`;})():'';
   useEffect(()=>{
     const c=new AbortController();setUpdating(true);setIssueError('');
-    if(!selection.length){setPreview(null);setUpdating(false);return;}
+    if(incomplete){setPreview(null);setUpdating(false);return;}
     const timer=setTimeout(()=>api.post(base+'/rounds/'+data.round.id+'/comparison/preview',{selection},{signal:c.signal})
       .then(r=>{if(!c.signal.aborted)setPreview(r.data.data);})
       .catch(e=>{if(!c.signal.aborted){setIssueError(errorText(e));setPreview(null);}})
       .finally(()=>{if(!c.signal.aborted)setUpdating(false);}),150);
     return()=>{clearTimeout(timer);c.abort();};
-  },[data.round.id,selection]);
-  const optionFor=line=>data.offers.filter(q=>q.eligible&&q.lines.some(row=>row.round_line_id===line.id&&Number(row.quantity)>0&&row.unit_rate!=null));
-  const change=(index,patch)=>setSelection(rows=>rows.map((row,i)=>i===index?{...row,...patch}:row));
-  const shortfall=line=>Math.round((Number(line.quantity)-selection.filter(row=>row.round_line_id===line.id).reduce((sum,row)=>sum+Number(row.quantity||0),0))*100)/100;
+  },[data.round.id,selection,incomplete]);
   async function confirm(){
     const payload={selection,fingerprint:preview.fingerprint,rationale:rationale||null};
     const fingerprint=JSON.stringify(payload);if(submission.current?.fingerprint!==fingerprint)submission.current={fingerprint,key:crypto.randomUUID()};
@@ -59,73 +62,81 @@ function ComparisonForm({data,refresh}){
     catch(e){message.error(errorText(e));}finally{setBusy(false);}
   }
   async function rejectOffer(){setBusy(true);try{await api.post(base+'/quotes/'+reject.id+'/reject',{reason:rejectReason});setReject(null);message.success('Quotation rejected');refresh();}catch(e){message.error(errorText(e));}finally{setBusy(false);}}
-  return <Space orientation="vertical" className="w-full">
-    <div className="grid gap-3 md:grid-cols-2">
-      {data.full.map(option=><Card key={option.fingerprint} title={'Full order · '+option.orders[0].supplier_name} extra={<Button disabled={!open} onClick={()=>setSelection(option.selection)}>Select</Button>}><strong>{currency(option.total)}</strong><p>{option.orders.length} orders</p></Card>)}
-      {data.split&&<Card title="Item-wise split" extra={<Button disabled={!open} onClick={()=>setSelection(data.split.selection)}>Select</Button>}><strong>{currency(data.split.total)}</strong><p>{data.split.orders.length} orders</p></Card>}
-    </div>
-    {data.recommended&&<Card title="Recommended delivered option"><strong>{currency(data.recommended.total)}</strong><p>{data.recommended.orders.length} orders · one quoted freight charge per destination order</p></Card>}
-    <Card title="Supplier quotations"><Table rowKey="id" dataSource={data.offers} pagination={false} scroll={{x:650}} columns={[
-      {title:'Supplier',dataIndex:'supplier_name'},{title:'Revision',dataIndex:'revision'},{title:'Coverage',render:(_,q)=>q.lines.filter(l=>Number(l.quantity)>0).length+' / '+data.lines.length},
-      {title:'Freight',render:(_,q)=>currency(q.freight)+' · '+q.freight_basis},{title:'Delivery',render:(_,q)=>q.delivery_days+' days'},
-      {title:'Status',render:(_,q)=>q.rejection?'Rejected':q.eligible?'Eligible':'Unavailable'},{title:'Action',render:(_,q)=>open&&q.eligible&&<Button danger type="text" onClick={()=>{setReject(q);setRejectReason('');}}>Reject</Button>},
-    ]}/></Card>
-    <Card title="Item-wise comparison"><Table rowKey="id" dataSource={data.lines} pagination={false} scroll={{x:700}} columns={[
-      {title:'Item',dataIndex:'item_name'},{title:'Required',render:(_,l)=>l.quantity+' '+l.unit},
-      ...data.offers.map(q=>({title:q.supplier_name,key:q.id,render:(_,l)=>{const offer=q.lines.find(row=>row.round_line_id===l.id);return q.eligible&&offer?.unit_rate!=null?<>{currency(offer.unit_rate)}<small className="block">{offer.quantity} {l.unit}</small></>:'—';}}))
-    ]}/></Card>
-    <Card title="Award quantities">{data.lines.map(line=><div key={line.id} className="border-b border-slate-200 py-3">
-      <div className="flex flex-wrap justify-between"><strong>{line.item_name} · {line.quantity} {line.unit}</strong><span>{shortfall(line)===0?'Allocated':shortfall(line)+' '+line.unit+' remaining'}</span></div>
-      {selection.map((row,index)=>row.round_line_id===line.id&&<Space key={index} wrap className="mt-2">
-        <Select aria-label={'Supplier for '+line.item_name} disabled={!open} value={row.quote_id} style={{minWidth:180}} onChange={quote_id=>change(index,{quote_id})} options={optionFor(line).map(q=>({value:q.id,label:q.supplier_name}))}/>
-        <InputNumber aria-label={'Quantity for '+line.item_name} disabled={!open} min={0.01} precision={2} value={row.quantity} onChange={quantity=>change(index,{quantity})}/>
-        <Button disabled={!open} onClick={()=>setSelection(old=>old.filter((_,i)=>i!==index))}>Remove</Button>
-      </Space>)}
-      {open&&optionFor(line).some(q=>!selection.some(r=>r.round_line_id===line.id&&r.quote_id===q.id))&&<Button type="link" onClick={()=>{const q=optionFor(line).find(q=>!selection.some(r=>r.round_line_id===line.id&&r.quote_id===q.id));setSelection(old=>[...old,{round_line_id:line.id,quote_id:q.id,quantity:Math.max(0,shortfall(line))}]);}}>Split this item</Button>}
-    </div>)}</Card>
-    <Card title="Selection total"><p>{updating?'Updating…':preview?currency(preview.total):'—'}</p>
-      {!updating&&preview&&data.recommended&&preview.total>data.recommended.total&&<p>{currency(preview.total-data.recommended.total)} above the recommendation</p>}
-      {issueError&&<Alert type="warning" title={issueError}/>}
-      <Button type="primary" disabled={!open||!closed||updating||!preview||!!issueError} onClick={()=>{setReview(true);setRationale('');}}>Review award</Button>{open&&!closed&&<span className="ml-3">Award after the quotation deadline.</span>}</Card>
-    {review&&preview&&<SidePanel open title="Review award" onClose={()=>setReview(false)} confirmLoading={busy}
-      onOk={confirm} okText={'Issue '+preview.orders.length+' orders · '+currency(preview.total)}
-      okButtonProps={{disabled:preview.total>Number(data.recommended?.total??preview.total)&&!rationale.trim()}}>
-      {preview.orders.map(order=><Card key={order.inventory_id+':'+order.supplier_id} size="small" title={order.supplier_name+' · '+order.inventory_name} className="mb-3">
-        {order.lines.map((line,i)=><p key={i}>{line.item_name} · {line.quantity} {line.unit} · {currency(line.amount)}</p>)}
-        <p>Freight {currency(order.freight)} · Total <strong>{currency(order.total)}</strong></p></Card>)}
-      <Input.TextArea placeholder="Award reason" value={rationale} onChange={e=>setRationale(e.target.value)}/>
-    </SidePanel>}
-    {reject&&<SidePanel open title={'Reject '+reject.supplier_name} onClose={()=>setReject(null)} confirmLoading={busy} onOk={rejectOffer} okText="Reject quotation" okButtonProps={{disabled:!rejectReason.trim()}}>
-      <Input.TextArea placeholder="Reason" value={rejectReason} onChange={e=>setRejectReason(e.target.value)}/>
-    </SidePanel>}
-  </Space>;
+  const above=preview&&data.recommended?preview.total-data.recommended.total:0;
+  const blocker=!open?'This round is no longer open for an award.':!closed?'You can award after the deadline, '+showDate(data.round.closes_at)+' IST.':issueError||incomplete;
+  const same=option=>option&&JSON.stringify(option.selection)===JSON.stringify(selection);
+  const mixed=data.recommended&&data.recommended.fingerprint!==data.split?.fingerprint;
+  return <>
+    <section className="proc-grid-head" aria-label="Round status">
+      <p><StatusBadge dot tone={open?closed?'info':'warning':'neutral'}>{open?closed?'Closed':'Open':'Finished'}</StatusBadge>
+        {' '}{closed?'Deadline passed':'Deadline'} {showDate(data.round.closes_at)} IST. {data.offers.length} {data.offers.length===1?'quotation':'quotations'} in.</p>
+      {open&&<div className="proc-actions">
+        {mixed&&<Button disabled={same(data.recommended)} onClick={()=>setSelection(data.recommended.selection)}>Use recommended, {currency(data.recommended.total)}</Button>}
+        {data.split&&<Button disabled={same(data.split)} onClick={()=>setSelection(data.split.selection)}>Select lowest rates</Button>}
+      </div>}
+    </section>
+    {data.offers.length?<QuoteComparisonGrid data={data} selection={selection} setSelection={setSelection} open={open} onReject={q=>{setReject(q);setRejectReason('');}}/>
+      :<Panel title="Quotations"><p className="proc-muted">No quotations submitted yet. Invite more suppliers or wait for the deadline.</p></Panel>}
+    <ActionFooter summary={updating?'Updating the total…':preview?`${preview.orders.length} ${preview.orders.length===1?'order':'orders'}, freight included: ${currency(preview.total)}${above>0?`, ${currency(above)} above the recommendation`:''}`:'No selection total yet'} problem={blocker||undefined}>
+      <Button type="primary" disabled={!open||!closed||updating||!preview||!!issueError} onClick={()=>{setReview(true);setRationale('');}}>Review award</Button>
+    </ActionFooter>
+    {review&&preview&&<ProcPanel open title="Review award" subtitle="Check each order before it is issued." width={720} onClose={()=>setReview(false)} confirmLoading={busy}
+      onOk={confirm} okText={'Issue '+preview.orders.length+(preview.orders.length===1?' order':' orders')+' for '+currency(preview.total)}
+      okButtonProps={{disabled:preview.total>Number(data.recommended?.total??preview.total)&&!rationale.trim()}}><div className="proc-form">
+      {preview.orders.map(order=><section key={order.inventory_id+':'+order.supplier_id} className="proc-section"><div className="proc-section-head"><h3>{order.supplier_name}</h3><span>For {order.inventory_name}</span></div>
+        <LineList lines={[...order.lines.map((line,i)=>({key:i,name:line.item_name,quantity:line.quantity+' '+line.unit,amount:currency(line.amount)})),{key:'freight',name:'Freight',amount:currency(order.freight)}]} total={{label:'Order total',amount:currency(order.total)}}/></section>)}
+      <label>Award reason<Input.TextArea rows={3} value={rationale} onChange={e=>setRationale(e.target.value)}/><small>{above>0?'Needed because this costs more than the recommendation.':'Optional.'}</small></label>
+    </div></ProcPanel>}
+    {reject&&<ProcPanel open title={'Reject '+reject.supplier_name} subtitle="Quotation" onClose={()=>setReject(null)} confirmLoading={busy} onOk={rejectOffer} okText="Reject quotation" okButtonProps={{danger:true,disabled:!rejectReason.trim()}}>
+      <div className="proc-form"><p>This quotation leaves the comparison and cannot be awarded.</p><label>Reason<Input.TextArea rows={4} value={rejectReason} onChange={e=>setRejectReason(e.target.value)}/></label></div>
+    </ProcPanel>}
+  </>;
 }
+// What each side does next. Nothing is shown when the order is finished.
+const nextStep=(row,role)=>{
+  if(row.status==='cancelled'||row.status==='received')return null;
+  const dispatching=['to_dispatch','part_dispatched'].includes(row.status);
+  if(role==='supplier')return dispatching?'Dispatch goods':'Waiting for receipt';
+  return dispatching?'Waiting for supplier':'Receive goods';
+};
 function OrderList({role,inventoryId}){
   const {data,error,refresh}=useData(role==='supplier'?'/supplier/orders':role==='mess'?'/inventories/'+inventoryId+'/orders':'/orders');
-  const go=useGo();const [search,setSearch]=useState(''),[status,setStatus]=useState('all'),[inventory,setInventory]=useState(null);
-  const rows=(data||[]).filter(r=>(!inventory||r.inventory_id===inventory)&&(status==='all'||r.status===status)&&[r.code,r.inventory_name,r.supplier_name].join(' ').toLowerCase().includes(search.toLowerCase()));
-  if(error)return <Alert type="error" title={error} action={<Button onClick={refresh}>Retry</Button>}/>;
-  return <Card loading={!data}>
-    <Space wrap className="mb-3"><Input.Search placeholder="Search orders" onChange={e=>setSearch(e.target.value)}/>
-      <Select value={status} onChange={setStatus} options={[{value:'all',label:'All statuses'},...Object.entries(stages).map(([value,[label]])=>({value,label}))]}/>
-      {role==='admin'&&<Select allowClear placeholder="Inventory" value={inventory} onChange={setInventory} options={[...new Map((data||[]).map(row=>[row.inventory_id,{value:row.inventory_id,label:row.inventory_name}])).values()]}/>}
-    </Space>
-    <div className="overflow-x-auto"><DataTable label="Purchase orders" rows={rows} columns={[
-      {key:'code',label:'Order',render:row=><Button type="link" onClick={()=>go('/orders/'+row.id)}>{row.code}</Button>},
-      {key:'party',label:role==='supplier'?'Destination':'Supplier',render:row=>role==='supplier'?row.inventory_name:row.supplier_name},
-      {key:'inventory',label:'Inventory',render:row=>row.inventory_name},{key:'items',label:'Items',render:row=>row.lines.length},
-      {key:'expected',label:'Expected delivery',render:row=>showDate(row.expected_at)},
-      {key:'status',label:'Status',render:row=><Badge status={row.status}/>},{key:'value',label:'Order value',numeric:true,render:row=>currency(row.total)},
-      {key:'action',label:'Next step',render:row=><Button type={role==='supplier'&&['to_dispatch','part_dispatched'].includes(row.status)?'primary':'default'} onClick={()=>go('/orders/'+row.id)}>{role==='supplier'&&['to_dispatch','part_dispatched'].includes(row.status)?'Dispatch':'View order'}</Button>},
-    ]}/></div><p className="mt-3 text-right">Order value {currency(rows.reduce((sum,row)=>sum+Number(row.total),0))}</p>
-  </Card>;
+  const location=useLocation();const [search,setSearch]=useState(''),[status,setStatus]=useState('all'),[inventory,setInventory]=useState(null);
+  if(error)return <LoadProblem error={error} onRetry={refresh}/>;
+  if(!data)return <LoadingPanel label="Orders"/>;
+  const matching=data.filter(r=>(!inventory||r.inventory_id===inventory)&&(status==='all'||r.status===status)&&[r.code,r.inventory_name,r.supplier_name].join(' ').toLowerCase().includes(search.toLowerCase()));
+  // A supplier sees what is waiting on them first.
+  const rows=role==='supplier'?[...matching].sort((a,b)=>(nextStep(b,role)==='Dispatch goods')-(nextStep(a,role)==='Dispatch goods')):matching;
+  const filtered=Boolean(search||inventory)||status!=='all';
+  const late=row=>nextStep(row,role)&&row.expected_at&&+new Date(row.expected_at)<Date.now();
+  return <>
+    <LedgerSummary label="Orders in this list" items={[{label:filtered?'Matching orders':'Orders',value:rows.length},{label:'Past expected delivery',value:rows.filter(late).length},
+      {label:'Order value',value:currency(rows.reduce((sum,row)=>sum+Number(row.total),0)),lead:true}]}/>
+    <Panel title="Orders" count={rows.length} extra={<Button onClick={refresh}>Refresh</Button>}>
+      <div className="proc-toolbar">
+        <label>Search<Input.Search allowClear aria-label="Search orders" placeholder="Order, supplier or inventory" onChange={e=>setSearch(e.target.value)}/></label>
+        <label>Status<Select aria-label="Status" value={status} onChange={setStatus} options={[{value:'all',label:'All statuses'},...Object.entries(stages).map(([value,[label]])=>({value,label}))]}/></label>
+        {role==='admin'&&<label>Inventory<Select aria-label="Inventory" allowClear placeholder="All inventories" value={inventory} onChange={setInventory} options={[...new Map(data.map(row=>[row.inventory_id,{value:row.inventory_id,label:row.inventory_name}])).values()]}/></label>}
+      </div>
+      <PagedTable label="Purchase orders" rows={rows} rowHref={row=>({pathname:base+'/orders/'+row.id,search:location.search})}
+        empty={filtered?'No matching orders':'No purchase orders yet'} emptyReason={filtered?'Clear the search or the filters.':role==='supplier'?'Orders appear here when a quotation is awarded.':'Orders appear here when a bidding round is awarded.'} columns={[
+        {key:'code',label:'Order'},
+        {key:'party',label:role==='supplier'?'Deliver to':'Supplier',render:row=>role==='supplier'?row.inventory_name:<>{row.supplier_name}<br/><small className="proc-wrap">For {row.inventory_name}</small></>},
+        {key:'items',label:'Items',numeric:true,render:row=>row.lines.length},
+        {key:'expected',label:'Expected',render:row=><>{showDate(row.expected_at)}{late(row)&&<><br/><small className="proc-late">Past due</small></>}</>},
+        {key:'status',label:'Status',render:row=><Badge status={row.status}/>},{key:'value',label:'Order value',numeric:true,render:row=>currency(row.total)},
+        {key:'next',label:'Next step',render:row=>{const step=nextStep(row,role);return !step?<span className="proc-muted">No action</span>:step==='Dispatch goods'?<strong>{step}</strong>:step;}},
+      ]}/>
+    </Panel>
+  </>;
 }
 function OrderRecord({id,role}){
   const {data,error,refresh}=useData('/orders/'+id);
-  if(error)return <Alert type="error" title={error} action={<Button onClick={refresh}>Retry</Button>}/>;
-  return data?<OrderDetails key={data.dispatches.length+':'+(data.receipts?.length||0)+':'+data.cancelled_at} order={data} role={role} refresh={refresh}/>:<Card loading/>;
+  if(error)return <LoadProblem error={error} onRetry={refresh}/>;
+  return data?<OrderDetails key={data.dispatches.length+':'+(data.receipts?.length||0)+':'+data.cancelled_at} order={data} role={role} refresh={refresh}/>:<LoadingPanel/>;
 }
 function OrderDetails({order,role,refresh}){
+  const location=useLocation();
   const {message}=App.useApp(),{can}=usePermissions();
   const [panel,setPanel]=useState(''),[counts,setCounts]=useState({}),[reference,setReference]=useState(''),[vehicle,setVehicle]=useState(''),[arrival,setArrival]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false);
   const keyRef=useRef(null);
@@ -147,7 +158,6 @@ function OrderDetails({order,role,refresh}){
   const open=order.lines.some(line=>remaining(line)>0);
   const allowed=role==='supplier'&&can('supplier-orders','edit');
   async function save(){
-    if(panel==='receive'){setPanel('review');return;}
     setBusy(true);
     try{
       if(adjustment){
@@ -189,79 +199,99 @@ function OrderDetails({order,role,refresh}){
     try{const response=await api.get(base+'/orders/'+order.id+'/pdf',{responseType:'blob'});const url=URL.createObjectURL(response.data);const link=document.createElement('a');link.href=url;link.download=order.code+'.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
     catch(e){message.error(errorText(e));}
   }
-  return <Space orientation="vertical" className="w-full">
-    <Card title={order.code} extra={<Badge status={order.status}/>}><strong>{order.supplier_name} · {order.inventory_name}</strong>
-      <p>Expected {showDate(order.expected_at)} IST · {currency(order.total)}</p>
-      <Stepper current={order.status==='received'?3:order.status==='dispatched'||order.status==='part_received'?2:1} steps={['Ordered','Dispatched','Received','Paid'].map(label=>({key:label,label}))}/>
-      <Space wrap className="mt-3">{allowed&&open&&<Button type="primary" onClick={start}>Dispatch</Button>}
-        {receiveAllowed&&order.lines.some(line=>inTransit(line)>0)&&<Button type="primary" onClick={startReceive}>Receive goods</Button>}
-        {role==='admin'&&open&&<Button danger onClick={()=>setPanel('cancel')}>Cancel outstanding</Button>}
-        {(role==='admin'||can(role==='supplier'?'supplier-orders':'procurement-orders','export'))&&<Button onClick={download}>Download PDF</Button>}</Space>
-    </Card>
-    <Card title="Items"><Table rowKey="id" dataSource={order.lines} pagination={false} scroll={{x:700}} columns={[
-      {title:'Item',dataIndex:'item_name'},{title:'Ordered',render:(_,l)=>l.quantity+' '+l.unit},{title:'Dispatched',dataIndex:'dispatched_quantity'},
-      {title:'Accepted',dataIndex:'accepted_quantity'},{title:'Cancelled',dataIndex:'cancelled_quantity'},{title:'Awaiting dispatch',render:(_,l)=>remaining(l)},
-      {title:'Rate',render:(_,l)=>currency(l.unit_rate)}]}/><p>Goods {currency(order.goods_total)} · Freight {currency(order.freight)} ({order.freight_basis})</p></Card>
-    <Card title="Deliveries">{order.dispatches.length?order.dispatches.map(row=><p key={row.id}>{row.reference} · {row.vehicle||'—'} · Expected {showDate(row.expected_at)} IST</p>):'No dispatches recorded'}</Card>
-    {order.receipts?.length>0&&<Card title="Receipts">{order.receipts.map(receipt=><div key={receipt.id} className="border-b py-3">
-      <strong>{receipt.code}</strong><p>{showDate(receipt.received_at)} · {receipt.rating?receipt.rating+'/5':'Unrated'}</p>
-      {receipt.lines.map(entry=>{
+  const financeSearch=new URLSearchParams(location.search);financeSearch.set('order_id',order.id);
+  const finance=can(role==='supplier'?'supplier-finance':'procurement-finance')?path=>({pathname:base+path,search:financeSearch.toString()}):null;
+  const canReceive=receiveAllowed&&order.lines.some(line=>inTransit(line)>0);
+  return <>
+    <Panel title={order.code} extra={<Badge status={order.status}/>}><div className="proc-panel-body">
+      {role==='supplier'&&nextStep(order,role)&&<p className="proc-next"><strong>{allowed&&open?'Next: dispatch what is still to send.':'Waiting for the college to receive the goods.'}</strong> Expected {showDate(order.expected_at)} IST.</p>}
+      <ProcurementTrail steps={[{label:'Purchase order',value:order.code,current:true},...(finance?[{label:'Invoices',value:'Open invoices',to:finance('/invoices')},{label:'Payments',value:'Open payments',to:finance('/payments')}]:[])]}/>
+      {order.status==='cancelled'?<p><strong>This order was cancelled.</strong> {order.cancellation_reason}</p>
+        :<Stepper label="Delivery progress" current={order.status==='received'?3:order.status==='dispatched'||order.status==='part_received'?2:1} steps={['Ordered','Dispatched','Received'].map(label=>({key:label,label}))}/>}
+      <FactList items={[{label:'Supplier',value:order.supplier_name},{label:'Deliver to',value:order.inventory_name},{label:'Expected',value:showDate(order.expected_at)+' IST'},{label:'Order total',value:<strong>{currency(order.total)}</strong>}]}/>
+      <div className="proc-actions">{allowed&&open&&<Button type="primary" onClick={start}>Dispatch</Button>}
+        {canReceive&&<Button type="primary" onClick={startReceive}>Receive goods</Button>}
+        {(role==='admin'||can(role==='supplier'?'supplier-orders':'procurement-orders','export'))&&<Button onClick={download}>Download PDF</Button>}</div>
+    </div></Panel>
+    <div className={role==='supplier'?'proc-record-columns':'proc-stack'}><div className="proc-stack">
+    <Panel title="Items" count={order.lines.length}><DataTable label="Order items" rows={order.lines} columns={[
+      {key:'item',label:'Item',render:l=><strong>{l.item_name}</strong>},{key:'ordered',label:'Ordered',numeric:true,render:l=>Number(l.quantity)+' '+l.unit},{key:'dispatched',label:'Dispatched',numeric:true,render:l=>Number(l.dispatched_quantity)},
+      {key:'accepted',label:'Accepted',numeric:true,render:l=>Number(l.accepted_quantity)},...(order.lines.some(l=>Number(l.cancelled_quantity)>0)?[{key:'cancelled',label:'Cancelled',numeric:true,render:l=>Number(l.cancelled_quantity)}]:[]),
+      {key:'awaiting',label:'To dispatch',numeric:true,render:l=>remaining(l)},{key:'rate',label:'Rate',numeric:true,render:l=>currency(l.unit_rate)}]}/>
+      <p className="proc-muted proc-table-note">Goods {currency(order.goods_total)}, plus freight {currency(order.freight)} {order.freight_basis==='per_delivery'?'for each delivery':'for the order'}.</p></Panel>
+    <Panel title="Dispatches" count={order.dispatches.length}><DataTable label="Dispatches" rows={order.dispatches} empty="Nothing dispatched yet" emptyReason="Each shipment appears here when the supplier sends it." columns={[
+      {key:'reference',label:'Shipment'},{key:'vehicle',label:'Vehicle',render:row=>row.vehicle||'—'},{key:'expected',label:'Expected arrival',render:row=>showDate(row.expected_at)+' IST'}]}/></Panel>
+    {order.receipts?.length>0&&<Panel title="Receipts" count={order.receipts.length}><ul className="proc-records">{order.receipts.map(receipt=><li key={receipt.id} className="proc-receipt">
+      <div className="proc-record-main"><h3>{receipt.code}</h3><p>{showDate(receipt.received_at)} IST. {receipt.rating?'Delivery rated '+receipt.rating+' of 5.':'Delivery not rated.'}</p>{receipt.remarks&&<p>{receipt.remarks}</p>}</div>
+      <ul className="proc-receipt-lines">{receipt.lines.map(entry=>{
         const line=order.lines.find(row=>row.id===entry.order_line_id);
         const adjusted=(entry.adjustments||[]).reduce((sum,row)=>sum+Number(row.quantity),0);
         const maximum=Math.min(Number(entry.accepted_quantity)-adjusted,Number(entry.remaining_stock||0));
         const begin=kind=>{setAdjustment({receipt,line:entry,kind,maximum});setAdjustQuantity(null);setReason('');};
-        return <div key={entry.id} className="py-2">
-          <p>{line?.item_name} | {entry.accepted_quantity} {line?.unit} accepted | {entry.refused_quantity} refused {entry.refusal_reason}</p>{Number(entry.shortage_quantity)>0&&<p>{entry.shortage_quantity} {line?.unit} confirmed shortage | {entry.shortage_reason}</p>}
-          {adjusted>0&&<p>{adjusted} {line?.unit} adjusted</p>}
-          {role==='admin'&&maximum>0&&<Space wrap><Button size="small" onClick={()=>begin('return')}>Return goods</Button><Button size="small" onClick={()=>begin('correction')}>Correct receipt</Button></Space>}
-          {(entry.adjustments||[]).map(row=><p key={row.id}>{row.kind==='return'?'Return':'Correction'} | {row.quantity} | {row.reason}</p>)}
-        </div>;
-      })}
-      {receipt.remarks&&<p>{receipt.remarks}</p>}
-      {role!=='supplier'&&(role==='admin'||can('procurement-receipts','export'))&&<Button onClick={()=>downloadFile(receipt,{id:'pdf',filename:receipt.code+'.pdf'})}>Print receipt</Button>}
-      {role!=='supplier'&&(receipt.attachments||[]).map(file=><Button key={file.id} type="link" onClick={()=>downloadFile(receipt,file)}>{file.filename}</Button>)}
-      {receiveAllowed&&<label className="block mt-2">Delivery note or photo<input className="block mt-1" type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={event=>{const file=event.target.files?.[0];event.target.value='';uploadFile(receipt,file);}}/></label>}
-      </div>)}</Card>}
-    {order.cancellation_reason&&<Card title="Cancellation"><p>{order.cancellation_reason}</p></Card>}
-    <OrderFinanceCard order={order} role={role}/>
-    {adjustment&&<SidePanel open title={adjustment.kind==='return'?'Return goods':'Correct receipt'} onClose={()=>setAdjustment(null)}
-      onOk={save} confirmLoading={busy} okText="Confirm adjustment" okButtonProps={{disabled:!adjustQuantity||adjustQuantity>adjustment.maximum||!reason.trim()}}>
-      <p>{adjustment.receipt.code} | {adjustment.line.accepted_quantity} accepted</p>
-      <label className="block">Quantity to remove<InputNumber className="block w-full" min={0.01} max={adjustment.maximum} precision={2} value={adjustQuantity} onChange={setAdjustQuantity}/></label>
-      <label className="block mt-3">Reason<Input.TextArea value={reason} maxLength={2000} onChange={e=>setReason(e.target.value)}/></label>
-    </SidePanel>}
-    {receiving&&<SidePanel open title={panel==='review'?'Review receipt':'Receive goods'} onClose={()=>setPanel('')}
-      confirmLoading={busy} onOk={save} okText={panel==='review'?'Confirm receipt':'Review receipt'} okButtonProps={{disabled:!validReceipt}}>
-      {panel==='receive'&&<Button onClick={()=>{setShortage({});setShortageReasons({});setCounts(Object.fromEntries(order.lines.map(line=>[line.id,inTransit(line)])));}}>Fill from dispatch</Button>}
-      {order.lines.filter(line=>inTransit(line)>0).map(line=><Card key={line.id} size="small" className="mt-3" title={line.item_name}>
-        <p>{inTransit(line)} {line.unit} in transit · {line.accepted_quantity} received</p>
-        {panel==='receive'&&<><label className="block">Delivered now<InputNumber className="block w-full" min={0} max={inTransit(line)} precision={2} value={counts[line.id]} onChange={value=>setCounts(old=>({...old,[line.id]:value}))}/></label>
-        <label className="block mt-2">Refused<InputNumber className="block w-full" min={0} max={counts[line.id]||0} precision={2} value={refused[line.id]} onChange={value=>setRefused(old=>({...old,[line.id]:value}))}/></label>
-        {refused[line.id]>0&&<Select className="w-full mt-2" placeholder="Refusal reason" value={refusalReasons[line.id]} options={['Damaged','Wrong item','Poor quality','Other'].map(value=>({value,label:value}))} onChange={value=>setRefusalReasons(old=>({...old,[line.id]:value}))}/>}<label className="block mt-2">Confirmed shortage<InputNumber className="block w-full" min={0} max={Math.max(0,inTransit(line)-(counts[line.id]||0))} precision={2} value={shortage[line.id]} onChange={value=>setShortage(old=>({...old,[line.id]:value}))}/></label>
-        {shortage[line.id]>0&&<Input className="mt-2" placeholder="Shortage reason" value={shortageReasons[line.id]||''} maxLength={255} onChange={e=>setShortageReasons(old=>({...old,[line.id]:e.target.value}))}/>}
+        return <li key={entry.id}>
+          <div><strong>{line?.item_name}</strong><p>{Number(entry.accepted_quantity)} {line?.unit} accepted</p>
+            {Number(entry.refused_quantity)>0&&<p>{Number(entry.refused_quantity)} {line?.unit} refused: {entry.refusal_reason}</p>}
+            {Number(entry.shortage_quantity)>0&&<p>{Number(entry.shortage_quantity)} {line?.unit} short: {entry.shortage_reason}</p>}
+            {(entry.adjustments||[]).map(row=><p key={row.id}>{Number(row.quantity)} {line?.unit} {row.kind==='return'?'returned':'corrected'}: {row.reason}</p>)}</div>
+          {role==='admin'&&maximum>0&&<div className="proc-actions"><Button size="small" onClick={()=>begin('return')}>Return goods</Button><Button size="small" onClick={()=>begin('correction')}>Correct receipt</Button></div>}
+        </li>;
+      })}</ul>
+      {role!=='supplier'&&<div className="proc-actions proc-files">
+        {(role==='admin'||can('procurement-receipts','export'))&&<Button onClick={()=>downloadFile(receipt,{id:'pdf',filename:receipt.code+'.pdf'})}>Print receipt</Button>}
+        {(receipt.attachments||[]).map(file=><Button key={file.id} type="link" onClick={()=>downloadFile(receipt,file)}>{file.filename}</Button>)}
+        {receiveAllowed&&<label>Add a delivery note or photo<input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={event=>{const file=event.target.files?.[0];event.target.value='';uploadFile(receipt,file);}}/><small>PDF, PNG or JPG, up to 5 MB</small></label>}
+      </div>}
+    </li>)}</ul></Panel>}
+    {order.status!=='cancelled'&&order.cancellation_reason&&<Panel title="Cancelled quantities"><p className="proc-muted">{order.cancellation_reason}</p></Panel>}
+    </div><div className="proc-stack"><OrderFinanceCard order={order} role={role}/></div></div>
+    {role==='admin'&&open&&<div className="proc-danger-row"><p><strong>Cancel what has not been dispatched.</strong> Goods already sent or received stay on the order.</p><Button danger onClick={()=>{setReason('');setPanel('cancel');}}>Cancel outstanding</Button></div>}
+    {adjustment&&<ProcPanel open title={adjustment.kind==='return'?'Return goods':'Correct receipt'} subtitle={adjustment.line.item_name} onClose={()=>setAdjustment(null)}
+      onOk={save} confirmLoading={busy} okText="Confirm adjustment" okButtonProps={{disabled:!adjustQuantity||adjustQuantity>adjustment.maximum||!reason.trim()}}><div className="proc-form">
+      <p>{adjustment.receipt.code}: {Number(adjustment.line.accepted_quantity)} accepted. This takes the quantity out of stock.</p>
+      <label>Quantity to remove<InputNumber min={0.01} max={adjustment.maximum} precision={2} value={adjustQuantity} onChange={setAdjustQuantity}/><small>Up to {adjustment.maximum}</small></label>
+      <label>Reason<Input.TextArea rows={4} value={reason} maxLength={2000} onChange={e=>setReason(e.target.value)}/></label>
+    </div></ProcPanel>}
+    {receiving&&<ProcPanel open title={panel==='review'?'Review receipt':'Receive goods'} subtitle={order.code} width={720} onClose={()=>setPanel('')}
+      confirmLoading={busy} onOk={panel==='review'?save:()=>setPanel('review')} okText={panel==='review'?'Confirm receipt':'Review receipt'} okButtonProps={{disabled:!validReceipt}}><div className="proc-form">
+      {panel==='receive'?<div className="proc-section-head"><p>Count what arrived for each item.</p><Button onClick={()=>{setShortage({});setShortageReasons({});setCounts(Object.fromEntries(order.lines.map(line=>[line.id,inTransit(line)])));}}>Fill from dispatch</Button></div>
+        :<p>Accepted quantities are added to {order.inventory_name} stock when you confirm.</p>}
+      {order.lines.filter(line=>inTransit(line)>0).map(line=>{const accepted=Math.max(0,(counts[line.id]||0)-(refused[line.id]||0));return <section key={line.id} className="proc-section">
+        <div className="proc-section-head"><h3>{line.item_name}</h3><span>{inTransit(line)} {line.unit} in transit</span></div>
+        {panel==='receive'&&<><div className="proc-fields">
+          <label>Delivered now<InputNumber min={0} max={inTransit(line)} precision={2} value={counts[line.id]} onChange={value=>setCounts(old=>({...old,[line.id]:value}))}/></label>
+          <label>Refused<InputNumber min={0} max={counts[line.id]||0} precision={2} value={refused[line.id]} onChange={value=>setRefused(old=>({...old,[line.id]:value}))}/></label>
+          <label>Confirmed shortage<InputNumber min={0} max={Math.max(0,inTransit(line)-(counts[line.id]||0))} precision={2} value={shortage[line.id]} onChange={value=>setShortage(old=>({...old,[line.id]:value}))}/></label></div>
+          {refused[line.id]>0&&<label>Refusal reason<Select aria-label={'Refusal reason for '+line.item_name} placeholder="Choose a reason" value={refusalReasons[line.id]} options={['Damaged','Wrong item','Poor quality','Other'].map(value=>({value,label:value}))} onChange={value=>setRefusalReasons(old=>({...old,[line.id]:value}))}/></label>}
+          {shortage[line.id]>0&&<label>Shortage reason<Input value={shortageReasons[line.id]||''} maxLength={255} onChange={e=>setShortageReasons(old=>({...old,[line.id]:e.target.value}))}/></label>}
         </>}
-        <p className="mt-2"><strong>{Math.max(0,(counts[line.id]||0)-(refused[line.id]||0))} {line.unit} accepted</strong>{line.current_stock!=null&&<> | Stock {line.current_stock} to {Number((line.current_stock+Math.max(0,(counts[line.id]||0)-(refused[line.id]||0))).toFixed(2))} {line.unit}</>}{panel==='review'&&' | '+(refused[line.id]||0)+' refused | '+(shortage[line.id]||0)+' missing'}</p>
-      </Card>)}
-      {panel==='receive'?<><label className="block mt-3">Delivery notes<Input.TextArea value={reason} maxLength={2000} onChange={e=>setReason(e.target.value)}/></label>
-      <label className="block mt-3">Delivery rating (optional)<Select className="w-full" allowClear value={rating} onChange={value=>setRating(value??null)} options={[1,2,3,4,5].map(value=>({value,label:value+' / 5'}))}/></label></>:<><p className="mt-3">Accepted quantities will be added to {order.inventory_name} stock.</p><Button onClick={()=>setPanel('receive')}>Edit receipt</Button></>}
-    </SidePanel>}
-    {panel&&!receiving&&<SidePanel open title={panel==='dispatch'?'Dispatch goods':'Cancel outstanding'} onClose={()=>setPanel('')} confirmLoading={busy}
-      onOk={save} okText={panel==='dispatch'?'Confirm dispatch':'Cancel outstanding'} okButtonProps={{disabled:panel==='cancel'?!reason.trim():!reference.trim()||!arrival||!Object.values(counts).some(q=>q>0)}}>
+        {panel==='review'&&<FactList items={[{label:'Accepted',value:accepted+' '+line.unit},{label:'Refused',value:(refused[line.id]||0)+' '+line.unit},{label:'Short',value:(shortage[line.id]||0)+' '+line.unit}]}/>}
+        <p>{panel==='receive'&&<><strong>{accepted} {line.unit} accepted.</strong> </>}{line.current_stock!=null&&<>Stock goes from {line.current_stock} to {Number((line.current_stock+accepted).toFixed(2))} {line.unit}.</>}</p>
+      </section>;})}
+      {panel==='receive'?<><label>Delivery notes<Input.TextArea rows={3} value={reason} maxLength={2000} onChange={e=>setReason(e.target.value)}/><small>Optional</small></label>
+      <label>Delivery rating<Select aria-label="Delivery rating" allowClear placeholder="Not rated" value={rating} onChange={value=>setRating(value??null)} options={[1,2,3,4,5].map(value=>({value,label:value+' of 5'}))}/><small>Optional</small></label></>:<div><Button onClick={()=>setPanel('receive')}>Edit receipt</Button></div>}
+    </div></ProcPanel>}
+    {panel&&!receiving&&<ProcPanel open title={panel==='dispatch'?'Dispatch goods':'Cancel outstanding'} subtitle={order.code} onClose={()=>setPanel('')} confirmLoading={busy} cancelText={panel==='cancel'?'Keep order':undefined}
+      onOk={save} okText={panel==='dispatch'?'Confirm dispatch':'Cancel outstanding'} okButtonProps={{danger:panel==='cancel',disabled:panel==='cancel'?!reason.trim():!reference.trim()||!arrival||!Object.values(counts).some(q=>q>0)}}><div className="proc-form">
       {panel==='dispatch'?<>
-        {order.lines.map(line=><label key={line.id} className="block mb-3">{line.item_name} · {remaining(line)} {line.unit} remaining
-          <InputNumber className="block" min={0} max={remaining(line)} precision={2} value={counts[line.id]} onChange={quantity=>setCounts(old=>({...old,[line.id]:quantity}))}/></label>)}
+        {order.lines.map(line=><label key={line.id}>{line.item_name}
+          <InputNumber min={0} max={remaining(line)} precision={2} suffix={line.unit} value={counts[line.id]} onChange={quantity=>setCounts(old=>({...old,[line.id]:quantity}))}/><small>{remaining(line)} {line.unit} left to dispatch</small></label>)}
         <label>Shipment reference<Input value={reference} onChange={e=>setReference(e.target.value)}/></label>
         <label>Vehicle<Input value={vehicle} onChange={e=>setVehicle(e.target.value)}/></label>
         <label>Expected arrival (IST)<Input type="datetime-local" value={arrival} onChange={e=>setArrival(e.target.value)}/></label>
-      </>:<>{order.lines.filter(line=>remaining(line)>0).map(line=><p key={line.id}>{line.item_name} · {remaining(line)} {line.unit} to cancel</p>)}<Input.TextArea placeholder="Reason" value={reason} onChange={e=>setReason(e.target.value)}/></>}
-    </SidePanel>}
-  </Space>;
+      </>:<><p>These quantities will not be delivered:</p><LineList lines={order.lines.filter(line=>remaining(line)>0).map(line=>({key:line.id,name:line.item_name,quantity:remaining(line)+' '+line.unit}))}/>
+        <label>Reason<Input.TextArea rows={4} value={reason} onChange={e=>setReason(e.target.value)}/></label></>}
+    </div></ProcPanel>}
+  </>;
 }
-export default function ManagedOrdersWorkspace({page,id,role,inventoryId}){
+const PAGES={'rounds/compare':['Compare quotations','Weigh delivered totals and item rates, then award the round.'],'orders/detail':['Purchase order'],orders:['Purchase orders','Follow each order from issue to delivery.']};
+const SUPPLIER_ORDERS='Dispatch what the college ordered and follow each delivery.';
+export default function ManagedOrdersWorkspace({page,id,role,inventoryId,scope}){
   const location=useLocation();
-  const backTo=page==='rounds/compare'?'/procurement/rounds/'+id:page==='orders/detail'?'/procurement/orders':null;
-  return <section className="p-4 md:p-6"><WorkspaceContextHeader title={page==='rounds/compare'?'Compare quotations':page==='orders/detail'?'Purchase order':'Purchase orders'}
-    backTo={backTo?{pathname:backTo,search:location.search}:undefined} backLabel={page==='rounds/compare'?'Bidding round':'Purchase orders'}/>
+  const [title,text]=PAGES[page];
+  const description=page==='orders'&&role==='supplier'?SUPPLIER_ORDERS:text;
+  const parent=page==='rounds/compare'?['/rounds/'+id,'Bidding round']:page==='orders/detail'?['/orders','Purchase orders']:null;
+  return <ProcurementPage title={title} description={description} scope={page==='orders'?scope:undefined}
+    backTo={parent?{pathname:base+parent[0],search:location.search}:undefined} backLabel={parent?.[1]}>
     {page==='rounds/compare'?<Comparison id={id}/>:page==='orders/detail'?<OrderRecord id={id} role={role}/>:<OrderList role={role} inventoryId={inventoryId}/>}
-  </section>;
+  </ProcurementPage>;
 }

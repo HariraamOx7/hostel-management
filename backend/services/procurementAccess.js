@@ -1,17 +1,35 @@
 import { QueryTypes } from 'sequelize';
 import sequelize from '../config/database.js';
+import { ProcurementInventorySetting } from '../models/procurement.js';
 
-export function enabledInventoryIds() {
+function environmentInventoryIds() {
   const ids = process.env.PROCUREMENT_INVENTORY_IDS?.split(',').map(value => value.trim()) || [];
   if (!ids.every(id => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)))) return [];
-  return [...new Set(ids.map(Number))];
+  return ids.map(Number);
+}
+
+// PROCUREMENT_INVENTORY_IDS is the default; a saved switch overrides it either way.
+export async function enabledInventoryIds(transaction) {
+  const ids = new Set(environmentInventoryIds());
+  let settings = [];
+  try {
+    settings = await ProcurementInventorySetting.findAll({ raw: true, transaction });
+  } catch (error) {
+    if (error.parent?.code !== 'ER_NO_SUCH_TABLE') throw error;
+  }
+  for (const row of settings) {
+    if (row.enabled) ids.add(row.inventory_id);
+    else ids.delete(row.inventory_id);
+  }
+  return [...ids];
 }
 
 // The policy endpoint and each procurement request resolve assignments afresh.
 // Only the API middleware can populate staffWorkspace after validating its headers.
 export async function procurementInventories(user, staffWorkspace) {
-  const ids = enabledInventoryIds();
-  if (!ids.length || !['admin', 'mess', 'supplier'].includes(user.role)) return [];
+  if (!['admin', 'mess', 'supplier'].includes(user.role)) return [];
+  const ids = await enabledInventoryIds();
+  if (!ids.length) return [];
   if (staffWorkspace && (user.role !== 'admin' || staffWorkspace.role !== 'mess' || !staffWorkspace.inventory)) return [];
   const hostel = user.role === 'mess' ? user.hostel_id : staffWorkspace?.hostel?.id;
   if (user.role === 'mess' && !hostel) return [];
@@ -38,14 +56,14 @@ export async function procurementInventories(user, staffWorkspace) {
 
 export async function requireProcurementInventory(req, res, next) {
   const requested = req.params.inventoryId;
-  if (!/^[1-9]\d*$/.test(requested) || !enabledInventoryIds().includes(Number(requested))) {
-    return res.status(403).json({ message: 'Procurement is unavailable for this inventory.' });
-  }
   const workspace = req.get('X-Workspace');
   if (req.user.role === 'admin' && workspace && workspace !== 'admin' && !req.staffWorkspace) {
     return res.status(403).json({ message: 'Select a Mess inventory first.' });
   }
   try {
+    if (!/^[1-9]\d*$/.test(requested) || !(await enabledInventoryIds()).includes(Number(requested))) {
+      return res.status(403).json({ message: 'Procurement is unavailable for this inventory.' });
+    }
     const inventories = await procurementInventories(req.user, req.staffWorkspace);
     const inventory = inventories.find(row => row.id === Number(requested));
     if (!inventory) return res.status(403).json({ message: 'This inventory is outside your assignment.' });

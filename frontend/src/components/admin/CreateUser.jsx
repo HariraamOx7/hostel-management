@@ -2,10 +2,11 @@ import SidePanel from '../common/SidePanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Card, Col, Form, Input, Modal, Row, Select, Space, Table } from 'antd';
 import { message } from '../common/workspaceFeedback';
-import { Lock, Mail, Pencil, Plus, RefreshCw, Search, Trash2, User, Users } from 'lucide-react';
+import { KeyRound, Lock, Mail, Pencil, Plus, RefreshCw, Search, Trash2, User, Users } from 'lucide-react';
 import { normalizeRole, OVERSIGHT_COLLEGES } from '../../../../shared/roles.js';
 import { useAuth } from '../../context/AuthContext';
 import { adminAPI } from '../../services/api';
+import ChangePasswordPanel from './ChangePasswordPanel';
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
@@ -89,13 +90,6 @@ function AccountFields({ roles, hostels, account, lockRole, onCreateRole }) {
           </Form.Item>
         </Col>
       )}
-      {isStudent && (
-        <Col xs={24} sm={12}>
-          <Form.Item name="password" label="Temporary password" rules={[{ min: 8, message: 'Enter at least 8 characters' }]}>
-            <Input.Password prefix={<Lock size={16} aria-hidden="true" />} autoComplete="new-password" />
-          </Form.Item>
-        </Col>
-      )}
       <Col xs={24} sm={12}>
         <Form.Item name="roleId" label="Role" rules={[{ required: true, message: 'Choose a role' }]}>
           <RoleSelect options={roleOptions} onCreateRole={onCreateRole} disabled={lockRole || isStudent} />
@@ -145,6 +139,7 @@ export default function CreateUser() {
   const [saving, setSaving] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [passwordFor, setPasswordFor] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [deletePending, setDeletePending] = useState(false);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
@@ -328,8 +323,16 @@ export default function CreateUser() {
           }}>
             <AccountFields roles={roles} hostels={hostels} account={editing} lockRole={isSelf(editing)} />
           </Form>
+          <section className="edit-user-password" aria-labelledby="edit-user-password-title">
+            <div>
+              <h3 id="edit-user-password-title">Password</h3>
+              <p>Changed separately from the details above.</p>
+            </div>
+            <Button icon={<KeyRound size={16} aria-hidden="true" />} disabled={saving} onClick={() => setPasswordFor(editing)}>Change password</Button>
+          </section>
         </SidePanel>
       )}
+      {passwordFor && <ChangePasswordPanel key={passwordFor.userId} account={passwordFor} isSelf={isSelf(passwordFor)} onClose={() => setPasswordFor(null)} />}
       <Modal title={deleting ? `Delete ${deleting.userName}?` : 'Delete user'} open={Boolean(deleting)}
         onCancel={() => setDeleting(null)} onOk={deleteUser} okText="Delete user" confirmLoading={deletePending}
         okButtonProps={{ danger: true }} cancelButtonProps={{ disabled: deletePending }}

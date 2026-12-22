@@ -38,7 +38,7 @@ it('suggests expected usage less stock and inbound, never below zero, and needs 
 
 it('blocks review until every item has a quantity, then reviews and submits once with a stable key', async () => {
   const onSaved = mount();
-  expect(await screen.findByText(/Monthly groceries · Closes in/)).toBeInTheDocument();
+  expect(await screen.findByText(/Monthly groceries\. Closes in/)).toBeInTheDocument();
   expect(screen.getByText('Add at least one item.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Review request' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Add all' }));
@@ -94,4 +94,20 @@ it('refuses a closed window and a user without create access', async () => {
   permissions.can = () => false;
   mount();
   expect(await screen.findByText('You cannot raise requirements')).toBeInTheDocument();
+});
+
+it('pre-fills from stock suggestions in the open period, less what is on the way', async () => {
+  catalogue.push({ id: 8, name: 'Dal', unit_id: 2, unit: 'kg', category: 'Grains', stock: 0, inbound: 30, unit_price: 90 });
+  try {
+    mount({ period: { ...open, item_ids: [7, 8] }, path: '/procurement/requirements/new?items=7:40,8:20,99:5' });
+    expect(await screen.findByText('1 suggested item added. Check the quantities before submitting.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Rice required (kg)')).toHaveValue('40.00');
+    expect(screen.queryByLabelText('Dal required (kg)')).not.toBeInTheDocument();
+    expect(screen.getByText(/1 left out: enough is on the way\. 1 left out: not allowed/)).toBeInTheDocument();
+  } finally { catalogue.pop(); }
+});
+
+it('says no period is open when suggestions arrive outside a window', async () => {
+  mount({ period: { ...open, closes_at: new Date(Date.now() - 1000).toISOString() }, path: '/procurement/requirements/new?items=7:40' });
+  expect(await screen.findByText('No requirement period is open')).toBeInTheDocument();
 });

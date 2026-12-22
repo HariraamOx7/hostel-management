@@ -48,12 +48,18 @@ export function conflicts(rules) {
       !a[key]||!b[key]||a[key]==='All'|| b[key]==='All'||a[key]===b[key])
   ).map(b=>a.name+' and '+b.name+' overlap at priority '+priority(a)));
 }
+export function wardenLast(stages) {
+  const others=stages.map(group=>group.filter(role=>role!=='Warden')).filter(group=>group.length);
+  return stages.some(group=>group.includes('Warden')) ? [...others,['Warden']] : others;
+}
 export function sequence(matrix, mode, active) {
   const approvers = roles.filter((role,i)=>matrix[i].some((cell,j)=>cell==='Approve' && active[j]));
   if (!approvers.length) return 'No approval stage';
-  if (mode==='Mixed') return [approvers.filter(r=>['Parent','Tutor'].includes(r)).join(' + '),
-    ...approvers.filter(r=>!['Parent','Tutor'].includes(r))].filter(Boolean).join(' → ');
-  return approvers.join(mode==='Parallel'?' + ':' → ');
+  const others = approvers.filter(r=>r!=='Warden');
+  const groups = mode==='Mixed'
+    ? [others.filter(r=>['Parent','Tutor'].includes(r)).join(' + '), ...others.filter(r=>!['Parent','Tutor'].includes(r))]
+    : [others.join(mode==='Parallel'?' + ':' → ')];
+  return [...groups, approvers.includes('Warden') && 'Warden'].filter(Boolean).join(' → ');
 }
 // Both intervals are half-open. Compare local college dates, independent of device time zone.
 function firstWorkingDay(config, input, dayType) {

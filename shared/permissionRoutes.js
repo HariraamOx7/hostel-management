@@ -90,6 +90,18 @@ export function apiPermission(url, method = 'GET', role = '') {
   }
   let action = read ? 'view' : ({ POST: 'create', PUT: 'edit', PATCH: 'edit', DELETE: 'delete' })[method.toUpperCase()];
   if (!action) return null;
+  if (area === 'insights') {
+    const key = ['warden', 'parent', 'tutor', 'security', 'mess'].includes(resource) ? `${resource}/${parts[0]}` : resource;
+    if (resource === 'parent') return read ? request('parent-portal', 'view') : { any: [] };
+    const screens = { fees: 'fees-dues', 'fee-reminders': 'fee-reminder-settings', pending: 'pending-items', 'warden/today': 'warden-numbers',
+      'warden/maintenance': 'warden-maintenance', 'warden/room-history': 'room-history', 'system-health': 'system-health',
+      'data-quality': 'data-quality', 'my-requests': 'my-requests', 'fee-ledger': 'fee-ledger', 'tutor/hostellers': 'tutor-hostellers',
+      'tutor/history': 'tutor-history', 'security/movement': 'security-movement', 'security/guests': 'guest-register',
+      'mess/plan-actual': 'mess-plan-actual', 'mess/cost-trends': 'mess-cost-trends' };
+    if (!screens[key]) return { any: [] };
+    // Actions on a page need its edit right; sending fee reminders is its own right.
+    return request(screens[key], read ? 'view' : resource === 'fees' ? 'create' : 'edit');
+  }
   if (area === 'hostel-information') {
     return read && !parts.length && Object.hasOwn(HOSTEL_INFORMATION, resource)
       ? request(resource, 'view') : { any: [] };

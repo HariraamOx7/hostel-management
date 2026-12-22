@@ -1,6 +1,6 @@
 import { resolveExceptions, validateException } from './exitExceptions.js';
 import { bound, dayKeys, epoch, gateClock, scanModes, slotAt, validTime } from './exitGateSchedule.js';
-import { items, roles, weeklyRows, access, options } from './exitEvaluation.js';
+import { items, roles, weeklyRows, access, options, wardenLast } from './exitEvaluation.js';
 
 const check = (ok, message) => {
   if (!ok) throw Object.assign(new Error(message), { status: 422 });
@@ -220,7 +220,7 @@ export function evaluateV2(p, input, student, now, evaluate) {
     }
     plans[item.name] = plan;
     item.document = plan.document || '';
-    item.approvers = plan.stages.map((stage) => stage.join(' + ')).join(' → ') || 'No approval stage';
+    item.approvers = wardenLast(plan.stages).map((stage) => stage.join(' + ')).join(' → ') || 'No approval stage';
   });
   const estimate = gateClock(p, epoch(input.depart));
   const required = result.items.filter((i) => ['Required', 'Automatic'].includes(i.status));

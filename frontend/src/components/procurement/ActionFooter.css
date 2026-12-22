@@ -1,3 +1,4 @@
+/* Hallmark · v2.0.0 · redesign: restyle (brand kept) · scope: app · genre: modern-minimal · tokens: DESIGN.md (slate, duty blue, Inter) · area: procurement */
 .proc-action-footer {
   position: sticky;
   bottom: 0;
@@ -6,9 +7,10 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
-  margin-top: 24px;
-  padding: 12px 16px;
+  gap: var(--space-12) var(--space-16);
+  margin-top: var(--space-24);
+  /* The right padding keeps the buttons clear of the chat button fixed in that corner. */
+  padding: var(--space-12) 92px var(--space-12) var(--space-16);
   border: 1px solid var(--c-border);
   border-radius: var(--ui-radius-surface);
   background: var(--c-surface);
@@ -17,7 +19,7 @@
 .proc-action-footer-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
 .proc-action-footer-text strong { color: var(--c-text); font-size: var(--text-md); }
 .proc-action-footer-text span { color: var(--c-warning); font-size: var(--text-sm); }
-.proc-action-footer-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.proc-action-footer-buttons { display: flex; flex-wrap: wrap; gap: var(--space-8); justify-content: flex-end; }
 .proc-action-footer-buttons .ant-btn { min-height: 44px; }
 @media (max-width: 480px) {
   .proc-action-footer-buttons { width: 100%; }

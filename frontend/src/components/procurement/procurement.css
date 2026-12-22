@@ -1,0 +1,261 @@
+/* Hallmark · v2.0.0 · redesign: restyle (brand kept) · scope: app · genre: modern-minimal · tokens: DESIGN.md (slate, duty blue, Inter) · area: procurement */
+/* critique: procurement is a purchase ledger; tables read as records, figures line up, nothing shouts */
+
+/* Every procurement page renders inside .proc-area, so these rules stay out of the rest of the app until the shared pass. */
+.proc-area { min-width: 0; }
+
+/* Table heads: sentence case, the body face a step smaller, untracked (Floor 9). */
+.proc-area .ui-table th,
+.proc-area .ant-table-thead > tr > th {
+  color: var(--c-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Codes, quantities and money line up in columns. */
+.proc-area :is(.ui-table, .ant-table) td,
+.proc-area .ui-facts dd { font-variant-numeric: tabular-nums; }
+
+/* Break long words only when they truly overflow, so GST numbers and short heads stay on one line. */
+.proc-area .ui-table :is(th, td) { overflow-wrap: break-word; }
+.proc-area .ui-table small { white-space: nowrap; }
+
+/* Fact labels in sentence case. */
+.proc-area .ui-facts dt,
+.proc-area .ui-facts .t-label { font-size: var(--text-sm); letter-spacing: normal; text-transform: none; }
+
+/* Focus: the shared ring, instantly, on every control inside procurement (Floor 6). */
+.proc-area :is(a, button, [role='tab'], [tabindex]):focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+/* Pressed and unavailable rows read as such. */
+.proc-area .ui-table-linked-row:active { background: var(--c-border); }
+.proc-area :is(button, .ant-btn):disabled { cursor: not-allowed; }
+
+/* Page shell: Layout owns the gutter, this owns the rhythm. */
+.proc-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+.proc-page > .workspace-context-header { min-width: 0; }
+.proc-area .workspace-context-back { margin-bottom: var(--space-12); color: var(--c-muted); font-size: var(--text-base); }
+.proc-area .workspace-context-back:hover { color: var(--c-primary-deep); }
+.proc-area .workspace-context-heading { margin-bottom: var(--space-8); }
+.proc-area .workspace-context-heading h1 { color: var(--c-text); font-size: var(--text-3xl); overflow-wrap: break-word; }
+.proc-area .workspace-context-heading p { color: var(--c-muted); font-size: var(--text-base); max-width: 70ch; }
+.proc-pilot { display: grid; justify-items: start; gap: var(--space-8); margin-top: var(--space-32); padding-top: var(--space-8); border-top: 1px solid var(--c-border); }
+.proc-pilot .ant-btn-link { padding-inline: 0; }
+.proc-code { font-variant-numeric: tabular-nums; }
+.proc-pagination { margin-top: var(--space-16); }
+.proc-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); align-content: start; }
+.proc-area .ui-table tr:last-child td { border-bottom-color: transparent; }
+
+/* The ledger summary: one row of figures, ruled, not five tiles. */
+.proc-summary { display: flex; flex-wrap: wrap; margin: 0; border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); overflow: hidden; }
+.proc-summary > div { flex: 1 1 136px; min-width: 0; padding: var(--space-12) var(--space-16); box-shadow: -1px 0 0 var(--c-border), 0 -1px 0 var(--c-border); }
+.proc-summary dt { color: var(--c-muted); font-size: var(--text-sm); }
+.proc-summary dd { margin: var(--space-4) 0 0; color: var(--c-text); font-size: var(--text-lg); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.proc-summary .is-lead dd { color: var(--c-primary-deep); font-size: var(--text-xl); font-weight: var(--weight-bold); }
+
+/* Overview: work on the left, an index of every queue on the right. */
+.proc-overview { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--space-24); align-items: start; }
+.proc-anchor { scroll-margin-top: 96px; }
+.proc-queue, .proc-records, .proc-lines, .proc-index ul { list-style: none; margin: 0; padding: 0; }
+.proc-queue li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-16); min-height: 44px; padding-block: var(--space-8); border-top: 1px solid var(--c-border); }
+.proc-queue li:first-child { border-top: 0; }
+.proc-queue a { color: var(--c-primary-deep); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.proc-queue a:hover { text-decoration: underline; }
+.proc-queue span { color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.proc-index { position: sticky; top: 88px; }
+.proc-index h2 { margin: 0 0 var(--space-8); color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.proc-index li { display: flex; justify-content: space-between; gap: var(--space-12); min-height: 36px; align-items: center; color: var(--c-subtle); }
+.proc-index li strong { font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.proc-index li:has(a) strong { color: var(--c-text); font-weight: var(--weight-bold); }
+.proc-index a { color: var(--c-primary-deep); }
+.proc-index a:hover { text-decoration: underline; }
+
+/* Records in a list: what it is on the left, what you can do on the right. */
+.proc-records li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12) var(--space-24); padding-block: var(--space-16); border-top: 1px solid var(--c-border); }
+.proc-records li:first-child { padding-top: 0; border-top: 0; }
+.proc-records li:last-child { padding-bottom: 0; }
+.proc-record-main { display: grid; gap: var(--space-4); min-width: 0; }
+.proc-record-main h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin: 0; color: var(--c-text); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.proc-record-main p { margin: 0; color: var(--c-muted); }
+.proc-record-main p strong { color: var(--c-text); font-weight: var(--weight-semibold); }
+.proc-record-main p strong + time::before { content: "on "; }
+.proc-record-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+
+/* Filters carry their own labels. */
+.proc-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-12); margin-bottom: var(--space-16); }
+.proc-toolbar label { display: grid; gap: var(--space-4); min-width: 168px; color: var(--c-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.proc-toolbar label:has(.ant-input-search) { flex: 0 1 320px; }
+
+/* The trail: where this record sits in the purchase chain. */
+.proc-trail { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.proc-trail li { display: grid; gap: var(--space-4); min-width: 0; padding-right: var(--space-24); }
+.proc-trail li + li { padding-left: var(--space-24); border-left: 1px solid var(--c-border-strong); }
+.proc-trail span { color: var(--c-muted); font-size: var(--text-sm); }
+.proc-trail :is(a, strong, em) { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.proc-trail a { color: var(--c-primary-deep); font-weight: var(--weight-medium); text-decoration: underline; }
+.proc-trail strong { color: var(--c-text); font-weight: var(--weight-semibold); }
+.proc-trail em { color: var(--c-subtle); font-style: normal; }
+
+.proc-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.proc-panel-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+.proc-panel-body > :is(p, ul) { margin: 0; }
+.proc-muted { margin: 0; color: var(--c-muted); }
+.proc-danger-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12) var(--space-24); padding: var(--space-16); border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); }
+.proc-danger-row p { margin: 0; color: var(--c-muted); max-width: 64ch; }
+.proc-danger-row strong { color: var(--c-text); }
+
+/* Side panels render outside .proc-area, so their content carries .proc-form. */
+.proc-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+.proc-form p { margin: 0; color: var(--c-muted); }
+.proc-form p strong { color: var(--c-text); }
+.proc-form label:not(.ant-checkbox-wrapper, .ant-radio-wrapper) { display: grid; gap: var(--space-4); color: var(--c-text); font-weight: var(--weight-medium); }
+.proc-form label small, .proc-form .proc-hint { color: var(--c-muted); font-size: var(--text-sm); font-weight: var(--weight-regular); }
+.proc-form :is(.ant-input-number, .ant-select) { width: 100%; }
+.proc-form-heading, .proc-section h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin: 0; color: var(--c-text); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.proc-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); padding-top: var(--space-16); border-top: 1px solid var(--c-border); }
+.proc-form > .proc-section:first-child { padding-top: 0; border-top: 0; }
+.proc-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-4) var(--space-12); }
+.proc-section-head span { color: var(--c-muted); font-size: var(--text-sm); }
+.proc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--space-12); align-items: end; }
+.proc-total { display: flex; justify-content: space-between; gap: var(--space-12); padding: var(--space-12) var(--space-16); border-radius: var(--ui-radius-compact); background: var(--c-panel); color: var(--c-text); font-variant-numeric: tabular-nums; }
+.proc-total strong { font-size: var(--text-lg); }
+.proc-checks { display: grid; gap: var(--space-8); }
+.proc-gap { margin-bottom: var(--space-12); }
+.proc-panel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); width: 100%; }
+.proc-panel-actions .ant-btn-text { margin-right: auto; }
+.proc-blocker { padding: var(--space-8) var(--space-12); border-radius: var(--ui-radius-compact); background: var(--c-warning-bg); }
+.proc-form p.proc-blocker { color: var(--c-warning); }
+.proc-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(88px, auto); gap: var(--space-12); padding-block: var(--space-8); border-bottom: 1px solid var(--c-border); color: var(--c-text); font-variant-numeric: tabular-nums; }
+.proc-lines li > :not(:first-child) { text-align: right; }
+.proc-lines small { display: block; color: var(--c-muted); }
+.proc-lines .proc-lines-total { border-bottom: 0; font-weight: var(--weight-semibold); }
+
+@media (max-width: 1100px) {
+  .proc-overview { grid-template-columns: minmax(0, 1fr); }
+  .proc-index { position: static; order: -1; }
+  .proc-index ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-24); }
+}
+@media (max-width: 640px) {
+  .proc-toolbar label, .proc-toolbar label:has(.ant-input-search) { flex: 1 1 100%; }
+  .proc-area .workspace-context-heading h1 { font-size: var(--text-2xl); }
+  .proc-record-actions { width: 100%; }
+  .proc-record-actions .ant-btn { flex: 1 1 auto; min-height: 44px; }
+  .proc-trail { flex-direction: column; gap: var(--space-8); }
+  .proc-trail li, .proc-trail li + li { padding: 0; border: 0; grid-template-columns: 112px minmax(0, 1fr); }
+  .proc-summary > div { flex-basis: 40%; }
+}
+
+.proc-area .ui-table small.proc-wrap { white-space: normal; }
+.proc-table-note { margin-top: var(--space-12); font-size: var(--text-sm); }
+.proc-form-narrow { max-width: 480px; }
+.proc-details summary { cursor: pointer; color: var(--c-primary-deep); }
+.proc-split { list-style: none; margin: var(--space-8) 0 0; padding: 0; }
+.proc-split li { display: flex; justify-content: space-between; gap: var(--space-16); padding-block: var(--space-4); }
+
+/* Quotation comparison: items down, suppliers across. A chosen rate has a border, a tint and the word; the lowest is said in words. */
+.proc-grid-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.proc-grid-head p { margin: 0; color: var(--c-muted); }
+.proc-grid-scroll { max-width: 100%; max-height: 72vh; overflow: auto; border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); }
+.proc-grid { width: 100%; border-collapse: separate; border-spacing: 0; color: var(--c-text); font-variant-numeric: tabular-nums; }
+.proc-grid :is(th, td) { padding: var(--space-12); border-bottom: 1px solid var(--c-border); text-align: left; vertical-align: top; }
+.proc-grid :is(th, td):not(.proc-grid-item) { min-width: 184px; }
+.proc-grid-item { position: sticky; left: 0; z-index: 1; width: 208px; min-width: 160px; background: var(--c-surface); }
+.proc-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--c-surface); color: var(--c-muted); font-size: var(--text-sm); font-weight: var(--weight-regular); border-bottom-color: var(--c-border-strong); }
+.proc-grid thead th.proc-grid-item { z-index: 3; font-weight: var(--weight-semibold); }
+.proc-grid th > :is(span, strong), .proc-grid tfoot td > strong { display: block; }
+.proc-grid-supplier { color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.proc-grid-terms { max-width: 32ch; overflow-wrap: anywhere; }
+.proc-grid tbody th span, .proc-grid tfoot th span { color: var(--c-muted); font-size: var(--text-sm); font-weight: var(--weight-regular); }
+.proc-grid th .ant-btn { padding-inline: 0; }
+.proc-grid :is(.is-left) { color: var(--c-warning); font-size: var(--text-sm); }
+.proc-grid tbody th span.is-left { color: var(--c-warning); }
+.proc-grid tbody th span.is-done { color: var(--c-success); }
+.proc-grid-cell { display: grid; gap: 2px; justify-items: start; width: 100%; min-height: 44px; padding: var(--space-8); border: 1px solid var(--c-border); border-radius: var(--ui-radius-compact); background: var(--c-surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.proc-grid-cell:hover:not(:disabled) { border-color: var(--c-primary); }
+.proc-grid-cell[aria-pressed='true'] { border-color: var(--c-primary); box-shadow: inset 0 0 0 1px var(--c-primary); background: var(--c-panel); }
+.proc-grid-cell:disabled { color: var(--c-muted); }
+.proc-grid-cell strong { font-size: var(--text-md); }
+.proc-grid-cell small { color: var(--c-muted); font-weight: var(--weight-regular); }
+.proc-grid-marks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-8); width: 100%; min-height: 20px; font-size: var(--text-sm); }
+.proc-grid-marks em { color: var(--c-success); font-style: normal; font-weight: var(--weight-medium); }
+.proc-grid-marks b { display: inline-flex; align-items: center; gap: var(--space-4); margin-left: auto; color: var(--c-primary-deep); }
+.proc-grid td .ant-input-number-affix-wrapper, .proc-grid td .ant-input-number { width: 100%; margin-top: var(--space-8); }
+.proc-grid-none { color: var(--c-muted); }
+.proc-grid-name { display: none; }
+.proc-grid tfoot :is(th, td) { border-bottom: 0; background: var(--c-surface); }
+.proc-grid tfoot td > .ui-badge, .proc-grid tfoot td > .ant-btn { margin-top: var(--space-8); margin-right: var(--space-8); }
+@media (max-width: 768px) {
+  .proc-grid-scroll { max-height: none; overflow: visible; border: 0; background: transparent; }
+  .proc-grid, .proc-grid :is(thead, tbody, tfoot, tr, th, td) { display: block; }
+  .proc-grid tr { margin-bottom: var(--space-12); padding: var(--space-4) var(--space-12); border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); }
+  .proc-grid :is(th, td), .proc-grid :is(th, td):not(.proc-grid-item) { position: static; width: auto; min-width: 0; padding: var(--space-8) 0; }
+  .proc-grid tr > :last-child { border-bottom: 0; }
+  .proc-grid thead .proc-grid-item { display: none; }
+  .proc-grid-name { display: block; margin-bottom: var(--space-4); color: var(--c-muted); font-size: var(--text-sm); }
+}
+/* Supplier quotation entry: a desktop table first; on a phone each item stacks with its labels. */
+.proc-quote-scroll { max-height: 64vh; }
+.proc-quote :is(th, td):not(.proc-grid-item) { min-width: 112px; vertical-align: middle; }
+.proc-quote .proc-grid-item { width: 28%; min-width: 200px; }
+.proc-quote details span { display: block; }
+.proc-quote td .ant-input-number-affix-wrapper, .proc-quote td .ant-input-number { width: 168px; margin-top: 0; }
+.proc-quote .proc-quote-amount { text-align: right; white-space: nowrap; }
+.proc-quote-terms { grid-template-columns: 160px 180px 140px minmax(0, 1fr); align-items: start; }
+@media (max-width: 1100px) { .proc-quote-terms { grid-template-columns: repeat(3, minmax(0, 1fr)); } .proc-quote-terms > label:last-child { grid-column: 1 / -1; } }
+@media (max-width: 768px) {
+  .proc-quote td[data-label]::before { content: attr(data-label); display: block; color: var(--c-muted); font-size: var(--text-sm); }
+  .proc-quote .proc-grid-item { width: auto; }
+  .proc-quote .proc-quote-amount { text-align: left; }
+  .proc-quote thead { display: none; }
+  .proc-quote-terms { grid-template-columns: minmax(0, 1fr); }
+}
+.proc-area .ui-table small.proc-late { color: var(--c-danger); font-weight: var(--weight-medium); }
+.proc-records .proc-receipt { display: grid; grid-template-columns: minmax(0, 1fr); }
+.proc-receipt-lines { list-style: none; margin: 0; padding: 0; }
+.proc-records .proc-receipt-lines li { padding-block: var(--space-12); }
+.proc-receipt-lines p { margin: 0; color: var(--c-muted); }
+.proc-files { align-items: end; }
+.proc-files label { display: grid; gap: var(--space-4); max-width: 100%; color: var(--c-text); font-weight: var(--weight-medium); }
+.proc-files :is(small, input) { max-width: 100%; color: var(--c-muted); font-size: var(--text-sm); font-weight: var(--weight-regular); }
+.proc-foot { width: 100%; max-width: 360px; margin-left: auto; }
+.proc-foot .proc-lines li { padding-block: var(--space-4); }
+.proc-foot .proc-lines .proc-lines-total { padding-top: var(--space-8); }
+.proc-panel-body > .proc-summary { border-radius: var(--ui-radius-compact); background: var(--c-panel); }
+
+.proc-channels { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-24); }
+.proc-switch { display: flex; align-items: center; gap: var(--space-12); }
+.proc-report-tabs .ant-tabs-nav { margin-bottom: 0; }
+.proc-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-16); }
+.proc-bars { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.proc-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4) var(--space-12); color: var(--c-text); font-variant-numeric: tabular-nums; }
+.proc-bars li > div { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--c-canvas); }
+.proc-bars i { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); }
+/* A value sits right under its label, even beside a taller neighbour. */
+:is(.proc-area, .proc-form) .ui-facts > div { align-content: start; }
+:is(.proc-area, .proc-form) .ui-facts dt { font-size: var(--text-sm); letter-spacing: normal; text-transform: none; }
+.ui-table .proc-muted { white-space: nowrap; }
+/* On a phone each row is a small record: the name on top, then a label with its value stacked to the right. */
+@media (max-width: 768px) {
+  .proc-area .ui-table td { padding: var(--space-8) 0; }
+  .proc-area .ui-table td[data-label] { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: end; column-gap: var(--space-12); row-gap: 0; }
+  .proc-area .ui-table td[data-label]::before { grid-column: 1; grid-row: 1 / span 6; justify-self: start; }
+  .proc-area .ui-table td:first-child { display: block; }
+  .proc-area .ui-table { --workspace-table-edge-padding: 0px; }
+  .proc-area .ui-table td .proc-actions { justify-content: flex-end; }
+}
+/* Channel columns line up from one event group to the next. */
+.proc-channel-table .ui-table { table-layout: fixed; }
+.proc-channel-table .ui-table th:first-child { width: 55%; }
+.proc-code { white-space: nowrap; }
+/* A wide table scrolls inside its panel instead of running past the edge. */
+@media (min-width: 769px) { .proc-area :has(> .ui-table) { max-width: 100%; overflow-x: auto; } }
+
+/* Supplier records use the desktop width: the goods on the left, money and paperwork on the right. */
+.proc-next { margin: 0; color: var(--c-muted); }
+.proc-next strong { color: var(--c-text); }
+.proc-record-columns, .proc-preferences { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); align-items: start; }
+@media (min-width: 1200px) {
+  .proc-record-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .proc-preferences { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hostel Management: new role pages (prototype)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;650;700&display=swap">
+<style>
+:root{--ink:#1e293b;--muted:#475569;--white:#fff;--canvas:#f4f7fb;--frost:#f8fafc;--rule:#e2e8f0;--rule2:#cbd5e1;--control:#75859a;--blue:#2563eb;--deep:#1d4ed8;--tint:#eff6ff;
+--danger:#b42318;--danger-bg:#fef3f2;--danger-b:#f4c7c3;--warning:#9a5b00;--warning-bg:#fffaeb;--warning-b:#f5d48f;--success:#067647;--success-bg:#ecfdf3;--success-b:#abefc6;--info:#1d4ed8;--info-bg:#eff6ff;--info-b:#bfdbfe}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/1.5 Inter,system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+::selection{background:var(--info-b)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+h1{font-size:28px;letter-spacing:-.025em;line-height:1.2;margin:0}
+h2{font-size:18px;font-weight:650;margin:0}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:36px;padding:0 14px;border-radius:12px;border:1px solid var(--control);background:var(--white);font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--frost)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:650}
+.btn.primary:hover{background:var(--deep)}
+.btn:disabled{opacity:.55;cursor:default}
+input,select{min-height:40px;border:1px solid var(--control);border-radius:12px;background:var(--white);padding:0 12px;max-width:100%}
+input[type=search]{width:280px}
+header.top{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 24px;background:var(--white);border-bottom:1px solid var(--rule)}
+header.top strong{font-size:16px;font-weight:650}
+header.top .sample{color:var(--muted);font-size:13px;margin-right:auto}
+header.top label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;font-weight:500}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 66px)}
+nav{background:var(--white);border-right:1px solid var(--rule);padding:16px 12px}
+nav a{display:flex;align-items:center;min-height:42px;padding:8px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500}
+nav a:hover{background:var(--frost)}
+nav a[aria-current]{background:var(--tint);color:var(--blue)}
+main{padding:32px;max-width:1180px;width:100%}
+.head{display:flex;gap:16px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-bottom:24px}
+.head p{color:var(--muted);margin-top:4px;max-width:65ch}
+section{margin-bottom:32px}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panel{background:var(--white);border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+.figures{display:flex;flex-wrap:wrap;background:var(--white);border:1px solid var(--rule);border-radius:16px;margin-bottom:32px;overflow:hidden}
+.figures div{flex:1 1 160px;padding:16px 24px;box-shadow:1px 0 0 var(--rule),0 1px 0 var(--rule)}
+.figures dt{color:var(--muted);font-size:13px;font-weight:500}
+.figures dd{margin:4px 0 0;font-size:28px;font-weight:700;line-height:1.2}
+.figures small{display:block;color:var(--muted);font-size:12px}
+.figures .danger{color:var(--danger)}.figures .warning{color:var(--warning)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:middle}
+th{background:var(--frost);color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap}
+th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+tbody tr:hover{background:var(--frost)}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right}
+td small{display:block;color:var(--muted);font-size:12px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:500;border:1px solid var(--rule);background:var(--frost);color:var(--muted);white-space:nowrap}
+.badge svg{width:12px;height:12px;flex:none}
+.badge.danger{color:var(--danger);background:var(--danger-bg);border-color:var(--danger-b)}
+.badge.warning{color:var(--warning);background:var(--warning-bg);border-color:var(--warning-b)}
+.badge.success{color:var(--success);background:var(--success-bg);border-color:var(--success-b)}
+.badge.info{color:var(--info);background:var(--info-bg);border-color:var(--info-b)}
+.bars{list-style:none;margin:0;padding:8px 24px 16px}
+.bars li{display:grid;grid-template-columns:minmax(90px,200px) 1fr 96px;gap:16px;align-items:center;padding:8px 0}
+.bars i{display:block;height:10px;border-radius:4px;background:var(--rule);overflow:hidden}
+.bars i b{display:block;height:100%;background:var(--blue)}
+.bars span:last-child{text-align:right;font-weight:650}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px;align-items:start}
+.steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px 0;padding:0;margin:12px 0 0}
+.steps li{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.steps li+li::before{content:"";width:28px;height:1px;background:var(--rule2);margin:0 8px}
+.steps svg{width:16px;height:16px}
+.steps .done{color:var(--success)}.steps .now{color:var(--warning);font-weight:650}.steps .no{color:var(--danger);font-weight:650}
+.req{padding:16px 24px;border-bottom:1px solid var(--rule)}.req:last-child{border:0}
+.req header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.req header small{display:block;color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:16px}
+.cal b{font-size:12px;color:var(--muted);text-align:center;font-weight:500}
+.cal span{min-height:56px;border:1px solid var(--rule);border-radius:8px;padding:6px;font-size:12px}
+.cal em{display:block;font-style:normal;font-weight:650}
+.cal .P{background:var(--success-bg);border-color:var(--success-b)}.cal .A{background:var(--danger-bg);border-color:var(--danger-b)}.cal .OD{background:var(--info-bg);border-color:var(--info-b)}
+.empty{padding:32px 24px;text-align:center;color:var(--muted)}
+.note{padding:12px 24px;color:var(--muted);font-size:13px;border-top:1px solid var(--rule)}
+dialog{border:0;border-radius:16px;padding:24px;width:min(480px,92vw);box-shadow:0 12px 32px rgb(15 23 42/16%);color:var(--ink)}
+dialog::backdrop{background:rgb(15 23 42/35%)}
+dialog dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:16px 0 24px}
+dialog dt{color:var(--muted)}dialog dd{margin:0}
+dialog .actions{display:flex;justify-content:flex-end;gap:8px}
+#toast{position:fixed;right:24px;bottom:24px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 12px 32px rgb(15 23 42/16%);max-width:calc(100vw - 48px)}
+#toast:empty{display:none}
+@media(max-width:768px){.shell{display:block}nav{display:flex;overflow-x:auto;gap:4px;border-right:0;border-bottom:1px solid var(--rule);padding:8px}nav a{white-space:nowrap}main{padding:16px}h1{font-size:22px}.bars li{grid-template-columns:1fr 80px}.bars i{grid-column:1/-1;order:3}.cal{gap:2px;padding:8px}.cal span{padding:3px}header.top{padding:12px 16px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <strong>Hostel Management</strong>
+  <span class="sample">Prototype with sample data. Nothing is saved.</span>
+  <label>Viewing as <select id="role"></select></label>
+</header>
+<div class="shell">
+  <nav id="nav" aria-label="New pages"></nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+const svg=p=>`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I={success:svg('<path d="M3 8.5l3.2 3L13 4.5"/>'),warning:svg('<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>'),danger:svg('<path d="M8 2.2l6.3 11H1.7zM8 6.5v3M8 11.6v.1"/>'),info:svg('<circle cx="8" cy="8" r="6"/><path d="M8 7.3V11M8 5v.1"/>')};
+const B=(t,text)=>`<span class="badge ${t}">${I[t]||''}${text}</span>`;
+const rs=n=>'₹'+n.toLocaleString('en-IN');
+const who=(name,sub)=>`<strong>${name}</strong><small>${sub}</small>`;
+const figures=list=>`<dl class="figures">${list.map(([k,v,s,t])=>`<div><dt>${k}</dt><dd class="${t||''}">${v}</dd>${s?`<small>${s}</small>`:''}</div>`).join('')}</dl>`;
+const section=(title,body,extra='')=>`<section><div class="sh"><h2>${title}</h2>${extra}</div><div class="panel">${body}</div></section>`;
+const bars=(rows,fmt=v=>v)=>{const max=fmt(1)==='1%'?100:Math.max(...rows.map(r=>r[1]));return `<ul class="bars">${rows.map(([k,v])=>`<li><span>${k}</span><i aria-hidden="true"><b style="width:${v/max*100}%"></b></i><span>${fmt(v)}</span></li>`).join('')}</ul>`};
+
+// Tables: sortable, filterable, with a row action.
+let tables={};
+function table(id,cols,rows,opt={}){
+  tables[id]={cols,rows,opt,sort:null,dir:1,q:''};
+  const search=opt.search?`<input type="search" data-search="${id}" placeholder="${opt.search}" aria-label="${opt.search}">`:'';
+  return {search,html:`<div class="scroll" id="${id}">${tableHTML(id)}</div>`};
+}
+const plain=v=>String(v).replace(/<[^>]+>/g,' ');
+function tableHTML(id){
+  const t=tables[id];
+  let rows=t.rows.filter(r=>plain(r.c.join(' ')).toLowerCase().includes(t.q));
+  if(t.sort!=null) rows=[...rows].sort((a,b)=>plain(a.c[t.sort]).localeCompare(plain(b.c[t.sort]),'en',{numeric:true})*t.dir);
+  if(!rows.length) return `<p class="empty">${t.q?'Nothing matches this search. Try a name or roll number.':t.opt.empty||'Nothing here.'}</p>`;
+  const act=rows.some(r=>r.act);
+  return `<table><thead><tr>${t.cols.map((c,i)=>{const n=c.startsWith('#');return `<th class="${n?'n':''}" ${t.sort===i?`aria-sort="${t.dir>0?'ascending':'descending'}"`:''}><button data-sort="${id}:${i}">${c.replace('#','')}${t.sort===i?(t.dir>0?' ↑':' ↓'):''}</button></th>`}).join('')}${act?'<th><span style="position:absolute;clip-path:inset(50%)">Action</span></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr>${r.c.map((v,i)=>`<td class="${t.cols[i].startsWith('#')?'n':''}">${v}</td>`).join('')}${act?`<td class="n">${r.act?`<button class="btn" data-act="${id}:${t.rows.indexOf(r)}">${r.act.label}</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table>`;
+}
+const listSection=(title,t)=>section(title,t.html,t.search);
+const action=(label,title,facts,done,confirm,after)=>({label,title,facts,done,confirm:confirm||label,after});
+const gone=()=>null;
+const setCell=(i,v)=>c=>c.map((x,n)=>n===i?v:x);
+
+/* ---------------- pages ---------------- */
+const HOSTELS=['Kaveri','Vaigai','Porunai','Bhavani'];
+const steps=list=>`<ol class="steps">${list.map(([s,t])=>`<li class="${s}">${I[s==='done'?'success':s==='now'?'warning':s==='no'?'danger':'info']}${t}</li>`).join('')}</ol>`;
+const calendar=()=>{const off={4:'A',11:'OD',17:'A'};let h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<b>${d}</b>`).join('')+'<i></i>';
+  for(let d=1;d<=31;d++){const m=d>22?'':off[d]||'P';h+=`<span class="${m}">${d}<em>${m}</em></span>`}return `<div class="cal">${h}</div><p class="note">P present, A absent, OD on duty. Days after 22 December are not marked yet.</p>`};
+
+const PAGES={
+'Principal':{
+'Hostel comparison':['All four hostels side by side for December 2026.',()=>figures([['Residents','1,184','of 1,280 beds'],['Attendance today','93%','2 points up on yesterday'],['Fees collected','78%',rs(1210000)+' still due'],['Open complaints','37','9 high or urgent','warning']])+
+ listSection('By hostel',table('cmp',['Hostel','#Residents','#Occupancy','#Attendance','#Fees collected','#Open complaints'],[
+ ['Kaveri',320,'100%','95%','84%',6],['Vaigai',301,'94%','92%','81%',11],['Porunai',288,'90%','94%','76%',7],['Bhavani',275,'86%','89%','69%',13]].map(r=>({c:r})),{search:'Search hostel'}))+
+ '<div class="two">'+section('Fees collected by month',bars([['September',91],['October',88],['November',85],['December to date',78]],v=>v+'%'))+section('Open complaints by hostel',bars([['Bhavani',13],['Vaigai',11],['Porunai',7],['Kaveri',6]]))+'</div>'],
+'Fees and dues':['Who owes, how much, and for how long.',()=>figures([['Total due',rs(1210000),'212 students'],['Overdue',rs(486000),'74 students','danger'],['Due this week',rs(322000),'by 28 December','warning']])+
+ '<div class="two">'+section('Due by hostel',bars([['Bhavani',452000],['Porunai',318000],['Vaigai',240000],['Kaveri',200000]],rs))+section('Age of overdue amount',bars([['1 to 30 days',271000],['31 to 60 days',148000],['Over 60 days',67000]],rs))+'</div>'+
+ listSection('Largest overdue accounts',table('due',['Student','Hostel','#Overdue','#Days late'],[
+ ['Arun Prakash','23CS014','Bhavani',18400,72],['Divya Ramesh','24EC031','Porunai',14250,45],['Karthik Selvam','23ME008','Vaigai',11900,38],['Meena Sundar','25IT022','Kaveri',9600,19]].map(r=>({c:[who(r[0],r[1]),r[2],rs(r[3]),r[4]]})),{search:'Search name or roll number'}))],
+'Turnaround times':['How long requests and complaints take to get a decision.',()=>figures([['Average exit approval','9 h 20 m','target 12 h'],['Average mess reduction','1 d 6 h','target 1 day','warning'],['Average complaint resolution','3.4 days','down from 4.1 days']])+
+ '<div class="two">'+section('Hours spent at each approval stage',bars([['Parent',5.8],['Tutor',2.1],['Warden',1.4]],v=>v+' h'))+section('Days to resolve, by category',bars([['Maintenance',5.2],['Facility',4.0],['Room',2.6],['Mess',1.9],['Discipline',1.5]],v=>v+' days'))+'</div>'+
+ listSection('By hostel',table('tat',['Hostel','#Approval hours','#Complaint days','Against target'],[['Kaveri',7.1,2.4,B('success','Within target')],['Vaigai',9.0,3.1,B('success','Within target')],['Porunai',8.6,3.5,B('success','Within target')],['Bhavani',13.8,4.9,B('danger','Over target')]].map(r=>({c:r}))))]
+},
+'Associate Warden':{
+'Pending too long':['Items waiting more than 24 hours, oldest first.',()=>figures([['Waiting over 24 h','6','across 3 hostels','warning'],['Oldest wait','3 d 4 h','mess reduction','danger'],['Unassigned complaints','4','no staff member yet','warning']])+
+ listSection('Approvals',table('pend',['Request','Student','Waiting on','#Hours waiting'],[
+ ['Mess reduction','Priya Natarajan','24CS045','Warden',76],['Hostel exit','Suresh Kumar','23EE017','Parent',51],['Gate pass','Lakshmi Devi','25AD009','Tutor',33],['Room change','Vignesh Raj','24ME052','Warden',28]].map(r=>({c:[r[0],who(r[1],r[2]),r[3],r[4]],act:action('Send reminder',`Remind ${r[3].toLowerCase()} about ${r[1]}`,[['Request',r[0]],['Waiting',r[4]+' hours']],'Reminder sent')})),{search:'Search name or request',empty:'Nothing has been waiting over 24 hours.'}))+
+ listSection('Unassigned complaints',table('unas',['Complaint','Hostel','Priority','#Days open'],[['Water cooler leaking','Bhavani',B('danger','Urgent'),2],['Window latch broken','Vaigai',B('warning','Medium'),4],['Food served cold','Porunai',B('warning','Medium'),1],['Corridor light out','Bhavani',B('info','Low'),6]].map(r=>({c:r,act:action('Assign',`Assign "${r[0]}"`,[['Hostel',r[1]],['Assign to','Maintenance supervisor']],'Complaint assigned',null,gone)}))))],
+'Repeat cases':['Students who may need counselling or a parent call.',()=>figures([['Repeat late returners','5','2 or more in 30 days','warning'],['Absent 3+ days running','3','as of today','danger'],['Followed up this week','4','of 8']])+
+ listSection('Students to follow up',table('rep',['Student','Hostel','Pattern','#Count','#Last seen (Dec)'],[
+ ['Arun Prakash','23CS014','Bhavani',B('warning','Late return'),4,'21'],['Divya Ramesh','24EC031','Porunai',B('danger','Absent days running'),5,'17'],['Karthik Selvam','23ME008','Vaigai',B('warning','Late return'),3,'20'],['Nisha Begum','25CS061','Kaveri',B('danger','Absent days running'),3,'19']].map(r=>({c:[who(r[0],r[1]),r[2],r[3],r[4],r[5]+' Dec'],act:action('Log follow-up',`Follow-up for ${r[0]} (${r[1]})`,[['Hostel',r[2]],['Record','Spoke to student; parent to be called']],'Follow-up logged')})),{search:'Search name or roll number'}))]
+},
+'Warden':{
+'Today in numbers':['Kaveri hostel, 22 December.',()=>figures([['Vacant beds','12','of 320'],['Rooms under repair','3',null,'warning'],['Active suspensions','2'],['Expected back today','27','9 already in']])+
+ '<div class="two">'+section('Vacant beds by room type',bars([['Four sharing',7],['Three sharing',3],['Two sharing',2],['Single',0]]))+section('Open complaints by category',bars([['Maintenance',3],['Mess',2],['Room',1],['Other',0]]))+section('Open complaints by age',bars([['Under 2 days',3],['2 to 7 days',2],['Over 7 days',1]]))+'</div>'+
+ listSection('Due back today',table('back',['Student','Room','Due','Status'],[['Meena Sundar','25IT022','K-104','4:00 pm',B('success','Returned 3:40 pm')],['Vignesh Raj','24ME052','K-212','6:00 pm',B('info','Outside')],['Suresh Kumar','23EE017','K-307','1:00 pm',B('danger','Overdue')]].map(r=>({c:[who(r[0],r[1]),r[2],r[3],r[4]]})),{search:'Search name or room'}))],
+'Maintenance':['Repairs reported in your hostel.',()=>figures([['Reported','4','not started','warning'],['In progress','3'],['Done this month','11'],['Spent this month',rs(42800)]])+
+ listSection('Repair jobs',table('mnt',['Job','Room or area','Reported','Status','#Cost'],[['Ceiling fan not working','K-212','18 Dec',B('warning','Reported'),'—'],['Bathroom tap leak','Floor 2','19 Dec',B('info','In progress'),rs(1200)],['Broken cot','K-104','15 Dec',B('info','In progress'),rs(3500)],['Door lock replaced','K-307','9 Dec',B('success','Done'),rs(850)]].map(r=>({c:r,act:r[3].includes('Done')?null:action('Mark done',`Close "${r[0]}"`,[['Location',r[1]],['Reported',r[2]]],'Job marked done','Mark done',setCell(3,B('success','Done')))})),{search:'Search job or room'}))],
+'Room history':['Rooms taken out of use, and why.',()=>figures([['Out of use now','3 rooms','9 beds','warning'],['Average time out','6 days'],['Changes this term','14']])+
+ listSection('Changes',table('rh',['Room','Taken out','Back in use','Reason','By'],[['K-118','14 Dec',B('warning','Still out'),'Water seepage','R. Anand'],['K-205','11 Dec',B('warning','Still out'),'Painting','R. Anand'],['K-309','6 Dec',B('warning','Still out'),'Electrical rewiring','S. Jaya'],['K-101','20 Nov','27 Nov','Pest control','S. Jaya'],['K-214','3 Nov','5 Nov','Window repair','R. Anand']].map(r=>({c:r})),{search:'Search room or reason'}))]
+},
+'Admin':{
+'System health':['Failed background work and missing setup.',()=>figures([['ERP sync failures','7','last run 06:00 today','danger'],['Notifications not delivered','23','of 1,940 this week','warning'],['Setup gaps','3','hostels or screens']])+
+ listSection('Needs action',table('sys',['Problem','Area','Since','Severity'],[['7 ERP records failed to sync: unknown batch year','Batches','22 Dec',B('danger','Blocking')],['Bhavani has no mess inventory assigned','Inventories','12 Dec',B('danger','Blocking')],['23 push notifications rejected by expired devices','Notifications','20 Dec',B('warning','Degraded')],['Porunai has no late-return grace time set','Workflow settings','1 Dec',B('info','Default used')]].map(r=>({c:r,act:action('Retry',r[0],[['Area',r[1]],['Since',r[2]]],'Retry started')}))))+
+ section('Maintenance cost this month, by hostel',bars([['Bhavani',68500],['Kaveri',42800],['Vaigai',31200],['Porunai',18900]],rs))],
+'Data quality':['Records that will cause trouble later.',()=>figures([['No room','18','residents'],['No parent linked','46','residents','warning'],['No department','9','residents'],['Attendance unmarked','61','today','warning']])+
+ '<div class="two">'+section('Attendance unmarked today, by hostel',bars([['Bhavani',34],['Vaigai',19],['Porunai',8],['Kaveri',0]]))+section('Missing parent link, by hostel',bars([['Bhavani',21],['Vaigai',12],['Porunai',9],['Kaveri',4]]))+'</div>'+
+ listSection('Records to fix',table('dq',['Student','Hostel','Missing'],[['Arun Prakash','23CS014','Bhavani','Parent link'],['Nisha Begum','25CS061','Kaveri','Room'],['Ganesh Babu','25ME003','Vaigai','Department'],['Revathi Mohan','24EC040','Porunai','Parent link']].map(r=>({c:[who(r[0],r[1]),r[2],B('warning',r[3])],act:action('Fix',`Add ${r[3].toLowerCase()} for ${r[0]}`,[['Roll number',r[1]],['Hostel',r[2]]],'Record updated','Save',gone)})),{search:'Search name or missing field'}))]
+},
+'Student':{
+'My requests':['Every request in one place, showing where it is waiting.',()=>figures([['Waiting','2',null,'warning'],['Approved this term','7'],['Late returns this term','1']])+
+ section('Open and recent',[
+ ['Hostel exit, 24 to 28 Dec','EX-1042, sent today 9:10 am',B('warning','Waiting on tutor'),[['done','Sent'],['done','Parent approved'],['now','Tutor'],['','Warden']]],
+ ['Mess reduction, 24 to 28 Dec','MR-311, sent today 9:14 am',B('warning','Waiting on parent'),[['done','Sent'],['now','Parent'],['','Warden']]],
+ ['Complaint: ceiling fan not working','C-207, raised 18 Dec',B('info','In progress'),[['done','Submitted'],['now','Being repaired'],['','Resolved']]],
+ ['Gate pass, 13 Dec','GP-889',B('success','Completed'),[['done','Approved'],['done','Left 10:05 am'],['done','Returned on time']]],
+ ['Room change to K-214','RR-55, sent 2 Dec',B('danger','Rejected'),[['done','Sent'],['no','Warden: room is full']]]
+ ].map(([t,s,b,st])=>`<article class="req"><header><div><strong>${t}</strong><small>${s}</small></div><div>${b}</div></header>${steps(st)}</article>`).join(''))],
+'Fee ledger':['Everything you have been charged and paid this year.',()=>figures([['Total due',rs(6840),'2 bills','warning'],['Next due date','28 Dec','in 6 days'],['Mess cost per day',rs(118),rs(6)+' less than last month']])+
+ section('Mess cost per day',bars([['September',127],['October',121],['November',124],['December to date',118]],rs))+
+ listSection('Ledger',table('led',['Item','Due date','#Amount','Status'],[['Mess bill, November','28 Dec',rs(3840),B('warning','Due')],['Bed fee, term 2','31 Dec',rs(3000),B('warning','Due')],['Mess bill, October','28 Nov',rs(3751),B('success','Paid')],['Additional food, October','28 Nov',rs(420),B('success','Paid')],['Hostel fee, term 1','15 Jul',rs(32000),B('success','Paid')]].map(r=>({c:r,act:r[3].includes('Paid')?action('Receipt',`Receipt: ${r[0]}`,[['Amount',r[2]],['Due date',r[1]]],'Receipt downloaded (sample)','Download'):null})),{search:'Search item'}))]
+},
+'Parent':{
+'Attendance':['Meena Sundar, 25IT022, Kaveri K-104.',()=>figures([['This month','90%','19 of 21 counted days'],['Days out of hostel','4','this month'],['Late returns','0','this month']])+
+ section('December 2026',calendar())+section('Monthly trend',bars([['September',96],['October',93],['November',95],['December to date',90]],v=>v+'%'))],
+'Fees and payments':['Meena Sundar, 25IT022.',()=>figures([['Total due',rs(9600),null,'warning'],['Next due date','28 Dec','in 6 days'],['Paid this year',rs(58420)]])+
+ section('Mess bill trend',bars([['August',3610],['September',3905],['October',3751],['November',3840]],rs))+
+ listSection('Bills',table('pf',['Bill','Due date','#Amount','Status'],[['Bed fee, term 2','31 Dec',rs(5760),B('warning','Due')],['Mess bill, November','28 Dec',rs(3840),B('warning','Due')],['Mess bill, October','28 Nov',rs(3751),B('success','Paid')],['Hostel fee, term 1','15 Jul',rs(32000),B('success','Paid')]].map(r=>({c:r}))))],
+'Contacts':['People responsible for your child.',()=>listSection('Staff',table('ct',['Person','Role','Available','Phone'],[['R. Anand','Warden, Kaveri','6 am to 10 pm','00000 00001'],['S. Jaya','Associate Warden','9 am to 5 pm','00000 00002'],['Dr. K. Mala','Tutor, IT','9 am to 4 pm','00000 00003'],['Gate office','Security','All day','00000 00004']].map(r=>({c:r}))))]
+},
+'Tutor':{
+'My hostellers':['Your assigned students, with anyone needing attention marked.',()=>figures([['Assigned','28'],['Outside now','3'],['Attendance below 85%','2',null,'danger'],['3+ exits this month','4',null,'warning']])+
+ listSection('Students',table('mh',['Student','Hostel','#Attendance','#Exits this month','Now'],[
+ ['Meena Sundar','25IT022','Kaveri','90%',2,B('success','In hostel')],['Harish Vel','25IT031','Vaigai','78%',4,B('info','Outside')],['Anitha Joseph','25IT007','Porunai','96%',0,B('success','In hostel')],['Imran Ali','25IT044','Bhavani','82%',3,B('info','Outside')],['Sneha Pillai','25IT018','Kaveri','94%',1,B('success','In hostel')]].map(r=>({c:[who(r[0],r[1]),r[2],r[3],r[4],r[5]],act:action('View',`${r[0]} (${r[1]})`,[['Hostel',r[2]],['Attendance',r[3]],['Exits this month',r[4]]],null,'Close')})),{search:'Search name or roll number'}))],
+'Decision history':['Requests you have already decided.',()=>figures([['Decided this term','43'],['Approved','39'],['Rejected','4'],['Your average time','2 h 5 m']])+
+ listSection('History',table('dh',['Student','Request','Decided','Decision','Your remark'],[['Meena Sundar','25IT022','Hostel exit','20 Dec',B('success','Approved'),'—'],['Harish Vel','25IT031','Gate pass','18 Dec',B('danger','Rejected'),'Internal test next day'],['Imran Ali','25IT044','Mess reduction','15 Dec',B('success','Approved'),'—'],['Sneha Pillai','25IT018','Gate pass','9 Dec',B('success','Approved'),'—']].map(r=>({c:[who(r[0],r[1]),r[2],r[3],r[4],r[5]]})),{search:'Search name or request'}))]
+},
+'Security':{
+"Today's movement":['Main gate, 22 December.',()=>figures([['Out now','64'],['Overdue','3','call the warden','danger'],['Expected back today','27'],['Entries / exits','112 / 138']])+
+ listSection('Out now',table('mv',['Student','Hostel','Left at','Due back','Status'],[['Suresh Kumar','23EE017','Kaveri','9:05 am','1:00 pm',B('danger','Overdue')],['Arun Prakash','23CS014','Bhavani','8:40 am','12:00 pm',B('danger','Overdue')],['Vignesh Raj','24ME052','Kaveri','2:15 pm','6:00 pm',B('info','Outside')],['Harish Vel','25IT031','Vaigai','3:00 pm','8:00 pm',B('info','Outside')]].map(r=>({c:[who(r[0],r[1]),r[2],r[3],r[4],r[5]],act:action('Record return',`Record return: ${r[0]} (${r[1]})`,[['Hostel',r[2]],['Left at',r[3]],['Due back',r[4]]],`Return recorded for ${r[0]}`,null,gone)})),{search:'Search name or roll number'}))+
+ '<div class="two">'+section('Exits by time of day',bars([['6 to 10 am',41],['10 am to 2 pm',37],['2 to 6 pm',52],['6 to 10 pm',8]]))+section('Entries by time of day',bars([['6 to 10 am',9],['10 am to 2 pm',22],['2 to 6 pm',46],['6 to 10 pm',35]]))+'</div>'],
+'Guest register':['Visitors staying or visiting today.',()=>figures([['Guests in now','4'],['Checked in today','6'],['Overstaying','1',null,'warning']])+
+ listSection('Guests',table('gr',['Guest','Visiting','Checked in','Leaves by','Status'],[['Sundar M.','Meena Sundar, K-104','11:00 am','5:00 pm',B('info','Inside')],['Ramesh T.','Divya Ramesh, P-021','9:30 am','12:00 pm',B('warning','Overstaying')],['Selvi K.','Karthik Selvam, V-110','2:00 pm','6:00 pm',B('info','Inside')],['Mohan R.','Revathi Mohan, P-207','10:00 am','1:00 pm',B('success','Left 12:45 pm')]].map(r=>({c:r,act:r[4].includes('Left')?null:action('Check out',`Check out ${r[0]}`,[['Visiting',r[1]],['Checked in',r[2]]],`${r[0]} checked out`,null,setCell(4,B('success','Left just now')))})),{search:'Search guest or student'}))]
+},
+'Mess':{
+'Plan vs actual':['Planned menu quantities against recorded consumption, week of 15 to 21 December.',()=>figures([['Cost per meal',rs(39),rs(2)+' under plan'],['Items over plan','3','by more than 10%','warning'],['Meals served','7,140']])+
+ listSection('By item',table('pva',['Item','#Planned','#Used','#Difference'],[['Rice (kg)',910,948,'+4%'],['Toor dal (kg)',140,166,'+19%'],['Milk (L)',560,548,'−2%'],['Cooking oil (L)',95,112,'+18%'],['Vegetables (kg)',720,803,'+12%'],['Eggs (nos)',1400,1372,'−2%']].map(r=>({c:[r[0],r[1],r[2],parseInt(r[3].slice(1))>10&&r[3][0]==='+'?B('warning',r[3]+' over'):r[3]]})),{search:'Search item'}))],
+'Cost trends':['Price rises and additional food sales.',()=>figures([['Food spend this month',rs(412000),'to 22 December'],['Additional food sales',rs(36400),'612 orders'],['Biggest price rise','Toor dal','up 11%','warning']])+
+ '<div class="two">'+section('Price rise since November',bars([['Toor dal',11],['Cooking oil',8],['Vegetables',6],['Rice',2]],v=>'+'+v+'%'))+section('Additional food sales by item',bars([['Egg',14200],['Chicken',12600],['Paneer',6100],['Juice',3500]],rs))+section('Cost per meal by month',bars([['September',42],['October',40],['November',41],['December to date',39]],rs))+'</div>']
+}
+};
+
+/* ---------------- shell ---------------- */
+const $=s=>document.querySelector(s);
+const slug=s=>s.toLowerCase().replace(/[^a-z]+/g,'-').replace(/-$/,'');
+const roles=Object.keys(PAGES);
+$('#role').innerHTML=roles.map(r=>`<option value="${slug(r)}">${r}</option>`).join('');
+function render(){
+  const [r,p]=location.hash.slice(1).split('/');
+  const role=roles.find(x=>slug(x)===r)||roles[0];
+  const names=Object.keys(PAGES[role]);
+  const page=names.find(x=>slug(x)===p)||names[0];
+  $('#role').value=slug(role);
+  $('#nav').innerHTML=names.map(n=>`<a href="#${slug(role)}/${slug(n)}" ${n===page?'aria-current="page"':''}>${n}</a>`).join('');
+  tables={};
+  const [about,body]=PAGES[role][page];
+  $('#main').innerHTML=`<div class="head"><div><h1>${page}</h1><p>${about}</p></div></div>${body()}`;
+  $('#dlg').close();$('#toast').textContent='';
+}
+$('#role').onchange=e=>location.hash=e.target.value;
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+document.addEventListener('input',e=>{const id=e.target.dataset.search;if(!id)return;tables[id].q=e.target.value.trim().toLowerCase();$('#'+id).innerHTML=tableHTML(id)});
+let pending,timer;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.sort){const [id,i]=b.dataset.sort.split(':'),t=tables[id];t.dir=t.sort===+i?-t.dir:1;t.sort=+i;$('#'+id).innerHTML=tableHTML(id);$(`[data-sort="${id}:${i}"]`).focus()}
+  if(b.dataset.act){const [id,i]=b.dataset.act.split(':'),a=tables[id].rows[i].act;pending={a,id,i:+i};
+    $('#dlg').innerHTML=`<h2 id="dt">${a.title}</h2><dl>${a.facts.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><div class="actions">${a.done?'<button class="btn" data-close>Cancel</button>':''}<button class="btn primary" data-ok>${a.confirm}</button></div>`;
+    $('#dlg').setAttribute('aria-labelledby','dt');$('#dlg').showModal()}
+  if(b.hasAttribute('data-close'))$('#dlg').close();
+  if(b.hasAttribute('data-ok')){$('#dlg').close();if(!pending.a.done)return;
+    const t=tables[pending.id],row=t.rows[pending.i];row.act=null;
+    if(pending.a.after){const c=pending.a.after(row.c);if(c)row.c=c;else t.rows.splice(pending.i,1)}
+    $('#'+pending.id).innerHTML=tableHTML(pending.id);
+    $('#toast').textContent=pending.a.done+'.';clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',3000)}
+});
+render();
+</script>
+</body>
+</html>

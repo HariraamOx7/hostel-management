@@ -153,7 +153,7 @@ const supplierSetupTokenFor = user => jwt.sign({
 // Separate sign-in for supplier accounts only. Other roles get the same answer as a wrong password.
 export const supplierLogin = async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const wrong = () => res.status(400).json({ message: 'Incorrect email or password.' });
+  const wrong = () => res.status(400).json({ message: 'Incorrect username, email or password.' });
   try {
     const identifier = String(req.body?.email ?? req.body?.username ?? '').trim().toLowerCase();
     const { password } = req.body ?? {};

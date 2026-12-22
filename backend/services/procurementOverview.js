@@ -32,7 +32,7 @@ export async function procurementOverview(req,inventory){
     const destinations=await query('SELECT DISTINCT l.round_id FROM tbl_procurement_round_line l JOIN tbl_procurement_round_allocation a ON a.round_line_id=l.id WHERE a.inventory_id=:id',{id});
     const scoped=rounds.filter(row=>destinations.some(destination=>destination.round_id===row.id));
     const filtered=scoped.filter(row=>role==='supplier'?row.status==='published'&&new Date(row.closes_at)>now&&num(row.quote_count)===0:row.status==='published'&&num(row.quote_count)>0);
-    add('rounds',role==='supplier'?'Rounds to quote':'Rounds to compare',filtered.map(row=>({id:row.id,label:row.code,detail:role==='supplier'?'Closes '+textDate(row.closes_at):row.quote_count+' quotation(s)',path:(role==='supplier'?'/procurement/opportunities/':'/procurement/rounds/')+row.id+(role==='admin'?'/compare':'')})));
+    add('rounds',role==='supplier'?'Rounds to quote':'Rounds to compare',filtered.map(row=>({id:row.id,label:row.code,detail:role==='supplier'?'Closes '+textDate(row.closes_at):row.quote_count+' quotation(s)',closes_at:row.closes_at,path:(role==='supplier'?'/procurement/opportunities/':'/procurement/rounds/')+row.id+(role==='admin'?'/compare':'')})));
   }
   if(allowed(role==='supplier'?'supplier-orders':'procurement-orders')){
     const data=await orders(req,id);

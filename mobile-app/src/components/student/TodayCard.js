@@ -29,7 +29,7 @@ export default function TodayCard({navigation,refreshing}) {
   },[attendance,exits,refreshing,retry]));
   if(!attendance&&!exits)return null;
   if(!state)return <SkeletonRows count={1}/>;
-  const pass=state.rows.find(r=>['Ready for checkout','Currently outside','Overdue'].includes(r.status)
+  const pass=state.rows.find(r=>['Pending','Ready for checkout','Currently outside','Overdue'].includes(r.status)
     && (r.tripCode||r.gatePassCode));
   const fix=state.rows.find(r=>r.status==='Correction required');
   const row=pass||fix;

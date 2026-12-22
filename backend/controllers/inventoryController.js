@@ -4,6 +4,8 @@ import { Hostel, ItemStock, InventoryBatch, InventoryTransaction, RestockPlan, D
 import { Inventory, InventoryHostel } from '../models/inventory.js';
 import { InventoryMenuPlanningSettings, MenuPlanningSettings, WeeklyMenuPlan, PlannedDailyMeal, MenuPlanningChange } from '../models/menuPlanning.js';
 import { InventoryBillingPolicy, InventoryMealEntry, MonthlyConsumption } from '../models/inventoryBilling.js';
+import { ProcurementInventorySetting } from '../models/procurement.js';
+import { enabledInventoryIds } from '../services/procurementAccess.js';
 import { inventoryPolicy, datePeriod, schoolToday, hasPeriodActivity } from '../services/inventoryBilling.js';
 
 export async function listInventories(req, res) {
@@ -15,7 +17,9 @@ export async function listInventories(req, res) {
       Hostel.findAll({ attributes: ['id', 'name'], order: [['name', 'ASC']], raw: true }),
     ]);
     const policies = await InventoryBillingPolicy.findAll({ order: [['effective_from', 'ASC']], raw: true });
+    const procurement = await enabledInventoryIds();
     const dated = await Promise.all(inventories.map(async inventory => ({ ...inventory, billing_policy: await inventoryPolicy(inventory.id, req.query?.date),
+      procurement_enabled: procurement.includes(inventory.id),
       billing_policies: policies.filter(row => row.inventory_id === inventory.id),
       hostels: hostels.filter(hostel => assignments.some(row => row.hostel_id === hostel.id && row.inventory_id === inventory.id)),
     })));
@@ -44,6 +48,7 @@ export async function deleteInventory(req, res) {
       if (await InventoryBillingPolicy.count({ where: { ...where, mode: 'shared' }, transaction })) throw Object.assign(new Error('This inventory has shared billing policy history and cannot be deleted.'), { status: 409 });
       await InventoryBillingPolicy.destroy({ where, transaction });
       await InventoryMenuPlanningSettings.destroy({ where, transaction });
+      await ProcurementInventorySetting.destroy({ where, transaction });
       await inventory.destroy({ transaction });
     });
     return res.json({ success: true, message: 'Inventory deleted successfully.' });

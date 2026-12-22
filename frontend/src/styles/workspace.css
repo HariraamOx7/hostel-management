@@ -169,6 +169,27 @@
 
 .manage-user-form .ant-form-item-label { padding-bottom: 4px; }
 
+.edit-user-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12) var(--space-16);
+  margin-top: var(--space-8);
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--c-border);
+}
+
+.edit-user-password h3 { margin: 0; color: var(--c-text); font-size: var(--text-base); font-weight: var(--weight-semibold); }
+
+.edit-user-password p { margin: 0; color: var(--c-muted); }
+
+.change-password-panel { display: grid; gap: var(--space-24); min-width: 0; }
+
+.change-password-panel .ant-form-item-extra { color: var(--c-muted); }
+
+.change-password-outcome { margin: 0; color: var(--c-muted); }
+
 .workspace-ui .ant-card,
 .workspace-ui .store-panel,
 .workspace-ui .ssm-panel,

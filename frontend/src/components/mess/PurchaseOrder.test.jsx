@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { message } from 'antd';
 import Purchases from './PurchaseOrder';
 import { messAPI } from '../../services/api';
@@ -43,7 +44,7 @@ afterEach(cleanup);
 
 it('records received quantities and rates without making an expense request', async () => {
   const user = userEvent.setup();
-  render(<Purchases />);
+  render(<Purchases />, { wrapper: MemoryRouter });
   const receive = await screen.findByRole('button', { name: 'Record Purchase', exact: true });
   await waitFor(() => expect(receive).toBeEnabled());
   fireEvent.click(receive);
@@ -61,7 +62,7 @@ it('records received quantities and rates without making an expense request', as
 
 it('lets suggestions prefill quantity and preserves the form on a duplicate receipt rejection', async () => {
   const user = userEvent.setup();
-  render(<Purchases />);
+  render(<Purchases />, { wrapper: MemoryRouter });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Record Purchase', exact: true })).toBeEnabled());
   fireEvent.click(screen.getByRole('tab', { name: 'Purchase Suggestions' }));
   fireEvent.click(await screen.findByText('Receive suggested rice'));
@@ -79,7 +80,7 @@ it('lets suggestions prefill quantity and preserves the form on a duplicate rece
 it('prefills the master price and saves a direct purchase when the reference is blank', async () => {
   const user = userEvent.setup();
   messAPI.getItems.mockResolvedValue({ data: { data: [{ id: 1, name: 'Rice', unit_price: '52.50', unit_id: 3, UOM: { abbreviation: 'kg' } }] } });
-  render(<Purchases />);
+  render(<Purchases />, { wrapper: MemoryRouter });
   const record = screen.getByRole('button', { name: 'Record Purchase', exact: true });
   await waitFor(() => expect(record).toBeEnabled());
   fireEvent.click(record);
@@ -104,7 +105,7 @@ it('shows old direct purchases and groups order lines without listing them twice
     { key: 'order-1', order_reference: 'PO-001', store_name: 'Supplier One', received_date: '2026-12-08', total_amount: 500,
       items: [{ id: 9, item_name: 'Rice', quantity: 10, unit_price: 50 }] },
   ] } });
-  render(<Purchases />);
+  render(<Purchases />, { wrapper: MemoryRouter });
   expect(await screen.findByText('PO-001')).toBeInTheDocument();
   expect(screen.getAllByText('Rice')).toHaveLength(1);
   expect(screen.getByText('Sugar')).toBeInTheDocument();
@@ -115,7 +116,7 @@ it('shows old direct purchases and groups order lines without listing them twice
 
 it('keeps the direct entry form available to inventory staff and loads only permitted history', async () => {
   access.can.mockImplementation(screen => screen === 'inventory');
-  render(<Purchases />);
+  render(<Purchases />, { wrapper: MemoryRouter });
   const record = screen.getByRole('button', { name: 'Record Purchase', exact: true });
   await waitFor(() => expect(record).toBeEnabled());
   fireEvent.click(record);

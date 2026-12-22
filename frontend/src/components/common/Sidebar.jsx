@@ -29,6 +29,8 @@ const principalMenu = [{ title: 'Workspace', items: [
 const associateWardenMenu = [{ title: 'Workspace', items: [
   { id: 'dashboard', label: 'Hostel Overview', icon: Building2 },
   { id: 'today', label: 'Today', icon: CalendarDays },
+  { id: 'pending-too-long', label: 'Pending Too Long', icon: AlertCircle },
+  { id: 'fees-dues', label: 'Fees and Dues', icon: DollarSign },
   { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }, ...oversightReports,
   { id: 'workflow-settings', label: 'Workflow Settings', icon: Settings },
 ] }];
@@ -37,13 +39,13 @@ const MENU_STRUCTURE = {
   principal: principalMenu,
   associate_warden: associateWardenMenu,
   parent: [
-    { title: 'Workspace', items: [{ id: 'dashboard', label: 'Overview', icon: LayoutGrid }, { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }] },
+    { title: 'Workspace', items: [{ id: 'dashboard', label: 'Overview', icon: LayoutGrid }, { id: 'parent-attendance', label: 'Attendance', icon: ClipboardCheck }, { id: 'parent-fees', label: 'Fees and Payments', icon: DollarSign }, { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }, { id: 'parent-contacts', label: 'Contacts', icon: Users }] },
   ],
   tutor: [
-    { title: 'Workspace', items: [{ id: 'dashboard', label: 'Tutor Approvals', icon: ClipboardCheck }, { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }] },
+    { title: 'Workspace', items: [{ id: 'dashboard', label: 'Tutor Approvals', icon: ClipboardCheck }, { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }, { id: 'tutor-hostellers', label: 'My Hostellers', icon: Users }, { id: 'tutor-history', label: 'Decision History', icon: FileText }] },
   ],
   security: [
-    { title: 'Main', items: [{ id: 'dashboard', label: 'Gate Console', icon: Home }, { id:'exit-movement', label:'College Gate Pass Verification', icon:DoorOpen }] },
+    { title: 'Main', items: [{ id: 'dashboard', label: 'Gate Console', icon: Home }, { id:'exit-movement', label:'College Gate Pass Verification', icon:DoorOpen }, { id: 'movement-today', label: 'Today’s Movement', icon: Activity }, { id: 'guest-register', label: 'Guest Register', icon: Users }] },
   ],
   admin: [
     { title: 'Workspace', items: [{ id: 'dashboard', label: 'Overview', icon: LayoutGrid }] },
@@ -73,6 +75,9 @@ const MENU_STRUCTURE = {
         { id: 'reports', label: 'Reports', icon: FileText, searchLabels: [
           'Student Report', 'Mess Expense Report', 'Attendance Report', 'Monthly Mess Bill', 'Inventory & Purchase',
         ] },
+        { id: 'fees-dues', label: 'Fees and Dues', icon: DollarSign },
+        { id: 'data-quality', label: 'Data Quality', icon: ClipboardList },
+        { id: 'system-health', label: 'System Health', icon: Activity },
       ]
     },
     {
@@ -87,6 +92,7 @@ const MENU_STRUCTURE = {
       title: 'Configuration',
       items: [
         { id: 'workflow-settings', label: 'Workflow Settings', icon: Settings },
+        { id: 'fee-reminders', label: 'Fee Reminders', icon: Settings },
         { id: 'income-types', label: 'Income Types', icon: DollarSign },
         { id: 'expense-types', label: 'Expense Types', icon: CreditCard },
         { id: 'uoms', label: 'Units of Measure', icon: Ruler },
@@ -95,7 +101,7 @@ const MENU_STRUCTURE = {
   ],
 
   warden: [
-    { title: 'Main', items: [{ id: 'dashboard', label: 'Dashboard', icon: Home }] },
+    { title: 'Main', items: [{ id: 'dashboard', label: 'Dashboard', icon: Home }, { id: 'today-numbers', label: 'Today in Numbers', icon: BarChart2 }, { id: 'fees-dues', label: 'Fees and Dues', icon: DollarSign }] },
   /*  { title: 'Menu Management', items: [
       { id: 'menus', label: "Today's Menu", icon: ChefHat },
       { id: 'weekly-menu', label: 'Weekly Plan', icon: Calendar },
@@ -116,6 +122,8 @@ const MENU_STRUCTURE = {
       items: [
         { id: 'room-allotment', label: 'Room Allotment', icon: Bed },
         { id: 'create-room', label: 'Manage Rooms', icon: Bed },
+        { id: 'room-history', label: 'Room History', icon: ClipboardList },
+        { id: 'warden-maintenance', label: 'Maintenance', icon: Settings },
       //  { id: 'view-layout', label: 'View Layout', icon: Building },
       ]
     },
@@ -141,12 +149,13 @@ const MENU_STRUCTURE = {
   ],
 
   student: [
-    { title: 'Main', items: [{ id: 'dashboard', label: 'Dashboard', icon: Home }, { id: 'profile', label: 'My Profile', icon: Users }] },
+    { title: 'Main', items: [{ id: 'dashboard', label: 'Dashboard', icon: Home }, { id: 'profile', label: 'My Profile', icon: Users }, { id: 'my-requests', label: 'My Requests', icon: ClipboardList }] },
     {
       title: 'Finance & Mess',
       items: [
         // { id: 'transactions', label: 'Transactions', icon: CreditCard },
         { id: 'hfee', label: 'Fees', icon: DollarSign }, 
+        { id: 'fee-ledger', label: 'Fee Ledger', icon: Receipt },
         // { id: 'mess-charges', label: 'Mess Charges', icon: DollarSign },
         // { id: 'hostel-fees', label: 'Hostel Fees', icon: Building },
       ]
@@ -215,6 +224,8 @@ const MENU_STRUCTURE = {
         { id: 'consumption-report', label: 'Consumption Report', icon: BarChart2 },
         { id: 'Daily-expenses', label: 'Daily Expenses', icon: Receipt },
         { id: 'daily-rate-report', label: 'Daily Rate Calculation', icon: CreditCard },
+        { id: 'plan-actual', label: 'Plan vs Actual', icon: BarChart2 },
+        { id: 'cost-trends', label: 'Cost Trends', icon: BarChart2 },
       ]
     },
     {
@@ -249,7 +260,7 @@ const Sidebar = ({ guardNavigation = apply => apply(), currentView, setCurrentVi
   const filteredMenu = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const sections = role === 'tutor' && policy?.tutorEmail
-      ? [{ title: 'Workspace', items: [{ id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }] }]
+      ? [{ title: 'Workspace', items: MENU_STRUCTURE.tutor[0].items.filter(entry => entry.id !== 'dashboard') }]
       : MENU_STRUCTURE[role] || [];
     const notices = {title:'Communication',items:[{
       id:'exit-notices',label:'Notices',icon:MessageCircle,
@@ -268,7 +279,10 @@ const Sidebar = ({ guardNavigation = apply => apply(), currentView, setCurrentVi
         screens: [page==='reports'?'procurement-reports':page==='notifications'?'notifications':page==='reminders'?'procurement-approvals':page === 'profile' ? 'supplier-profile' : page === 'suppliers' ? 'procurement-suppliers' : ['opportunities','quotes'].includes(page) ? 'supplier-quotations' : ['invoices','payments'].includes(page) ? role==='supplier'?'supplier-finance':'procurement-finance' : page==='orders' ? role==='supplier'?'supplier-orders':role==='mess'?'procurement-orders':'procurement-approvals' : 'procurement'],
       })) }]
       : [];
-    return [...sections, ...purchasing, information, notices].map(section => ({
+    // Purchasing follows Hostel Operations for admin; roles without that group keep it after their own sections.
+    const operations = sections.findIndex(section => section.title === 'Hostel Operations');
+    const position = operations < 0 ? sections.length : operations + 1;
+    return [...sections.slice(0, position), ...purchasing, ...sections.slice(position), information, notices].map(section => ({
       ...section,
       items: section.items.filter(item => (!item.adminOnly || user?.role === 'admin')
         && (item.screens || [screenForView(item.id, role)]).some(screen => can(screen))

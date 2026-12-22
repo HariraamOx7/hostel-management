@@ -18,7 +18,10 @@ export function access(snapshot,name,role){
   return matrix[roles.indexOf(role)]?.[items.indexOf(name)] || 'Hidden';
 }
 export function advance(item){
-  const remaining=item.tasks.filter(t=>!t.done);
+  const open=item.tasks.filter(t=>!t.done);
+  // The warden is always the last approver, whatever order the policy lists.
+  const others=open.filter(t=>t.role!=='Warden');
+  const remaining=others.length?others:open;
   const stage=Math.min(...remaining.map(t=>t.stage));
   const current=remaining.filter(t=>t.stage===stage).map(t=>t.role);
   return {...item,current,approvers:current.join(' + ')||'No further approval',status:remaining.length?'Pending':'Approved'};
@@ -43,7 +46,14 @@ export function state(entries){
   if(entries.some(i=>i.name!=='Mess reduction'&&i.status==='Pending'))return 'Pending';
   return 'Ready for checkout';
 }
+// True once nothing but warden approval stands between the request and checkout.
+export function awaitingOnlyWarden(row){
+  return state(row.items.map(item=>item.status==='Pending'&&item.tasks?.every(t=>t.done||t.role==='Warden')?
+    {...item,status:'Approved'}:item))==='Ready for checkout';
+}
 export function eligible(row,item,role){
+  if(role==='Warden'&&(item.tasks?.some(t=>!t.done&&t.role!=='Warden')||
+    item.name!=='Mess reduction'&&row.status!=='Ready for checkout'&&!awaitingOnlyWarden(row)))return false;
   const active=['Pending','Correction required','Ready for checkout'].includes(row.status) ||
     item.name==='Mess reduction'&&['Currently outside','Overdue','Completed'].includes(row.status);
   return active&&

@@ -25,6 +25,7 @@ import {
 
 import api, { wardenAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import StudentNameLink from './StudentNameLink';
 
 ChartJS.register(
   CategoryScale, LinearScale, BarElement, ChartTitle,
@@ -302,7 +303,7 @@ const WardenDashboard = () => {
               description={quickConflict.description} onDismiss={()=>setQuickConflict(null)}/>}
             {exitError ? <Alert type="error" title={exitError} action={<Button onClick={fetchExitApprovals}>Retry</Button>}/> : exitLoading ? <Skeleton active paragraph={{ rows: 2 }} /> :
               pendingExits.length ? pendingExits.slice(0, 5).map(row => <article className="warden-quick-row" key={row.id}>
-                <div className="warden-quick-person"><strong>{row.name}</strong><span>{row.roll} · Room {row.room} · {row.dept} · Batch {row.batch}</span></div>
+                <div className="warden-quick-person"><strong><StudentNameLink studentId={row.studentId}>{row.name}</StudentNameLink></strong><span>{row.roll} · Room {row.room} · {row.dept} · Batch {row.batch}</span></div>
                 <div className="warden-quick-trip"><strong>{row.trip.destination} · {row.trip.purpose}</strong><span>EX-{row.id} · {row.items.filter(item=>item.canDecide).map(item=>item.title).join(' · ')}</span></div>
                 <div className="warden-quick-actions">
                   <Button onClick={()=>{setDeclineReview(false);setReviewId(row.id);}}>Review</Button>

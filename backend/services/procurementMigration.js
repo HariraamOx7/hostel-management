@@ -14,6 +14,7 @@ export const procurementMigrations=[
   '20261220050000-procurement-notifications.js',
   '20261220060000-procurement-pilot-feedback.js',
   '20261220070000-procurement-schema-compatibility.js',
+  '20261222000000-procurement-inventory-settings.js',
 ];
 const protectedTables=['tbl_itemstock','tbl_inventorybatch','tbl_inventorytransaction','tbl_dailyconsumption','tbl_messbill','tbl_messbillingsnapshot'];
 const read=(sql,replacements,transaction)=>sequelize.query(sql,{replacements,transaction,type:QueryTypes.SELECT});

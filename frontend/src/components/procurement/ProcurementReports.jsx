@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Input, Pagination, Select, Space, Tabs } from 'antd';
+import { Button, Input, Pagination, Select, Tabs } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import api from '../../services/api';
 import { usePermissions } from '../../context/PermissionContext';
 import ReportPreview from '../common/ReportPreview';
+import EmptyState from '../ui/EmptyState';
+import Panel from '../ui/Panel';
+import { LedgerSummary, LoadingPanel } from './ProcurementPage';
 import { saveBlob } from '../../utils/reportExport';
 import { currency, errorText } from './procurementFormat';
 
@@ -13,13 +16,12 @@ const isMoney=key=>['committed','invoiced','paid','credits','refunds','advances'
 
 function Chart({title,rows=[]}) {
   const max=Math.max(1,...rows.map(row=>Number(row.value)));
-  return <Card size="small" title={title}>
-    {rows.map(row=><div key={row.name} className="mb-3">
-      <div className="flex justify-between gap-2"><span>{row.name}</span><strong>{currency(row.value)}</strong></div>
-      <div className="h-2 rounded bg-slate-100 mt-1"><div className="h-full rounded bg-blue-600" style={{width:Math.max(0,Number(row.value)/max*100)+'%'}}/></div>
-    </div>)}
-    {!rows.length&&<p>No expenditure recorded.</p>}
-  </Card>;
+  return <Panel title={title} empty={rows.length?undefined:{title:'No expenditure recorded'}}>
+    <ul className="proc-bars">{rows.map(row=><li key={row.name}>
+      <span>{row.name}</span><strong>{currency(row.value)}</strong>
+      <div aria-hidden="true"><i style={{width:Math.max(0,Number(row.value)/max*100)+'%'}}/></div>
+    </li>)}</ul>
+  </Panel>;
 }
 export default function ProcurementReports({inventories=[]}) {
   const {can}=usePermissions();
@@ -42,21 +44,24 @@ export default function ProcurementReports({inventories=[]}) {
     try{const response=await api.get('/procurement/reports/'+kind+'/download',{params:{...params,format},responseType:'blob'});saveBlob(response.data,'procurement-'+kind+'.'+format);}
     catch(failure){setError(errorText(failure));}finally{setDownloading(false);}
   }
-  return <div className="space-y-4">
-    <Tabs activeKey={kind} onChange={id=>{setKind(id);setPage(1);setSort(undefined);setReport(null);}} items={available.map(([key,text])=>({key,label:text}))}/>
-    <Card size="small"><Space wrap>
-      <Select aria-label="Inventory" placeholder="All assigned inventories" allowClear value={inventory} onChange={value=>{setInventory(value);setPage(1);}} style={{minWidth:180}} options={inventories.map(row=>({value:row.id,label:row.name}))}/>
-      {dated&&<><label>From <Input type="date" value={from} onChange={event=>{setFrom(event.target.value);setPage(1);}}/></label><label>Through <Input type="date" value={to} onChange={event=>{setTo(event.target.value);setPage(1);}}/></label></>}
-      <Input.Search aria-label="Search report" placeholder="Search report" onSearch={value=>{setSearch(value);setPage(1);}} allowClear/>
-      <Select aria-label="Sort column" placeholder="Sort by" allowClear value={sort} onChange={value=>{setSort(value);setPage(1);}} style={{minWidth:130}} options={Object.keys(report?.rows?.[0]||{}).map(value=>({value,label:label(value)}))}/>
-      <Select aria-label="Sort direction" value={direction} onChange={value=>{setDirection(value);setPage(1);}} options={[{value:'asc',label:'Ascending'},{value:'desc',label:'Descending'}]}/>
-    </Space></Card>
-    {error&&<Alert type="error" message={error}/>}
-    {report?.summary?.length>0&&<div className="grid grid-cols-2 md:grid-cols-4 gap-3">{report.summary.map(([key,value])=><Card size="small" key={key}><small>{label(key)}</small><div className="text-lg font-semibold">{isMoney(key)?currency(value):value}</div></Card>)}</div>}
-    {kind==='finance'&&report?.charts&&<div className="grid grid-cols-1 lg:grid-cols-2 gap-3"><Chart title="Supplier expenditure" rows={report.charts.suppliers}/><Chart title="Category expenditure" rows={report.charts.categories}/></div>}
-    <Card loading={loading} title={available.find(([key])=>key===kind)?.[1]} extra={can('procurement-reports','export')&&<Space wrap>{['xlsx','csv','pdf'].map(format=><Button key={format} disabled={!report?.total} loading={downloading} onClick={()=>download(format)}>{format.toUpperCase()}</Button>)}</Space>}>
-      {report&&<><ReportPreview serverPage rows={report.rows} title={kind} label={label} formatValue={(value,key)=>value==null?'—':isMoney(key)?currency(value):String(value)}/>
-        <Pagination className="mt-3" current={page} pageSize={pageSize} total={report.total} showSizeChanger onChange={(next,size)=>{setPage(size===pageSize?next:1);setPageSize(size);}} showTotal={total=>total+' records'}/></>}
-    </Card>
-  </div>;
+  const title=available.find(([key])=>key===kind)?.[1];
+  const columns=Object.keys(report?.rows?.[0]||{}).map(value=>({value,label:label(value)}));
+  return <>
+    <Tabs className="proc-report-tabs" activeKey={kind} onChange={id=>{setKind(id);setPage(1);setSort(undefined);setReport(null);}} items={available.map(([key,text])=>({key,label:text}))}/>
+    <div className="proc-toolbar">
+      <label>Inventory<Select aria-label="Inventory" placeholder="All assigned" allowClear value={inventory} onChange={value=>{setInventory(value);setPage(1);}} options={inventories.map(row=>({value:row.id,label:row.name}))}/></label>
+      {dated&&<><label>From<Input type="date" value={from} onChange={event=>{setFrom(event.target.value);setPage(1);}}/></label><label>To<Input type="date" value={to} onChange={event=>{setTo(event.target.value);setPage(1);}}/></label></>}
+      <label>Search<Input.Search aria-label="Search report" placeholder="Search this report" onSearch={value=>{setSearch(value);setPage(1);}} allowClear/></label>
+      <label>Sort by<Select aria-label="Sort column" placeholder="Default order" allowClear value={sort} onChange={value=>{setSort(value);setPage(1);}} options={columns}/></label>
+      <label>Order<Select aria-label="Sort direction" disabled={!sort} value={direction} onChange={value=>{setDirection(value);setPage(1);}} options={[{value:'asc',label:'Ascending'},{value:'desc',label:'Descending'}]}/></label>
+    </div>
+    {error&&<Alert persistent type="error" title={error}/>}
+    {report?.summary?.length>0&&<LedgerSummary label={title+' totals'} items={report.summary.map(([key,value])=>({label:label(key),value:isMoney(key)?currency(value):value,lead:key==='outstanding'}))}/>}
+    {kind==='finance'&&report?.charts&&<div className="proc-charts"><Chart title="Spending by supplier" rows={report.charts.suppliers}/><Chart title="Spending by category" rows={report.charts.categories}/></div>}
+    {loading&&!report?<LoadingPanel label={title}/>:report&&<Panel title={title} count={report.total} extra={can('procurement-reports','export')&&report.total>0&&<div className="proc-actions">{['xlsx','csv','pdf'].map(format=><Button key={format} aria-label={'Export '+format.toUpperCase()} loading={downloading} onClick={()=>download(format)}>{format.toUpperCase()}</Button>)}</div>}>
+      <div aria-busy={loading}>{report.total?<ReportPreview serverPage rows={report.rows} title={kind} label={label} formatValue={(value,key)=>value==null?'—':isMoney(key)?currency(value):String(value)}/>
+        :<EmptyState title="No records match" reason={search||from||to||inventory?'Widen the dates, or clear the search and inventory.':'Records appear here as procurement work happens.'}/>}</div>
+      {report.total>0&&<Pagination className="proc-pagination" current={page} pageSize={pageSize} total={report.total} showSizeChanger onChange={(next,size)=>{setPage(size===pageSize?next:1);setPageSize(size);}} showTotal={total=>total+(total===1?' record':' records')}/>}
+    </Panel>}
+  </>;
 }

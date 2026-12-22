@@ -5,10 +5,12 @@ import sequelize from '../config/database.js';
 import { Inventory, InventoryHostel } from '../models/inventory.js';
 import { ItemStock, InventoryBatch, InventoryTransaction, RestockPlan, DailyConsumption, MessDailyExpense, Menu, MenuSchedule, Recipe, CreditToken, AdditionalIncome, SpecialConsumption } from '../models/index.js';
 import { InventoryMenuPlanningSettings, MenuPlanningSettings, WeeklyMenuPlan, PlannedDailyMeal, MenuPlanningChange } from '../models/menuPlanning.js';
+import { ProcurementInventorySetting } from '../models/procurement.js';
 import { deleteInventory } from '../controllers/inventoryController.js';
 
 test('deletes only unassigned inventories without stock or operating history', async t => {
   t.mock.method(InventoryMenuPlanningSettings, 'destroy', async () => 0);
+  t.mock.method(ProcurementInventorySetting, 'destroy', async () => 0);
   const models = [InventoryHostel, ItemStock, InventoryBatch, InventoryTransaction, RestockPlan, DailyConsumption, MessDailyExpense,
     InventoryMealEntry, MonthlyConsumption, Menu, MenuSchedule, Recipe, CreditToken, AdditionalIncome, SpecialConsumption,
     MenuPlanningSettings, WeeklyMenuPlan, PlannedDailyMeal, MenuPlanningChange];

@@ -1,6 +1,6 @@
 import sequelize from '../config/database.js';
 import { PermissionPolicy, PermissionHistory } from '../models/permissions.js';
-import { defaultPermissions, HOSTEL_INFORMATION, normalizeActions, validatePermissions, permissionChanges, screenById } from '../../shared/permissions.js';
+import { defaultPermissions, HOSTEL_INFORMATION, normalizeActions, validatePermissions, permissionChanges, screenById, NEW_SCREEN_IDS } from '../../shared/permissions.js';
 
 export async function ensurePermissionPolicy() {
   await PermissionPolicy.findOrCreate({ where: { id: 1 }, defaults: { grants: defaultPermissions(), revision: 0 } });
@@ -18,7 +18,7 @@ export async function readPermissionPolicy(options = {}) {
       const supported = role === 'mess' && screen.group === 'Procurement' && screen.roles.includes(role)
         ? screen.actions : grants[role][id];
       const stored = policy.grants?.[role]?.[id];
-      if (stored === undefined && (Object.hasOwn(HOSTEL_INFORMATION, id) || (role === 'supplier' && id === 'supplier-profile'))) continue;
+      if (stored === undefined && (NEW_SCREEN_IDS.has(id) || Object.hasOwn(HOSTEL_INFORMATION, id) || (role === 'supplier' && id === 'supplier-profile'))) continue;
       if (stored === undefined && role === 'supplier' && ['supplier-finance','notifications'].includes(id) && policy.grants?.supplier?.['supplier-orders']?.includes('view')) continue;
       if (stored === undefined && ['associate_warden', 'principal'].includes(role)) {
         const previous = { 'management-reports': 'oversight-students', 'room-occupancy': 'oversight-hostel' }[id];

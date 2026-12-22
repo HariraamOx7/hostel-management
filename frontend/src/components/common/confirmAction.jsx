@@ -7,7 +7,7 @@ import './confirmAction.css';
 // action verb, and Cancel or Escape never writes. Destructive confirmations start
 // focus on "Keep" so a stray Enter cannot remove anything; Ant Design returns focus
 // to the opener when the dialog closes.
-export default function confirmAction({ action, record, consequence, confirmLabel, keepLabel = 'Keep', danger = false, onConfirm }) {
+export default function confirmAction({ action, record, consequence, confirmLabel, keepLabel = 'Keep', danger = false, onConfirm, className = '' }) {
   const verb = String(action || '').trim();
   const title = record ? `${verb} ${record}?` : `${verb}?`;
   return Modal.confirm({
@@ -22,7 +22,7 @@ export default function confirmAction({ action, record, consequence, confirmLabe
     focusable: { autoFocusButton: danger ? 'cancel' : 'ok' },
     closable: true,
     mask: { closable: false },
-    className: 'workspace-confirm',
+    className: `workspace-confirm ${className}`.trim(),
     onOk: onConfirm,
   });
 }

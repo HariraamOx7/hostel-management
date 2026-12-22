@@ -13,7 +13,7 @@ let server;
 try{
   const [[target]]=await sequelize.query('SELECT DATABASE() AS database_name');
   assert.equal(target.database_name,'hostel_management');
-  assert.deepEqual(enabledInventoryIds(),[82]);
+  assert.deepEqual(await enabledInventoryIds(),[82]);
   const credentials=JSON.parse(await readFile(new URL('../private/procurement-pilot-credentials.json',import.meta.url),'utf8'));
   const app=express();app.use(express.json());
   app.post('/api/auth/login',login);app.post('/api/auth/supplier-login',supplierLogin);

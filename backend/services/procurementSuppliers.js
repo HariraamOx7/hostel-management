@@ -260,7 +260,7 @@ export async function getSupplier(id) {
     ...base, name: supplier.name, active: Boolean(supplier.is_active), legacy: !profile,
     checklist: check.items, ready: check.ready,
     seller: store && { store_id: store.id, name: store.name, address: store.address, contact_number: store.contact_number },
-    inventories, accounts: check.owner ? [{ user_id: check.owner.userId, name: check.owner.userName, email: check.owner.userMail, active: Boolean(check.owner.status) }] : [],
+    inventories, accounts: check.owner ? [{ user_id: check.owner.userId, name: check.owner.userName, username: check.owner.userName, email: check.owner.userMail, active: Boolean(check.owner.status) }] : [],
     events,
   };
 }
@@ -318,17 +318,22 @@ export async function updateSupplier(id, actor, input) {
 
 // ---- Seller link and inventory assignment. ----------------------------------------------------
 const tokens = value => new Set(String(value ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
-  .filter(word => word.length > 2 && !['the', 'and', 'traders', 'stores', 'store', 'enterprises', 'pvt', 'ltd'].includes(word)));
+  .filter(word => word.length > 2 && !['the', 'and', 'sri', 'shri', 'shree', 'new', 'traders', 'stores', 'store', 'enterprises', 'pvt', 'ltd'].includes(word)));
 
 export async function sellerCandidates(id) {
   const supplier = await loadSupplier(id);
   const profile = await ProcurementSupplierProfile.findByPk(id);
+  return matchSellers(profile?.legal_name || supplier.name, profile?.contact_phone || supplier.phone);
+}
+
+// Existing seller records with a similar name or the same phone, best match first.
+async function matchSellers(name, contactPhone, transaction) {
   const stores = await sequelize.query(`SELECT st.id, st.name, st.address, st.contact_number,
       (SELECT COUNT(*) FROM tbl_inventorytransaction t WHERE t.store_id = st.id) AS purchases
     FROM tbl_store st WHERE st.is_active = 1
-      AND NOT EXISTS (SELECT 1 FROM tbl_procurement_seller sl WHERE sl.store_id = st.id)`, { type: QueryTypes.SELECT });
-  const wanted = tokens(profile?.legal_name || supplier.name);
-  const phone = phoneDigits(profile?.contact_phone || supplier.phone);
+      AND NOT EXISTS (SELECT 1 FROM tbl_procurement_seller sl WHERE sl.store_id = st.id)`, { type: QueryTypes.SELECT, transaction });
+  const wanted = tokens(name);
+  const phone = phoneDigits(contactPhone);
   return stores.map(store => {
     const overlap = [...tokens(store.name)].filter(word => wanted.has(word)).length;
     const samePhone = phone.length === 10 && phoneDigits(store.contact_number) === phone;
@@ -336,49 +341,47 @@ export async function sellerCandidates(id) {
   }).filter(store => store.score > 0).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, 8);
 }
 
-export async function linkSeller(id, actor, input) {
-  return sequelize.transaction(async transaction => {
-    const supplier = await loadSupplier(id, { transaction, lock: transaction.LOCK.UPDATE });
-    const profile = await ProcurementSupplierProfile.findByPk(id, { transaction });
-    if (!profile) fail(409, 'Create the supplier profile first.');
-    if (await ProcurementSeller.findByPk(id, { transaction })) fail(409, 'This supplier is already linked to a seller record.');
-    let store;
-    if (input?.create === true) {
-      const address = [profile.address_line1, profile.address_line2, profile.city, profile.state, profile.pin].filter(Boolean).join(', ');
-      store = await Store.create({ name: profile.legal_name || supplier.name, address: address || null,
-        contact_number: profile.contact_phone || null, is_active: true }, { transaction });
-    } else {
-      if (input?.confirmed !== true) fail(400, 'Confirm that these are the same business.');
-      store = await Store.findByPk(Number(input?.store_id), { transaction, lock: transaction.LOCK.UPDATE });
-      if (!store || !store.is_active) fail(404, 'Seller record not found or inactive.');
-      if (await ProcurementSeller.findOne({ where: { store_id: store.id }, transaction })) fail(409, 'That seller record is linked to another supplier.');
-    }
-    await ProcurementSeller.create({ supplier_id: id, store_id: store.id, verified_by: actor }, { transaction });
-    await record(id, actor, 'seller_linked', { store_id: store.id, created: input?.create === true }, transaction);
-    return { store_id: store.id };
-  });
+export const linkSeller = (id, actor, input) => sequelize.transaction(transaction => linkSellerIn(transaction, id, actor, input));
+async function linkSellerIn(transaction, id, actor, input) {
+  const supplier = await loadSupplier(id, { transaction, lock: transaction.LOCK.UPDATE });
+  const profile = await ProcurementSupplierProfile.findByPk(id, { transaction });
+  if (!profile) fail(409, 'Create the supplier profile first.');
+  if (await ProcurementSeller.findByPk(id, { transaction })) fail(409, 'This supplier is already linked to a seller record.');
+  let store;
+  if (input?.create === true) {
+    const address = [profile.address_line1, profile.address_line2, profile.city, profile.state, profile.pin].filter(Boolean).join(', ');
+    store = await Store.create({ name: profile.legal_name || supplier.name, address: address || null,
+      contact_number: profile.contact_phone || null, is_active: true }, { transaction });
+  } else {
+    if (input?.confirmed !== true) fail(400, 'Confirm that these are the same business.');
+    store = await Store.findByPk(Number(input?.store_id), { transaction, lock: transaction.LOCK.UPDATE });
+    if (!store || !store.is_active) fail(404, 'Seller record not found or inactive.');
+    if (await ProcurementSeller.findOne({ where: { store_id: store.id }, transaction })) fail(409, 'That seller record is linked to another supplier.');
+  }
+  await ProcurementSeller.create({ supplier_id: id, store_id: store.id, verified_by: actor }, { transaction });
+  await record(id, actor, 'seller_linked', { store_id: store.id, created: input?.create === true }, transaction);
+  return { store_id: store.id };
 }
 
-export async function setInventories(id, actor, input) {
+export const setInventories = (id, actor, input) => sequelize.transaction(transaction => setInventoriesIn(transaction, id, actor, input));
+async function setInventoriesIn(transaction, id, actor, input) {
   const ids = [...new Set((Array.isArray(input?.inventory_ids) ? input.inventory_ids : []).map(Number))];
   if (ids.some(value => !Number.isSafeInteger(value) || value < 1)) fail(400, 'Choose valid inventories.');
-  return sequelize.transaction(async transaction => {
-    await loadSupplier(id, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!await ProcurementSeller.findByPk(id, { transaction })) fail(409, 'Link a seller record before assigning inventories.');
-    if (ids.length) {
-      const found = await sequelize.query('SELECT id FROM tbl_inventory WHERE id IN (:ids)', { replacements: { ids }, type: QueryTypes.SELECT, transaction });
-      if (found.length !== ids.length) fail(400, 'One or more inventories do not exist.');
-    }
-    const before = (await sequelize.query('SELECT inventory_id FROM tbl_procurement_supplier_inventory WHERE supplier_id = :id',
-      { replacements: { id }, type: QueryTypes.SELECT, transaction })).map(row => row.inventory_id);
-    await sequelize.query('DELETE FROM tbl_procurement_supplier_inventory WHERE supplier_id = :id', { replacements: { id }, transaction });
-    for (const inventory of ids) {
-      await sequelize.query('INSERT INTO tbl_procurement_supplier_inventory (supplier_id, inventory_id) VALUES (:id, :inventory)',
-        { replacements: { id, inventory }, transaction });
-    }
-    await record(id, actor, 'inventories_assigned', { before, after: ids }, transaction);
-    return { inventory_ids: ids };
-  });
+  await loadSupplier(id, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!await ProcurementSeller.findByPk(id, { transaction })) fail(409, 'Link a seller record before assigning inventories.');
+  if (ids.length) {
+    const found = await sequelize.query('SELECT id FROM tbl_inventory WHERE id IN (:ids)', { replacements: { ids }, type: QueryTypes.SELECT, transaction });
+    if (found.length !== ids.length) fail(400, 'One or more inventories do not exist.');
+  }
+  const before = (await sequelize.query('SELECT inventory_id FROM tbl_procurement_supplier_inventory WHERE supplier_id = :id',
+    { replacements: { id }, type: QueryTypes.SELECT, transaction })).map(row => row.inventory_id);
+  await sequelize.query('DELETE FROM tbl_procurement_supplier_inventory WHERE supplier_id = :id', { replacements: { id }, transaction });
+  for (const inventory of ids) {
+    await sequelize.query('INSERT INTO tbl_procurement_supplier_inventory (supplier_id, inventory_id) VALUES (:id, :inventory)',
+      { replacements: { id, inventory }, transaction });
+  }
+  await record(id, actor, 'inventories_assigned', { before, after: ids }, transaction);
+  return { inventory_ids: ids };
 }
 
 // ---- Review decisions. ------------------------------------------------------------------------
@@ -393,6 +396,8 @@ export async function activate(id, actor) {
     const blockers = check.items.filter(item => !item.ok).map(item => item.label);
     if (blockers.length) fail(409, `Not ready to activate: ${blockers.join(', ')}.`, { blockers });
     await supplier.update({ is_active: true }, { transaction });
+    const address = [profile.address_line1, profile.address_line2, profile.city, profile.state, profile.pin].filter(Boolean).join(', ');
+    await Store.update({ address }, { where: { id: check.seller.store_id, address: null }, transaction });
     await profile.update({ onboarding_status: 'active', activated_at: new Date(), review_note: null }, { transaction });
     await sequelize.query('INSERT IGNORE INTO tbl_procurement_account (user_id, supplier_id) VALUES (:user, :id)',
       { replacements: { user: profile.owner_user_id, id }, transaction });
@@ -429,41 +434,122 @@ export async function returnForChanges(id, actor, reason) {
 
 // Admin creates the supplier's sign-in with a default password. The supplier must replace it at first sign-in.
 // The password is never emailed; the administrator hands it over.
-let sendInvite = async ({ to, name }) => {
+let sendInvite = async ({ to, name, username }) => {
   const { sendEmail } = await import('../utils/emailUtils.js');
-  const steps = 'Sign in with this email address and the default password the college gave you. You will be asked to set your own password.';
+  const steps = `Sign in with the username ${username}, or this email address, and the temporary password the college gave you. You will be asked to set your own password.`;
   return sendEmail({ to, subject: 'Your supplier account', text: `An account was created for ${name}. ${steps}`,
     html: `<p>An account was created for <strong>${name}</strong>.</p><p>${steps}</p>` });
 };
 export const setInviteSender = sender => { sendInvite = sender; };
 
-export async function createAccount(id, actor, input) {
+// ---- Sign-in details. The username is unique across every user, because staff sign in with one too. ----
+const USERNAME = /^[a-z][a-z0-9._]{3,29}$/;
+const normalizeUsername = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
+async function usernameTaken(username, transaction) {
+  return Boolean(await User.findOne({ where: { [Op.or]: [
+    sequelize.where(sequelize.fn('LOWER', sequelize.col('username')), username),
+    sequelize.where(sequelize.fn('LOWER', sequelize.col('roll_number')), username)] }, attributes: ['userId'], transaction }));
+}
+// "K R Stores" becomes krstores, or krstores2 when that is taken.
+async function suggestUsername(name, transaction) {
+  let stem = String(name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, 24);
+  if (stem.length < 4) stem = `supplier${stem}`;
+  for (let number = 1; number < 100; number += 1) {
+    const username = number === 1 ? stem : `${stem}${number}`;
+    if (!await usernameTaken(username, transaction)) return username;
+  }
+  return `${stem}${randomBytes(3).toString('hex')}`.slice(0, 30);
+}
+async function signInErrors(input, transaction, { password = true } = {}) {
+  const errors = {};
   const email = normalizeEmail(input?.email);
-  if (!validEmail(email)) fail(400, 'Enter a valid email address.', { errors: { email: 'Enter a valid email address.' } });
-  const weak = passwordError(input?.password, input?.password);
-  if (weak) fail(400, weak, { errors: { password: weak } });
-  const result = await sequelize.transaction(async transaction => {
-    const supplier = await loadSupplier(id, { transaction, lock: transaction.LOCK.UPDATE });
-    const profile = await ProcurementSupplierProfile.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!profile) fail(409, 'Create the supplier profile first.');
-    if (profile.owner_user_id) fail(409, 'This supplier already has an account.');
-    if (await User.findOne({ where: { userMail: email }, transaction })) fail(409, 'That email address already has an account.');
-    const role = await Role.findOne({ where: { roleName: 'supplier' }, transaction });
-    if (!role) fail(503, 'Supplier accounts are not available yet.');
-    let userName = profile.legal_name || supplier.name;
-    if (await User.findOne({ where: { userName }, transaction })) userName = `${userName} (${email})`;
-    const user = await User.create({ userName, userMail: email, password: await bcrypt.hash(input.password, 10), roleId: role.roleId,
-      status: 'Active', must_change_password: true }, { transaction });
-    await profile.update({ owner_user_id: user.userId, contact_email: profile.contact_email || email,
-      email_verified_at: profile.email_verified_at || new Date() }, { transaction });
-    if (profile.onboarding_status === 'active') {
-      await sequelize.query('INSERT IGNORE INTO tbl_procurement_account (user_id, supplier_id) VALUES (:user, :id)', { replacements: { user: user.userId, id }, transaction });
-    }
-    await record(id, actor, 'account_created', { email }, transaction);
-    return { name: userName };
-  });
-  const sent = await sendInvite({ to: email, name: result.name }).catch(() => ({ success: false }));
-  return { emailed: sent?.success !== false, email };
+  const username = normalizeUsername(input?.username);
+  if (!USERNAME.test(username)) errors.username = 'Use 4 to 30 letters, numbers, dots or underscores, starting with a letter.';
+  else if (await usernameTaken(username, transaction)) errors.username = 'This username is taken.';
+  if (!validEmail(email)) errors.email = 'Enter a valid email address.';
+  else if (await User.findOne({ where: { userMail: email }, attributes: ['userId'], transaction })) errors.email = 'That email address already has an account.';
+  const weak = password && passwordError(input?.password, input?.password);
+  if (weak) errors.password = weak;
+  return { errors, email, username };
+}
+
+export async function createAccount(id, actor, input) {
+  const result = await sequelize.transaction(transaction => createAccountIn(transaction, id, actor, input));
+  return invite(result);
+}
+async function invite(result) {
+  const sent = await sendInvite({ to: result.email, name: result.name, username: result.username }).catch(() => ({ success: false }));
+  return { emailed: sent?.success !== false, email: result.email, username: result.username };
+}
+async function createAccountIn(transaction, id, actor, input) {
+  const supplier = await loadSupplier(id, { transaction, lock: transaction.LOCK.UPDATE });
+  const profile = await ProcurementSupplierProfile.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!profile) fail(409, 'Create the supplier profile first.');
+  if (profile.owner_user_id) fail(409, 'This supplier already has an account.');
+  const name = profile.legal_name || supplier.name;
+  const { errors, email, username } = await signInErrors({ ...input, username: input?.username || await suggestUsername(name, transaction) }, transaction);
+  if (Object.keys(errors).length) invalid(errors);
+  const role = await Role.findOne({ where: { roleName: 'supplier' }, transaction });
+  if (!role) fail(503, 'Supplier accounts are not available yet.');
+  const user = await User.create({ userName: username, userMail: email, password: await bcrypt.hash(input.password, 10), roleId: role.roleId,
+    status: 'Active', must_change_password: true }, { transaction });
+  await profile.update({ owner_user_id: user.userId, contact_email: profile.contact_email || email,
+    email_verified_at: profile.email_verified_at || new Date() }, { transaction });
+  if (profile.onboarding_status === 'active') {
+    await sequelize.query('INSERT IGNORE INTO tbl_procurement_account (user_id, supplier_id) VALUES (:user, :id)', { replacements: { user: user.userId, id }, transaction });
+  }
+  await record(id, actor, 'account_created', { email, username }, transaction);
+  return { name, email, username };
+}
+
+// ---- Adding a supplier in one step. -----------------------------------------------------------
+const ONBOARD_FIELDS = ['legal_name', 'owner_name', 'contact_phone', 'gst'];
+const gstTaken = async (gst, transaction) => Boolean(await ProcurementSupplierProfile.findOne({ where: { gst }, attributes: ['supplier_id'], transaction }));
+
+// Checks made while the form is being filled in. Nothing is saved, and only filled fields are judged.
+export async function precheck(input) {
+  const present = Object.fromEntries(ONBOARD_FIELDS.filter(name => String(input?.[name] ?? '').trim()).map(name => [name, input[name]]));
+  const { values, errors } = clean(PROFILE_FIELDS, present, ONBOARD_FIELDS);
+  if (values.gst && await gstTaken(values.gst)) errors.gst = 'This GST number is already registered to another supplier.';
+  const signIn = await signInErrors(input, undefined, { password: false });
+  for (const name of ['username', 'email']) if (String(input?.[name] ?? '').trim() && signIn.errors[name]) errors[name] = signIn.errors[name];
+  const name = values.legal_name || '';
+  return { errors, username: name ? await suggestUsername(name) : null,
+    sellers: name || values.contact_phone ? (await matchSellers(name, values.contact_phone)).slice(0, 3) : [] };
+}
+
+// Business, seller record, inventories and sign-in are saved together, or not at all.
+export async function onboardSupplier(actor, input) {
+  const result = await sequelize.transaction(transaction => onboardIn(transaction, actor, input));
+  const { account, ...saved } = result;
+  return { ...saved, account: account ? await invite(account) : null };
+}
+export async function onboardIn(transaction, actor, input) {
+  const { values, errors } = clean(PROFILE_FIELDS, input, ONBOARD_FIELDS);
+  for (const name of ['legal_name', 'owner_name', 'contact_phone']) {
+    if (!values[name] && !errors[name]) errors[name] = `${PROFILE_FIELDS[name].label} is required.`;
+  }
+  // GST may be left for the supplier to add. When it is known, it already contains the PAN.
+  if (!String(input?.gst ?? '').trim()) { delete errors.gst; delete values.gst; }
+  if (values.gst) {
+    values.pan = values.gst.slice(2, 12);
+    if (await gstTaken(values.gst, transaction)) errors.gst = 'This GST number is already registered to another supplier.';
+  }
+  if (!Array.isArray(input?.inventory_ids) || !input.inventory_ids.length) errors.inventory_ids = 'Choose at least one inventory.';
+  if (input?.account) Object.assign(errors, (await signInErrors(input.account, transaction)).errors);
+  const seller = input?.seller;
+  if (!seller && !Object.keys(errors).length && (await matchSellers(values.legal_name, values.contact_phone, transaction)).length) {
+    errors.seller = 'Say whether you already buy from this supplier.';
+  }
+  if (Object.keys(errors).length) invalid(errors);
+  const supplier = await Supplier.create({ name: values.legal_name, contact_person: values.owner_name, phone: values.contact_phone,
+    email: input.account ? normalizeEmail(input.account.email) : null, supplier_type: 'other', is_active: false }, { transaction });
+  try { await ProcurementSupplierProfile.create({ ...profileDefaults(supplier), ...values }, { transaction }); } catch (error) { duplicate(error); }
+  await record(supplier.id, actor, 'created', null, transaction);
+  await linkSellerIn(transaction, supplier.id, actor, seller?.store_id ? { store_id: seller.store_id, confirmed: seller.confirmed } : { create: true });
+  await setInventoriesIn(transaction, supplier.id, actor, { inventory_ids: input.inventory_ids });
+  const account = input.account ? await createAccountIn(transaction, supplier.id, actor, input.account) : null;
+  return { id: supplier.id, account };
 }
 
 export async function revealBank(id, actor) {
