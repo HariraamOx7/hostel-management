@@ -132,6 +132,7 @@ export default function AttendanceRecords() {
       },
     }] : [])
   ];
+  const pendingCount = Object.keys(changes).length;
   return <div className="module-page warden-page">
     <WorkspaceContextHeader title="Attendance" headingAs="h1" scope={hostelName} />
     <div className="warden-page-stack">
@@ -155,10 +156,9 @@ export default function AttendanceRecords() {
       </div>
       {view==='daily'&&<div className="mt-5 pt-5 border-t border-slate-200 space-y-4">
         <Typography.Text strong>Daily attendance</Typography.Text>
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Space wrap size={12}><Button permissionAction="edit" disabled={needsHostel||saving||loading||!!loadError||!editable.length} onClick={()=>markAll('P')}>Present all</Button>
             <Button permissionAction="edit" danger disabled={needsHostel||saving||loading||!!loadError||!editable.length} onClick={()=>markAll('A')}>Absent all</Button></Space>
-          <Button permissionAction="edit" type="primary" loading={saving} disabled={saving||loading||!!loadError||!Object.keys(changes).length} onClick={()=>save(Object.entries(changes).map(([student_id,status])=>({student_id:Number(student_id),status})))}>Save attendance ({Object.keys(changes).length})</Button>
         </div>
         <InfoNotice size="inline" closeLabel="Dismiss bulk action help">Bulk changes include students outside this page and search. Approved reductions stay locked.</InfoNotice>
       </div>}
@@ -171,5 +171,11 @@ export default function AttendanceRecords() {
       <Table key={date.slice(0, 7)} rowKey="id" dataSource={legacy} scroll={{x:480}} pagination={wardenListPagination(10, 'students')} columns={[{title:'Student',key:'student',render:(_,r)=>r.Student?.userName || r.student_id},{title:'Recorded legacy total',dataIndex:'totalManDays',key:'days'}]} />
     </Card>}
     </div>
+    {view==='daily'&&<div className="warden-save-bar" role="region" aria-label="Save attendance">
+      <p className="warden-save-bar-status" aria-live="polite">
+        {pendingCount ? <><strong>{pendingCount}</strong> unsaved {pendingCount === 1 ? 'change' : 'changes'}</> : 'No unsaved changes'}
+      </p>
+      <Button permissionAction="edit" type="primary" size="large" loading={saving} disabled={saving||loading||!!loadError||!pendingCount} onClick={()=>save(Object.entries(changes).map(([student_id,status])=>({student_id:Number(student_id),status})))}>Save attendance ({pendingCount})</Button>
+    </div>}
   </div>;
 }

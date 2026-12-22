@@ -24,6 +24,6 @@ export function FormField({label,required=true,error,hint,children}) {
   return <View style={{gap:spacing.xs}}>
     <Text style={{fontWeight:'600'}}>{label}{required?' *':''}</Text>
     <View style={error?{borderColor:colors.danger,borderWidth:1,borderRadius:radius.sm}:null}>{children}</View>
-    {!!hint&&<Text>{hint}</Text>}<InlineError message={error}/>
+    {!!hint&&<Text style={{color:colors.mutedText,fontSize:13,lineHeight:18}}>{hint}</Text>}<InlineError message={error}/>
   </View>;
 }

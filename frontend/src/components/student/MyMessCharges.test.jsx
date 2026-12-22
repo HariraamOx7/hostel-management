@@ -33,10 +33,11 @@ it('shows the student statement in Mess Details and keeps the payment action', a
 
   render(<MyMessCharges />);
   expect(screen.getByRole('heading', { name: 'Mess details' })).toBeVisible();
-  expect(await screen.findByText('₹1,100.00')).toBeVisible();
-  expect(screen.getByText('water fee')).toBeVisible();
-  expect(screen.getByText('Present')).toBeVisible();
-  expect(screen.getByText('₹75.00')).toBeVisible();
+  expect(await screen.findAllByText('₹1,100.00')).toHaveLength(2);
+  expect(screen.getByText('Water fee')).toBeVisible();
+  expect(screen.getByText('Present').closest('li')).toHaveTextContent('1Present');
+  expect(screen.getByText('Tue, 1 Dec').closest('li')).toHaveTextContent('₹25.00');
+  expect(screen.queryByRole('table')).toBeNull();
   expect(screen.getByRole('link', { name: 'Pay Mess Fees (IOB)' })).toHaveAttribute('href',
     'https://www.iobnet.co.in/iobpay/commonpage.do?type=MESS%20FEES');
 });

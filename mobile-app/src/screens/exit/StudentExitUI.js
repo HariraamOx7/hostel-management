@@ -132,7 +132,42 @@ function InfoCell({label,value,wide}) {
 const titleCase=value=>/[a-z]/.test(value||'')?value:String(value||'').toLowerCase().replace(/(^|[\s(])(\S)/g,(m,a,b)=>a+b.toUpperCase());
 
 // Review header. Order: reference + status, who, where. Each fact appears once.
+// The student's own request: where, why, current status and when, in one card.
+// Staff views keep the layout below until their redesign wave.
+function OwnRequestSummary({row,status}) {
+  const note=notes.student[row.status];
+  return <Card style={own.card}>
+    <View style={own.head}>
+      <View style={own.titles}>
+        <Text accessibilityRole="header" style={own.place}>{capital(row.trip.destination)||'Destination not given'}</Text>
+        {!!row.trip.purpose&&<Text style={own.purpose}>{row.trip.purpose}</Text>}
+      </View>
+      {!!status&&<Badge compact domain="exit" status={status}/>}
+    </View>
+    {!!note&&<Text accessibilityRole="alert" style={styles.warning}>{note}</Text>}
+    <View style={own.schedule}><ScheduleTimes trip={row.trip}/></View>
+    {!!row.campus&&<Text style={own.campus}>{campusLabel(row.campus)}</Text>}
+    <View style={own.foot}>
+      <Text selectable style={own.meta}>Request EX-{row.id}</Text>
+      <Text style={own.meta}>India time (IST)</Text>
+    </View>
+  </Card>;
+}
+
+const own=StyleSheet.create({
+  card:{padding:16,gap:16,borderRadius:16},
+  head:{flexDirection:'row',alignItems:'flex-start',justifyContent:'space-between',gap:12},
+  titles:{flex:1,minWidth:0,gap:4},
+  place:{fontSize:22,lineHeight:28,fontWeight:'700',color:colors.text},
+  purpose:{fontSize:15,lineHeight:21,color:colors.mutedText},
+  schedule:{backgroundColor:colors.surface,borderRadius:12,padding:14},
+  campus:{fontSize:14,lineHeight:20,color:colors.text},
+  foot:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8,borderTopWidth:1,borderColor:colors.border,paddingTop:12},
+  meta:{fontSize:13,lineHeight:18,color:colors.mutedText},
+});
+
 export function StudentRequestSummary({row,status=row.status,student=false}) {
+  if(!row.name)return <OwnRequestSummary row={row} status={status}/>;
   const note=notes[row.name?'staff':'student'][row.status];
   const staff=student&&!!row.name;
   const clean=value=>value&&value!=='—'?String(value):'';
@@ -324,9 +359,11 @@ export function TripFields({trip,update,busy,purposes,validate,guide}) {
     </Card>
     <Card style={styles.section}>
       <View style={rowLayout}><MapPin size={21} color={colors.primary}/><Text style={heading}>Visit details</Text></View>
-      {[['destination','Destination','Where are you going?'],['contact','Contact number','Phone number during your trip'],['reason','Reason','Explain why you need to leave']].map(([key,title,hint])=>
-        <FormField key={key} label={title} error={validate&&!trip[key].trim()?title+" is required":""}>
-          <Input style={[styles.field,styles.input]} accessibilityLabel={title} editable={!busy} placeholder={hint}
+      {[['destination','Destination','The town or place you are visiting.','e.g. Madurai'],
+        ['contact','Contact number','A number the hostel can reach you on during the trip.','10-digit mobile number'],
+        ['reason','Reason','Briefly explain why you need to leave. Approvers read this.','e.g. Family function at home']].map(([key,title,hint,example])=>
+        <FormField key={key} label={title} hint={hint} error={validate&&!trip[key].trim()?title+" is required":""}>
+          <Input style={[styles.field,styles.input]} accessibilityLabel={title} accessibilityHint={hint} editable={!busy} placeholder={example}
             keyboardType={key==='contact'?'phone-pad':'default'} multiline={key==='reason'}
             value={trip[key]} onChangeText={value=>update(key,value)}/>
         </FormField>)}

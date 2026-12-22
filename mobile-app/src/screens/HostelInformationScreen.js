@@ -16,13 +16,18 @@ import colors from '../theme/colors';
 
 const formatDate = date => moment(date, 'YYYY-MM-DD').format('dddd, D MMMM YYYY');
 
-export function HostelInformationLinks() {
+// The hostel information screens (published menu, holiday calendar) this user may open.
+export function useHostelInformationScreens() {
   const { user } = useAuth();
   const { can } = usePermissions();
-  const navigation = useNavigation();
   return Object.entries(HOSTEL_INFORMATION).filter(([screen]) =>
     screenForView(screen, user?.role) === screen && can(screen),
-  ).map(([screen, { label }]) => <ServiceLink key={screen} title={label}
+  );
+}
+
+export function HostelInformationLinks() {
+  const navigation = useNavigation();
+  return useHostelInformationScreens().map(([screen, { label }]) => <ServiceLink key={screen} title={label}
     icon={screen === 'published-menu' ? ChefHat : CalendarDays}
     onPress={() => navigation.navigate(screen)} />);
 }

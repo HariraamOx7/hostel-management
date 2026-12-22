@@ -216,3 +216,28 @@
 .warden-transfer-toolbar .workspace-toolbar-actions { margin-top: 28px; }
 .warden-transfer-toolbar .warden-transfer-arrow { margin-top: 35px; }
 @media (max-width: 640px) { .warden-transfer-toolbar .workspace-toolbar-actions { margin-top: 0; } }
+
+/* Attendance: Save stays in reach at the bottom of the screen while the roster scrolls.
+   The right padding keeps the button clear of the HostelMate chat button (fixed, 56px, 24px from the corner). */
+.warden-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-top: var(--space-16);
+  padding: var(--space-12) 92px var(--space-12) var(--space-16);
+  border: 1px solid var(--c-border);
+  border-radius: var(--ui-radius-surface) var(--ui-radius-surface) 0 0;
+  background: var(--c-surface);
+  box-shadow: 0 -4px 16px rgb(15 23 42 / 8%);
+}
+.warden-save-bar-status { margin: 0; color: var(--c-muted); font-size: var(--text-base); }
+.warden-save-bar-status strong { color: var(--c-text); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .warden-save-bar { padding-left: var(--space-12); }
+  .warden-save-bar .ant-btn { flex: 1 1 auto; }
+}

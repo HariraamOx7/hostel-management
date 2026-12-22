@@ -1,5 +1,6 @@
 import { nextCalendarMonth } from '../../utils/calendarMonth';
 import TodayCard from '../../components/student/TodayCard';
+import { HostelInformationLinks, useHostelInformationScreens } from '../HostelInformationScreen';
 import { ErrorState } from '../../components/common/States';
 import { usePermissions, withScreenPermission } from '../../auth/PermissionContext';
 import HighlightCard, { highlightStyles } from '../../components/common/HighlightCard';
@@ -35,6 +36,7 @@ const StudentDashboardScreen = ({ navigation }) => {
   const { width } = useWindowDimensions();
   const { user } = useAuth();
   const { can } = usePermissions();
+  const hostelInformation = useHostelInformationScreens();
   const [failed,setFailed]=useState(false);
   const [profile, setProfile] = useState(null);
   const [monthlyCharges, setMonthlyCharges] = useState(null);
@@ -178,6 +180,10 @@ const StudentDashboardScreen = ({ navigation }) => {
           <Text style={styles.quickLabel}>{label}</Text>
         </TouchableOpacity>)}
       </View>
+      {hostelInformation.length > 0 && <>
+        <View style={styles.sectionRow}><Text style={styles.sectionTitle}>Hostel information</Text></View>
+        <View><HostelInformationLinks /></View>
+      </>}
       <View style={styles.sectionRow}><Text style={styles.sectionTitle}>Mess expenses</Text>
         <View style={styles.yearControl}>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Previous year" style={styles.iconButton} onPress={() => setSelectedYear(y => y - 1)}><ChevronLeft size={18} color={colors.mutedText} /></TouchableOpacity>

@@ -10,10 +10,11 @@ import { checkoutDateError, dateError } from '../../utils/exitDates';
 import colors from '../../theme/colors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { DetailSchedule, Progress, RequestList, Schedule, StudentRequestSummary, TripFields, styles } from './StudentExitUI';
+import { Progress, RequestList, Schedule, StudentRequestSummary, TripFields, styles } from './StudentExitUI';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
-import { DoorOpen, Route, Utensils } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, DoorOpen, Info, ListChecks, Route, Square, SquareCheck, Utensils } from 'lucide-react-native';
+import { StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import api from '../../api/api';
@@ -152,7 +153,6 @@ export function StudentExitDetail({route,navigation}){
         }}>Confirm I’m inside campus</Button>
       </Card>}
       {(row.tripCode||row.gatePassCode)&&!['Completed','Checkout expired','Cancelled','Rejected'].includes(row.status)&&<PassCard row={row}/>}
-      <DetailSchedule trip={row.trip}/>
       <TripContact trip={row.trip}/>
       <ApplicationList items={row.items.map(item=>({key:item.name,name:item.name,
         status:row.status==='Cancelled'?'Cancelled':item.status,
@@ -166,11 +166,10 @@ export function StudentExitDetail({route,navigation}){
   </Page>;
 }
 
-function ApprovalGuide({trip,hours}){
+function ApprovalGuide({trip,hours,open,onToggle}){
   const {depart,returnAt,purpose,requestType}=parts(trip);
   const valid=!!(depart&&returnAt&&returnAt>depart);
   const [guide,setGuide]=useState(null);
-  const [expanded,toggle]=useState(false);
   useEffect(()=>{
     setGuide(null);
     if(!valid)return;
@@ -184,31 +183,77 @@ function ApprovalGuide({trip,hours}){
     return ()=>{active=false;clearTimeout(timer);};
   },[depart,returnAt,purpose,requestType,valid]);
   if(!hours)return null;
-  return <Card style={styles.section}>
-    <Text style={heading} accessibilityRole="header">Who needs to approve?</Text>
-    <View accessibilityLiveRegion="polite" style={{gap:8}}>
+  const summary=guide?.routes?.length?guide.routes.map(route=>route.name+': '+route.approvers).join('; ')
+    :valid?'Checking approvals…':'Choose your dates to see who approves.';
+  return <Disclosure icon={Route} title="Who approves this trip" summary={summary} open={open} onToggle={onToggle}>
+    <View accessibilityLiveRegion="polite" style={guideStyles.list}>
       {guide?.error?<Text style={styles.muted}>{guide.error}</Text>:guide?<>
-        <Text style={label}>Tutor for checkout · {guide.tutor?'Required':'Not required'}</Text>
-        <Text style={styles.muted}>{guide.tutorReason}</Text>
-        {!purpose&&<Text style={styles.muted}>Select a purpose to see all approval steps.</Text>}
-        {guide.routes.map(route=><View key={route.name} style={styles.line}>
-          <Text style={label}>{route.name}{route.optional?' · Optional':''}</Text>
-          <Text style={styles.link}>{route.approvers}</Text>
-          <Text style={styles.muted}>{route.why}</Text>
+        <View style={guideStyles.row}>
+          <View style={guideStyles.rowText}>
+            <Text style={guideStyles.rowTitle}>Tutor approval for checkout</Text>
+            {!!guide.tutorReason&&<Text style={styles.muted}>{guide.tutorReason}</Text>}
+          </View>
+          <Text style={[guideStyles.pill,guide.tutor?guideStyles.pillOn:guideStyles.pillOff]}>{guide.tutor?'Required':'Not required'}</Text>
+        </View>
+        {guide.routes.map(route=><View key={route.name} style={guideStyles.row}>
+          <View style={guideStyles.rowText}>
+            <Text style={guideStyles.rowTitle}>{route.name}</Text>
+            <Text style={guideStyles.approvers}>{route.approvers}</Text>
+            {!!route.why&&<Text style={styles.muted}>{route.why}</Text>}
+          </View>
+          {route.optional&&<Text style={[guideStyles.pill,guideStyles.pillOff]}>Optional</Text>}
         </View>)}
-      </>:<Text style={styles.muted}>{valid?'Checking approvals…':depart&&returnAt?'Choose a return after departure.':hours.rule}</Text>}
+        {!purpose&&<Text style={guideStyles.hint}>Select a purpose to see every approval step.</Text>}
+      </>:<Text style={styles.muted}>{valid?'Checking approvals…':depart&&returnAt?'Choose a return time after departure.':hours.rule}</Text>}
     </View>
-    {valid&&<Touchable accessibilityRole="button" accessibilityState={{expanded}} style={{minHeight:44,justifyContent:'center'}} onPress={()=>toggle(!expanded)}>
-      <Text style={styles.link}>{expanded?'Hide college hours':'When is tutor approval needed?'}</Text>
-    </Touchable>}
-    {(!valid||expanded)&&<View style={{gap:6}}>
+    <View style={guideStyles.hours}>
+      <Text style={guideStyles.rowTitle}>College hours (IST)</Text>
       {valid&&<Text style={styles.muted}>{hours.rule}</Text>}
-      <Text style={label}>Mon–Fri · {hours.weekdays} IST</Text>
-      <Text style={label}>Sat · {hours.saturday} IST</Text>
-      <Text style={styles.muted}>{hours.exceptions}</Text>
-    </View>}
+      <View style={guideStyles.hoursRow}><Text style={styles.muted}>Monday to Friday</Text><Text style={guideStyles.hoursValue}>{hours.weekdays}</Text></View>
+      <View style={guideStyles.hoursRow}><Text style={styles.muted}>Saturday</Text><Text style={guideStyles.hoursValue}>{hours.saturday}</Text></View>
+      {!!hours.exceptions&&<Text style={guideStyles.hint}>{hours.exceptions}</Text>}
+    </View>
+  </Disclosure>;
+}
+
+// A card whose header names what is inside; tapping it shows or hides the details.
+function Disclosure({icon:Icon,title,summary,open,onToggle,children}){
+  const Chevron=open?ChevronUp:ChevronDown;
+  return <Card style={guideStyles.card}>
+    <Touchable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityLabel={title}
+      onPress={onToggle} style={guideStyles.head}>
+      <View style={guideStyles.icon}><Icon size={18} color={colors.primary}/></View>
+      <View style={guideStyles.rowText}>
+        <Text accessibilityRole="header" style={guideStyles.title}>{title}</Text>
+        {!open&&!!summary&&<Text style={styles.muted} numberOfLines={2}>{summary}</Text>}
+      </View>
+      <Chevron size={20} color={colors.mutedText}/>
+    </Touchable>
+    {open&&<View style={guideStyles.body}>{children}</View>}
   </Card>;
 }
+
+const guideStyles=StyleSheet.create({
+  card:{padding:0,borderRadius:16,overflow:'hidden'},
+  head:{flexDirection:'row',alignItems:'center',gap:12,padding:16,minHeight:56},
+  icon:{width:36,height:36,borderRadius:10,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center'},
+  title:{fontSize:16,lineHeight:22,fontWeight:'700',color:colors.text},
+  body:{gap:16,paddingHorizontal:16,paddingBottom:16,borderTopWidth:1,borderColor:colors.border,paddingTop:16},
+  list:{gap:12},
+  row:{flexDirection:'row',alignItems:'flex-start',gap:12},
+  rowText:{flex:1,minWidth:0,gap:2},
+  rowTitle:{fontSize:15,lineHeight:21,fontWeight:'600',color:colors.text},
+  approvers:{fontSize:14,lineHeight:20,color:colors.primary,fontWeight:'600'},
+  pill:{fontSize:12,lineHeight:16,fontWeight:'600',borderRadius:999,paddingHorizontal:10,paddingVertical:4,overflow:'hidden'},
+  pillOn:{color:colors.primary,backgroundColor:colors.primarySoft},
+  pillOff:{color:colors.mutedText,backgroundColor:colors.surface},
+  hours:{gap:6,padding:12,borderRadius:12,backgroundColor:colors.surface},
+  hoursRow:{flexDirection:'row',justifyContent:'space-between',gap:12},
+  hoursValue:{fontSize:14,lineHeight:20,fontWeight:'600',color:colors.text,textAlign:'right',flexShrink:1},
+  hint:{fontSize:13,lineHeight:18,color:colors.mutedText},
+  rule:{flexDirection:'row',alignItems:'flex-start',gap:10},
+  check:{flexDirection:'row',alignItems:'center',gap:10,minHeight:48},
+});
 
 export function StudentExitApply({navigation}){
   const {user}=useAuth();
@@ -296,11 +341,10 @@ export function StudentExitApply({navigation}){
 
   </>}>
     <Progress step={step}/>
-    {step===0&&<TripFields validate={validate} trip={trip} update={update} busy={busy} purposes={state.data.purposes} guide={<><Button variant="ghost" accessibilityState={{expanded:guideOpen}} onPress={()=>setGuideOpen(open=>!open)}>{guideOpen?'Hide approval guide':'Approval guide'}</Button>{guideOpen&&<ApprovalGuide trip={trip} hours={state.data.collegeGuide}/>}</>}/>}
+    {step===0&&<TripFields validate={validate} trip={trip} update={update} busy={busy} purposes={state.data.purposes} guide={<ApprovalGuide trip={trip} hours={state.data.collegeGuide} open={guideOpen} onToggle={()=>setGuideOpen(open=>!open)}/>}/>}
     {step===0&&<Button variant="ghost" disabled={busy||!!Object.keys(files).length} onPress={save}>Save trip details to my account</Button>}
     {step===1&&<><Trip schedule={Schedule} trip={parts(trip)} details/><Text style={label}>{exitRequestTypes[trip.requestType]}</Text></>}
-    {step===1&&!!evaluation.gateApproval&&<Text>Expected campus scans · Exit {evaluation.details['Campus exit']} · Return {evaluation.details['Campus return']}.
- Security checks the actual time in IST.</Text>}
+    {step===1&&!!evaluation.gateApproval&&<Text style={styles.muted}>Expected campus scans: exit {evaluation.details['Campus exit']}, return {evaluation.details['Campus return']}. Security checks the actual time in IST.</Text>}
     {step===1&&!!evaluation.blocked&&<Text style={styles.warning} accessibilityRole="alert">{evaluation.blocked}</Text>}
     {step>0&&<Card style={styles.section}>
       <Text style={heading}>Applications for this trip</Text>
@@ -317,27 +361,29 @@ export function StudentExitApply({navigation}){
           {available?<Text style={styles.muted}>{item.approvers==='No approval stage'?'No approval needed':
             <>Approval by <Text style={label}>{item.approvers}</Text></>}</Text>:<Text style={styles.muted}>{explanation}</Text>}
           {item.name==='Checkout'&&!!evaluation.guide?.tutor&&<Text style={styles.muted}>{evaluation.guide.tutorReason}</Text>}
-          {step===1&&item.status==='Optional'&&<Touchable accessibilityRole="checkbox" accessibilityState={{checked:included}} style={{minHeight:48,justifyContent:'center'}} disabled={busy} onPress={()=>
+          {step===1&&item.status==='Optional'&&<Touchable accessibilityRole="checkbox" accessibilityState={{checked:included}} style={guideStyles.check} disabled={busy} onPress={()=>
             setOptional(current=>current.includes(item.name)?current.filter(name=>name!==item.name):[...current,item.name])}>
-            <Text>{included?'☑':'☐'} Include {item.name}</Text></Touchable>}
+            {included?<SquareCheck size={20} color={colors.primary}/>:<Square size={20} color={colors.mutedText}/>}<Text>Include {item.name}</Text></Touchable>}
           {!!item.document&&available&&<View style={styles.inset}>
-            <Text style={label}>{included?'Required document':'Required if included'} · {item.document}</Text>
-            <Text style={styles.muted}>{files[item.name]?.name||'PDF, PNG or JPEG · up to 5 MB'}</Text>
+            <Text style={label}>{included?'Required document':'Required if included'}: {item.document}</Text>
+            <Text style={styles.muted}>{files[item.name]?.name||'PDF, PNG or JPEG, up to 5 MB'}</Text>
             {step===1&&included&&<Button variant="secondary" disabled={busy} onPress={async()=>{
               try{const file=await pickFile();if(file)setFiles(current=>({...current,[item.name]:file}));}catch(error){setError(errorMessage(error));}
             }}>{files[item.name]?'Replace document':'Attach document'}</Button>}
           </View>}
           {included&&item.name==='Mess reduction'&&evaluation.days!=null&&
-            <Text style={styles.muted}>Estimated absence · {evaluation.days} days. Actual credit depends on verified movement.</Text>}
+            <Text style={styles.muted}>Estimated absence: {evaluation.days} days. Actual credit depends on verified movement.</Text>}
         </View>;
       })}
       {step===1&&missing&&<Text style={styles.warning}>Attach the required documents to submit.</Text>}
     </Card>}
-    {step===1&&evaluation.reasons.length>0&&<Card style={spacing}>
-      <Button variant="ghost" accessibilityState={{expanded:rulesOpen}} onPress={()=>setRulesOpen(open=>!open)}>
-        {rulesOpen?'Hide hostel rules':'How your hostel rules apply'}
-      </Button>
-      {rulesOpen&&evaluation.reasons.map((reason,index)=><Text style={styles.muted} key={index}>{reason}</Text>)}
-    </Card>}
+    {step===1&&evaluation.reasons.length>0&&<Disclosure icon={ListChecks} title="How your hostel rules apply"
+      summary={evaluation.reasons.length===1?'1 rule applies to this trip':evaluation.reasons.length+' rules apply to this trip'}
+      open={rulesOpen} onToggle={()=>setRulesOpen(open=>!open)}>
+      {evaluation.reasons.map((reason,index)=><View key={index} style={guideStyles.rule}>
+        <Info size={16} color={colors.mutedText} style={{marginTop:2}}/>
+        <Text style={[styles.muted,{flex:1}]}>{reason}</Text>
+      </View>)}
+    </Disclosure>}
   </Page>;
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Skeleton, Table, Tag, Typography } from 'antd';
+import { Button, Skeleton } from 'antd';
 import { CalendarDays, IndianRupee, RefreshCw, Utensils } from 'lucide-react';
 import moment from 'moment';
 import MomentMonthSelector from '../common/MomentMonthSelector';
@@ -9,35 +9,18 @@ import Panel from '../ui/Panel';
 import { studentAPI } from '../../services/api';
 import '../oversight/OversightWorkspace.css';
 
-const { Text } = Typography;
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
-const attendance = {
-  P: { color: 'success', label: 'Present' },
-  A: { color: 'error', label: 'Absent' },
-  OD: { color: 'processing', label: 'Institutional OD' },
-};
-
-const columns = [
-  { title: 'Date', dataIndex: 'date', render: date => <Text strong>{moment(date).format('DD MMM, ddd')}</Text> },
-  {
-    title: 'Attendance status',
-    dataIndex: 'attendance_status',
-    render: status => <Tag color={attendance[status]?.color}>{attendance[status]?.label ?? 'Unmarked'}</Tag>,
-  },
-  { title: 'Food charge', dataIndex: 'baseMessCharge', align: 'right', render: amount => rupees.format(amount) },
-  {
-    title: 'Additional food',
-    dataIndex: 'specialFoodCost',
-    align: 'right',
-    render: amount => Number(amount) > 0 ? rupees.format(amount) : '—',
-  },
-  {
-    title: 'Daily total',
-    dataIndex: 'dailyTotalCharge',
-    align: 'right',
-    render: amount => <Text strong>{rupees.format(amount)}</Text>,
-  },
+// Attendance is shown for reference only; the bill changes only through approved reductions.
+const attendanceKinds = [
+  { key: 'P', label: 'Present', tone: 'success' },
+  { key: 'A', label: 'Absent', tone: 'danger' },
+  { key: 'OD', label: 'Institutional OD', tone: 'info' },
+  { key: null, label: 'Not marked', tone: 'neutral' },
 ];
+const feeName = type => {
+  const words = String(type || 'Other fee').replace(/_/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 const paymentUrl = 'https://www.iobnet.co.in/iobpay/commonpage.do?type=MESS%20FEES';
 
@@ -58,6 +41,9 @@ export default function MyMessCharges({ isTabbed = false }) {
   const flatFees = summary?.flatFees ?? [];
   const totalFlatFees = flatFees.reduce((sum, fee) => sum + Number(fee.amount ?? 0), 0);
   const payable = summary?.historicalFinalAmount ?? (dailyRate * billableDays + specialFood + totalFlatFees);
+  // Future days of the current month are not counted as unmarked.
+  const markedDays = dailyCharges.filter(day => day.date <= moment().format('YYYY-MM-DD'));
+  const foodDays = dailyCharges.filter(day => Number(day.specialFoodCost) > 0);
   const reload = () => setRefresh(value => value + 1);
 
   useEffect(() => {
@@ -104,29 +90,53 @@ export default function MyMessCharges({ isTabbed = false }) {
             icon={IndianRupee} loading={loading} />
         </section>
 
-        <Panel title="Charge breakdown">
-          {loading ? <Skeleton active title={false} paragraph={{ rows: 3 }} /> : <>
-            <dl className="space-y-2">
-              <div className="flex justify-between gap-3"><dt>Base days</dt><dd>{summary?.baseDays ?? 'Legacy'}</dd></div>
-              <div className="flex justify-between gap-3"><dt>Approved reductions</dt><dd>{summary?.approvedReductionDays ?? 'Legacy'}</dd></div>
-              <div className="flex justify-between gap-3"><dt>Additional food</dt><dd>{rupees.format(specialFood)}</dd></div>
-              {flatFees.map((fee, index) => <div key={index} className="flex justify-between gap-3">
-                <dt className="capitalize">{fee.fee_type.replace(/_/g, ' ')}</dt><dd>{rupees.format(fee.amount)}</dd>
-              </div>)}
-            </dl>
-            <p className="oversight-context">Only approved operational dates reduce the food charge. Attendance marks are displayed for reference.</p>
-          </>}
-        </Panel>
+        <div className="mess-statement-grid">
+          <Panel title="How your bill is worked out" className="mess-statement">
+            {loading ? <Skeleton active title={false} paragraph={{ rows: 4 }} /> : <>
+              <dl className="mess-lines">
+                <div>
+                  <dt>Food
+                    <small>{billableDays} billable {billableDays === 1 ? 'day' : 'days'} at {rupees.format(dailyRate)} a day</small>
+                    {summary?.baseDays != null && <small>{summary.baseDays} days in the month, less {summary.approvedReductionDays ?? 0} approved reduction {Number(summary.approvedReductionDays) === 1 ? 'day' : 'days'}</small>}
+                  </dt>
+                  <dd>{rupees.format(dailyRate * billableDays)}</dd>
+                </div>
+                <div><dt>Additional food</dt><dd>{rupees.format(specialFood)}</dd></div>
+                {flatFees.map((fee, index) => <div key={index}><dt>{feeName(fee.fee_type)}</dt><dd>{rupees.format(fee.amount)}</dd></div>)}
+                <div className="mess-lines-total"><dt>Total payable</dt><dd>{rupees.format(payable)}</dd></div>
+              </dl>
+              <p className="oversight-context">Only approved reductions lower the food charge. Attendance is shown for your reference.</p>
+            </>}
+          </Panel>
 
-        <Panel title="Daily charges" empty={!loading && !dailyCharges.length && {
-          title: 'No daily charges available',
-          reason: `No daily entries are available for ${monthLabel}.`,
-        }}>
-          {loading ? <Skeleton active title={false} paragraph={{ rows: 5 }} /> : (
-            <Table key={month} columns={columns} dataSource={dailyCharges} rowKey="date"
-              scroll={{ x: 620 }} pagination={{ pageSize: 10, showSizeChanger: false, placement: ['bottomCenter'] }} />
-          )}
-        </Panel>
+          <div className="mess-side">
+            <Panel title="Attendance this month">
+              {loading ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : (
+                <ul className="mess-attendance" aria-label={`Attendance for ${monthLabel}`}>
+                  {attendanceKinds.map(kind => (
+                    <li key={kind.label} data-tone={kind.tone}>
+                      <strong>{markedDays.filter(day => (kind.key ? day.attendance_status === kind.key : !['P', 'A', 'OD'].includes(day.attendance_status))).length}</strong>
+                      <span>{kind.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="Additional food this month" count={loading ? null : foodDays.length}>
+              {loading ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : foodDays.length ? (
+                <ul className="mess-food-days">
+                  {foodDays.map(day => (
+                    <li key={day.date}>
+                      <time dateTime={day.date}>{moment(day.date).format('ddd, D MMM')}</time>
+                      <span>{rupees.format(day.specialFoodCost)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="oversight-context">No additional food in {monthLabel}.</p>}
+            </Panel>
+          </div>
+        </div>
       </>}
     </section>
   );
