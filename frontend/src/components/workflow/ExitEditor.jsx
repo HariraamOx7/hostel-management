@@ -145,7 +145,9 @@ function Live({ target, now }) {
   );
 }
 export default function ExitEditor({ data, onDirty, reload }) {
-  const { role, canEdit } = data;
+  const { role } = data;
+  const [published, setPublished] = useState(false);
+  const canEdit = data.canEdit && !published;
   // Represent weekly policies as slots in memory. Save edits in the original policy format.
   const targets = useMemo(
     () =>
@@ -181,14 +183,16 @@ export default function ExitEditor({ data, onDirty, reload }) {
   const [sample, setSample] = useState({ purpose: purposes[0], requestType:'checkout_only', depart: '', returnAt: '' });
   const today = ist(now).slice(0, 10);
   const ops = operations(target.policy, p, target.id, target.legacy);
-  const dirty = ops.length > 0;
+  const dirty = !published && ops.length > 0;
+  const [panelEdited, setPanelEdited] = useState(false);
+  const hasDraft = dirty || Boolean(panel && (panelEdited || review));
   const ready = p.schemaVersion === 2;
   const special = role !== 'warden' && targets.every((t) => t.policy.schemaVersion === 2);
   const daily = targets.every((t) => t.policy.gate?.exit.mode === 'daily');
   const update = (patch) => setP({ ...p, ...patch });
   useEffect(() => {
-    onDirty(dirty || !!panel);
-  }, [dirty, panel, onDirty]);
+    onDirty(hasDraft);
+  }, [hasDraft, onDirty]);
   useEffect(() => {
     const initial = Date.now();
     const tick = () => setNow(data.serverTime + Date.now() - initial);
@@ -234,6 +238,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
   }
   function open(kind, extra = []) {
     setThrough('');
+    setPanelEdited(false);
     setPanel(kind);
     setRetry(null);
     setReview(null);
@@ -248,6 +253,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
       if (!navigator.onLine) throw new Error('Reconnect to review or publish. Your draft is still here.');
       if (review) {
         await workflowAPI.publishExitPolicy(data.id, data.scope, review.body);
+        setPublished(true);
         setPanel('');
         setReview(null);
         window.history.replaceState(
@@ -272,8 +278,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
         try {
           await reload();
         } catch {
-          setP(target.policy);
-          message.warning('Saved. Refresh to see the latest revision.');
+          setStale(true);
         }
         return;
       }
@@ -494,7 +499,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
           </Button>
         )}
       </div>
-      {stale && <p role="alert">Unable to refresh. Showing the last published schedule.</p>}
+      {stale && <p role="alert">{published ? 'Saved. Refreshing the published schedule…' : 'Unable to refresh. Showing the last published schedule.'}</p>}
       <div className="ex-status" aria-live="polite">
         {targets.map((t) => (
           <Live target={t} now={now} key={t.id} />
@@ -586,12 +591,6 @@ export default function ExitEditor({ data, onDirty, reload }) {
                       <p>{describe(d.before)}</p>
                       <ArrowRight size={15} />
                       <div>{describe(d.after)}</div>
-                      {['templates', 'slots', 'defaults', 'rules', 'exceptions', 'campus'].includes(d.key) && (
-                        <details>
-                          <summary>All fields</summary>
-                          <pre>{JSON.stringify(d, null, 2)}</pre>
-                        </details>
-                      )}
                     </div>
                   ))}
                   <p>
@@ -622,33 +621,33 @@ export default function ExitEditor({ data, onDirty, reload }) {
                     label="Use template"
                     value={exception.templateId}
                     choices={p.templates.map((t) => ({ label: t.name, value: t.id }))}
-                    onChange={(templateId) => setException({ ...exception, templateId })}
+                    onChange={(templateId) => { setPanelEdited(true); setException({ ...exception, templateId }); }}
                   />
                   <Field
                     label="Students · blank for everyone"
                     multiple
                     value={exception.students || []}
                     choices={studentChoices(data.residents.filter((s) => s.hostelId === target.id))}
-                    onChange={(students) => setException({ ...exception, students })}
+                    onChange={(students) => { setPanelEdited(true); setException({ ...exception, students }); }}
                   />
                   <Field
                     label="Purpose · blank for all"
                     allowClear
                     choices={purposes}
                     value={exception.purpose}
-                    onChange={(purpose) => setException({ ...exception, purpose })}
+                    onChange={(purpose) => { setPanelEdited(true); setException({ ...exception, purpose }); }}
                   />
                   <Field
                     label="Starts"
                     type="datetime-local"
                     value={exception.from}
-                    onChange={(from) => setException({ ...exception, from })}
+                    onChange={(from) => { setPanelEdited(true); setException({ ...exception, from }); }}
                   />
                   <Field
                     label="Regular schedule resumes"
                     type="datetime-local"
                     value={exception.until}
-                    onChange={(until) => setException({ ...exception, until })}
+                    onChange={(until) => { setPanelEdited(true); setException({ ...exception, until }); }}
                   />
                   <p>Existing restrictions still apply. Gate hours remain unchanged.</p>
                 </>
@@ -660,15 +659,15 @@ export default function ExitEditor({ data, onDirty, reload }) {
                     label="Change"
                     choices={daily ? ['Holiday', 'One evening', 'Daily start'] : ['Holiday']}
                     value={action}
-                    onChange={setAction}
+                    onChange={value => { setPanelEdited(true); setAction(value); }}
                   />
                   {action !== 'Daily start' && (
                     <>
                       <div className="wf-row">
-                        <Button onClick={() => setDate(today)}>Today</Button>
-                        <Button onClick={() => setDate(offsetDay(today, 1))}>Tomorrow</Button>
+                        <Button onClick={() => { setPanelEdited(true); setDate(today); }}>Today</Button>
+                        <Button onClick={() => { setPanelEdited(true); setDate(offsetDay(today, 1)); }}>Tomorrow</Button>
                       </div>
-                      <Field type="date" min={today} label="Date · IST" value={date} onChange={setDate} />
+                      <Field type="date" min={today} label="Date · IST" value={date} onChange={value => { setPanelEdited(true); setDate(value); }} />
                     </>
                   )}
                   {action === 'Holiday' && (
@@ -677,7 +676,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
                       type="date"
                       min={date}
                       value={through}
-                      onChange={setThrough}
+                      onChange={value => { setPanelEdited(true); setThrough(value); }}
                     />
                   )}
                   {action !== 'Holiday' ? (
@@ -694,7 +693,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
                         }
                         label="Verification starts · IST"
                         value={start}
-                        onChange={setStart}
+                        onChange={value => { setPanelEdited(true); setStart(value); }}
                       />
                       {action === 'One evening' &&
                         targets.some((t) => !t.canRelax && start > t.policy.gate.exit.start) && (
@@ -721,7 +720,7 @@ export default function ExitEditor({ data, onDirty, reload }) {
                   placeholder="Reason for change"
                   value={reason}
                   maxLength={120}
-                  onChange={(e) => setReason(e.target.value)}
+                  onChange={(e) => { setPanelEdited(true); setReason(e.target.value); }}
                 />
               </label>
               <details>

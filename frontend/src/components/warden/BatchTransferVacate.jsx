@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   Checkbox,
@@ -188,8 +188,18 @@ const BatchTransferVacate = () => {
     });
   }, [students, batchFilter, onlyWithRoom, searchTerm]);
 
+  const planRequest = useRef(0);
+  useEffect(() => {
+    planRequest.current++;
+    setTransferRoomPlan(null);
+    setTransferPlanLoading(false);
+  }, [selectedTransferBatchId, targetHostelId, vacateRoomsOnTransfer, autoAllocateOnTransfer,
+    transferFillStrategy, transferDepartmentRule, transferRuleEnforcement]);
+
   const handlePreviewBatchTransferRooms = async () => {
     if (!selectedTransferBatch || !targetHostelId) return;
+    const requestId = ++planRequest.current;
+    setTransferRoomPlan(null);
     setTransferPlanLoading(true);
     try {
       const response = await wardenAPI.transferBatch(selectedTransferBatch.id, {
@@ -201,11 +211,12 @@ const BatchTransferVacate = () => {
         rule_enforcement: transferRuleEnforcement,
         dry_run: true,
       });
+      if (requestId !== planRequest.current) return;
       setTransferRoomPlan(response.data?.data?.allocationPlan || null);
     } catch (error) {
-      message.error(error.response?.data?.message || 'Unable to preview destination room allocation.');
+      if (requestId === planRequest.current) message.error('Unable to preview destination room allocation.');
     } finally {
-      setTransferPlanLoading(false);
+      if (requestId === planRequest.current) setTransferPlanLoading(false);
     }
   };
 

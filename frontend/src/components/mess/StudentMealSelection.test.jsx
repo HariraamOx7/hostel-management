@@ -3,7 +3,6 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen} from '@testing-library/react';
 import StudentMealSelection from './StudentMealSelection';
 
-vi.mock('lucide-react',()=>({Filter:()=>null,Search:()=>null}));
 vi.mock('antd',()=>({
   Typography:{Text:({children})=><span>{children}</span>},Space:({children})=><div>{children}</div>,
   Input:({value,onChange,placeholder})=><input value={value} onChange={onChange} placeholder={placeholder}/>,

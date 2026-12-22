@@ -184,10 +184,10 @@ const MENU_STRUCTURE = {
     {
       title: 'Inventory & Stock',
       items: [
-        { id: 'single-page-daily-entry', label: 'Consumption Entry', icon: Zap },
+        { id: 'single-page-daily-entry', label: 'Daily Consumption Entry', icon: Zap },
         { id: 'inventory', label: 'Inventory Management', icon: Package },
         { id: 'uoms', label: 'Units of Measure', icon: Settings },
-        { id: 'record-consumption', label: 'Record Consumption', icon: Clipboard },
+        { id: 'record-consumption', label: 'Ad-hoc Consumption & Returns', searchLabels: ['Record Consumption', 'Special entry'], icon: Clipboard },
       ]
     },
     {
@@ -230,7 +230,7 @@ const MENU_STRUCTURE = {
 };
 
 
-const Sidebar = ({ currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, workspace, workspaceScope, onCollapse }) => {
+const Sidebar = ({ guardNavigation = apply => apply(), currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, workspace, workspaceScope, onCollapse }) => {
   const { user, logout } = useAuth();
   const { can, policy } = usePermissions();
   const navigate = useNavigate();
@@ -283,7 +283,7 @@ const Sidebar = ({ currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, 
     })),
   }));
 
-  const selectItem = ({ key }) => {
+  const selectItem = ({ key }) => guardNavigation(() => {
     setCurrentView(key);
     const scope = new URLSearchParams();
     if (user?.role === 'admin') scope.set('workspace', workspace || 'admin');
@@ -293,7 +293,7 @@ const Sidebar = ({ currentView, setCurrentView, isOpen, setIsOpen, isCollapsed, 
     }
     navigate(`/${key}${scope.size ? '?' + scope : ''}`);
     setIsOpen(false);
-  };
+  });
 
   const selectedView = {
     'hostel-overview': 'dashboard',

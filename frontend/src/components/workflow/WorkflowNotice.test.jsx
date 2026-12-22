@@ -20,7 +20,7 @@ test('workflow notices last five seconds and can be dismissed earlier', () => {
     expect(screen.queryByText(/Editing settings/)).toBeNull();
     rerender(<WorkflowNotice type="error" title="Unable to load" action={<button>Retry</button>}/>);
     act(() => vi.advanceTimersByTime(5000));
-    expect(screen.queryByText('Unable to load')).toBeNull();
+    expect(screen.getByText('Unable to load')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
   } finally {
     vi.useRealTimers();

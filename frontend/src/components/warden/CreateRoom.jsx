@@ -8,7 +8,7 @@ import { DndProvider, useDrag, useDrop } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { 
   Bed, ShieldCheck, ShowerHead, Trash2,
-  MapPin, Square, X, Laptop, Save, Home, MoveRight
+  MapPin, X, Laptop, Save, Home, MoveRight
 } from "lucide-react";
 import { wardenAPI } from "../../services/api"; 
 import BulkRoomCreator from '../common/BulkRoomCreator';
@@ -52,7 +52,7 @@ const generateArchitecturalGrid = (config) => {
   return grid;
 };
 
-/* ---------- MAIN DESIGNER COMPONENT ---------- */
+const entranceNames = { t: 'Top', l: 'Left', r: 'Right', b: 'Bottom' };
 
 export default function HostelBlueprintDesigner() {
   const { user } = useAuth();
@@ -88,10 +88,8 @@ export default function HostelBlueprintDesigner() {
   // 1. DEBUG: Load Existing Data on Mount
   useEffect(() => {
     const fetchExistingLayout = async () => {
-      console.log("DEBUG: Initial load attempt...");
       try {
         const res = await wardenAPI.getLayout();
-        console.log("DEBUG: Loaded from DB:", res.data);
         if (res.data?.data) {
           const dbData = res.data.data;
           setConfig({
@@ -110,7 +108,7 @@ export default function HostelBlueprintDesigner() {
           }
         }
       } catch (err) {
-        console.error("DEBUG: Failed to fetch initial layout:", err);
+        message.error('Could not load the saved layout.');
       }
     };
     fetchExistingLayout();
@@ -118,11 +116,8 @@ export default function HostelBlueprintDesigner() {
 
   const grid = useMemo(() => generateArchitecturalGrid(config), [config]);
 
-  // 2. DATABASE COMMIT LOGIC WITH FULL LOGGING
+
   const handleCommit = async () => {
-    console.log("--- COMMIT START ---");
-    console.log("DEBUG: Current Config:", config);
-    console.log("DEBUG: Current CellData (Room placements):", cellData);
 
     setLoading(true);
     try {
@@ -139,44 +134,26 @@ export default function HostelBlueprintDesigner() {
         layout_json: JSON.stringify(cellData)
       };
 
-      console.log("DEBUG: Final Prepared Payload:", payload);
 
       const response = await wardenAPI.saveLayout(payload);
       
-      console.log("DEBUG: API Response Status:", response.status);
-      console.log("DEBUG: API Response Data:", response.data);
 
       if (response.data?.success || response.success) {
         setLayoutDirty(false);
-        message.success("Success: Layout synchronized with database.");
+        message.success("Layout saved.");
       } else {
-        console.warn("DEBUG: Server responded but Success was false:", response.data);
         throw new Error(response.data?.message || "Server rejected data");
       }
-    } catch (err) {
-      console.error("--- COMMIT FAILED ---");
-      console.error("DEBUG: Full Error Object:", err);
-      
-      if (err.response) {
-        console.error("DEBUG: Server Error Code:", err.response.status);
-        console.error("DEBUG: Server Error Body:", err.response.data);
-        message.error(`Server Error (${err.response.status}): ${err.response.data?.message || err.message}`);
-      } else if (err.request) {
-        console.error("DEBUG: No response received from API. Check if server is running.");
-        message.error("No response from server. Check network connection.");
-      } else {
-        console.error("DEBUG: Logic Error:", err.message);
-        message.error(`Error: ${err.message}`);
-      }
+    } catch {
+      message.error('Could not save the layout. Check the room details and retry.');
     } finally {
       setLoading(false);
-      console.log("--- COMMIT END ---");
     }
   };
 
   const handleDrop = (slot, item) => {
     setLayoutDirty(true);
-    const type = ROOM_TYPES[item.typeKey];
+
     setCellData(prev => ({
       ...prev,
       [slot]: { 
@@ -249,17 +226,35 @@ export default function HostelBlueprintDesigner() {
                <h3 className="text-[10px] font-black uppercase tracking-widest text-orange-600 mb-4 flex items-center gap-2">
                 <MapPin size={14} /> Entrance (Side)
               </h3>
-              <div className="grid grid-cols-3 gap-1">
-                <div />
-                <button onClick={() => changeConfig({...config, entrance_side: 't'})} className={`p-2 border text-[9px] font-bold ${config.entrance_side === 't' ? 'bg-orange-600 text-white' : 'bg-slate-50'}`}>T</button>
-                <div />
-                <button onClick={() => changeConfig({...config, entrance_side: 'l'})} className={`p-2 border text-[9px] font-bold ${config.entrance_side === 'l' ? 'bg-orange-600 text-white' : 'bg-slate-50'}`}>L</button>
-                <div className="flex items-center justify-center opacity-10"><Square size={12}/></div>
-                <button onClick={() => changeConfig({...config, entrance_side: 'r'})} className={`p-2 border text-[9px] font-bold ${config.entrance_side === 'r' ? 'bg-orange-600 text-white' : 'bg-slate-50'}`}>R</button>
-                <div />
-                <button onClick={() => changeConfig({...config, entrance_side: 'b'})} className={`p-2 border text-[9px] font-bold ${config.entrance_side === 'b' ? 'bg-orange-600 text-white' : 'bg-slate-50'}`}>B</button>
-                <div />
+              <div className="grid grid-cols-2 gap-2">
+                {Object.entries(entranceNames).map(([side, label]) => (
+                  <button type="button" key={side} aria-label={`${label} entrance`} aria-pressed={config.entrance_side === side}
+                    className={`min-h-11 rounded-control border text-sm ${config.entrance_side === side ? 'bg-blue-900 text-white font-bold' : 'bg-white'}`}
+                    onClick={() => changeConfig({ ...config, entrance_side: side })}>{label}</button>
+                ))}
               </div>
+            </section>
+            <section className="bg-white p-5 border border-blue-100 rounded-surface">
+              <details>
+                <summary className="cursor-pointer font-semibold">Room list</summary>
+                {grid.flatMap((row, r) => row.map((kind, c) => {
+                  if (kind !== 'ROOM') return null;
+                  const slot = `${r}-${c}`;
+                  const room = cellData[slot];
+                  const position = `Row ${r + 1}, column ${c + 1}`;
+                  return <div key={slot} className="mt-3 text-sm">
+                    <div>{position}</div>
+                    {room ? <button type="button" className="min-h-11 text-blue-900 underline"
+                      onClick={() => setActiveModal({ s: slot, d: room })}>
+                      Edit {room.room_number} · {ROOM_TYPES[room.typeKey]?.name}
+                    </button> : <select aria-label={`Room type · ${position}`} className="w-full min-h-11 border rounded-control"
+                      value="" onChange={event => handleDrop(slot, { typeKey: event.target.value })}>
+                      <option disabled value="">Choose room type</option>
+                      {Object.entries(ROOM_TYPES).map(([key, type]) => <option key={key} value={key}>{type.name}</option>)}
+                    </select>}
+                  </div>;
+                }))}
+              </details>
             </section>
           </aside>
 
@@ -306,16 +301,17 @@ export default function HostelBlueprintDesigner() {
 
       {/* Edit Overlay */}
       {activeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-900/30 backdrop-blur-sm">
+        <div role="dialog" aria-modal="true" aria-labelledby="room-edit-title" className="fixed inset-0 z-50 flex items-center justify-center bg-blue-900/30 backdrop-blur-sm">
           <div className="bg-white w-72 border-[3px] border-blue-900 p-8 shadow-2xl">
-            <h2 className="text-[10px] font-black uppercase border-b border-slate-100 pb-3 mb-6 tracking-widest text-blue-900">Room: {activeModal.d.room_number}</h2>
-            <button 
+            <h2 id="room-edit-title" className="text-sm font-bold uppercase border-b border-slate-100 pb-3 mb-6 tracking-wide text-blue-900">Room: {activeModal.d.room_number}</h2>
+            <button
+              type="button"
               onClick={() => { setLayoutDirty(true); setCellData(prev => (({ [activeModal.s]: _, ...rest }) => rest)(prev)); setActiveModal(null); }}
-              className="w-full bg-red-600 text-white py-3 text-[10px] font-black uppercase shadow-lg flex items-center justify-center gap-2 hover:bg-red-700"
+              className="w-full bg-red-600 text-white py-3 text-xs font-bold uppercase shadow-lg flex items-center justify-center gap-2 hover:bg-red-700"
             >
-              <Trash2 size={14} /> Delete Room
+              <Trash2 size={14} aria-hidden="true" /> Delete Room
             </button>
-            <button onClick={() => setActiveModal(null)} className="w-full mt-4 text-slate-400 text-[9px] font-bold uppercase hover:text-blue-900">Cancel</button>
+            <button type="button" onClick={() => setActiveModal(null)} className="w-full mt-4 py-2 text-slate-600 text-xs font-bold uppercase hover:text-blue-900">Cancel</button>
           </div>
         </div>
       )}
@@ -354,7 +350,7 @@ function GridCell({ type, slotId, data, entranceSide, onDrop, onSetEntrance, onE
     const side = type.split("_")[1];
     const isEntrance = entranceSide === side;
     return (
-      <div 
+      <button type="button" aria-label={`Set ${entranceNames[side]} entrance`} aria-pressed={isEntrance}
         onClick={() => onSetEntrance(side)}
         className={`w-full h-full relative border-[0.5px] border-blue-100 flex items-center justify-center cursor-pointer transition-colors ${isEntrance ? 'bg-orange-50/50' : 'hover:bg-blue-50/50'}`}
       >
@@ -362,7 +358,7 @@ function GridCell({ type, slotId, data, entranceSide, onDrop, onSetEntrance, onE
         <span className={`text-[7px] font-serif font-black uppercase tracking-widest z-10 ${isEntrance ? 'text-orange-600' : 'text-blue-200'}`}>
           {isEntrance ? "Entry" : "Walkway"}
         </span>
-      </div>
+      </button>
     );
   }
 
@@ -371,7 +367,8 @@ function GridCell({ type, slotId, data, entranceSide, onDrop, onSetEntrance, onE
   const roomName = roomConfig ? roomConfig.name : "Modular Slot";
 
   return (
-    <div ref={drop} onClick={() => data && onEdit(slotId, data)} className={`w-full h-full p-1 cursor-pointer transition-transform ${isOver ? 'scale-95' : ''}`}>
+    <button type="button" ref={drop} aria-label={data ? `Edit ${data.room_number}, ${roomName}` : `Empty slot ${slotId}`}
+      aria-disabled={!data} tabIndex={data ? 0 : -1} onClick={() => data && onEdit(slotId, data)} className={`w-full h-full p-1 cursor-pointer transition-transform ${isOver ? 'scale-95' : ''}`}>
       <div className={`w-full h-full border-[1.5px] border-blue-900 flex flex-col ${data ? 'bg-white shadow-sm' : 'bg-transparent border-dashed border-blue-200'}`}>
         {data && IconComponent ? (
           <>
@@ -389,7 +386,7 @@ function GridCell({ type, slotId, data, entranceSide, onDrop, onSetEntrance, onE
           </div>
         )}
       </div>
-    </div>
+    </button>
   );
 }
 

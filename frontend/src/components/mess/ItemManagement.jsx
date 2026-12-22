@@ -46,6 +46,8 @@ const ItemManagement = () => {
   const [editingItem, setEditingItem] = useState(null);
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
+  const [savingItem, setSavingItem] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
   const [importingItems, setImportingItems] = useState(false);
   const fileInputRef = useRef(null);
   
@@ -73,10 +75,6 @@ const ItemManagement = () => {
 
   useEffect(() => {
     fetchData();
-    const link = document.createElement('link');
-    link.href = 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap';
-    link.rel = 'stylesheet';
-    document.head.appendChild(link);
   }, [fetchData]);
 
   const triggerItemImport = () => fileInputRef.current?.click();
@@ -163,6 +161,8 @@ const ItemManagement = () => {
   };
 
   const handleSaveItem = async (values) => {
+    if (savingItem) return;
+    setSavingItem(true);
     try {
       if (editingItem) {
         await messAPI.updateItem(editingItem.id, {
@@ -176,8 +176,36 @@ const ItemManagement = () => {
         message.success('New item added');
       }
       setModalVisible(false);
+      setEditingItem(null);
+      form.resetFields();
       fetchData();
-    } catch (e) { message.error("Save failed"); }
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Save failed');
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
+  const handleSaveCategory = async (values) => {
+    if (savingCategory) return;
+    setSavingCategory(true);
+    try {
+      if (editingCategory) {
+        await messAPI.updateItemCategory(editingCategory.id, values);
+        message.success('Category updated');
+      } else {
+        await messAPI.createItemCategory(values);
+        message.success('Category created');
+      }
+      setCategoryModalVisible(false);
+      setEditingCategory(null);
+      categoryForm.resetFields();
+      fetchData();
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Failed to save category');
+    } finally {
+      setSavingCategory(false);
+    }
   };
 
   const itemColumns = [
@@ -218,7 +246,7 @@ const ItemManagement = () => {
     { title: 'Category', dataIndex: 'name', render: t => <span style={{ fontWeight: 600 }}>{t}</span> },
     { title: 'Description', dataIndex: 'description', render: d => <span style={{ color: T.inkMid }}>{d || '-'}</span> },
     {
-        title: '',
+        title: 'Actions',
         align: 'right',
         render: (_, record) => (
           <Space>
@@ -236,7 +264,7 @@ const ItemManagement = () => {
         <InventoryPageHeader title="Items" description="Manage shared item names, categories, and units.">
             <input ref={fileInputRef} type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={handleItemImportChange} />
             <Button permissionAction="create" onClick={triggerItemImport} loading={importingItems}>
-              {importingItems ? 'Importing...' : 'Import Excel'}
+              {importingItems ? 'Importing…' : 'Import Excel'}
             </Button>
             <Button onClick={() => downloadItemBulkImportTemplate()}>
               Download Template
@@ -257,13 +285,13 @@ const ItemManagement = () => {
             <Segmented aria-label="Items and categories" value={activeTab} onChange={setActiveTab} options={[
               { label: 'Items', value: 'items' }, { label: 'Categories', value: 'categories' },
             ]} />
-            <Input className="inventory-search" aria-label="Search items or categories" placeholder="Search items or categories..."
+            <Input className="inventory-search" aria-label="Search items or categories" placeholder="Search items or categories…"
               value={searchText} onChange={e => setSearchText(e.target.value)} allowClear />
           </div>
 
             <Table
               columns={activeTab === 'items' ? itemColumns : categoryColumns}
-              dataSource={(activeTab === 'items' ? items : categories).filter(i => i.name.toLowerCase().includes(searchText.toLowerCase()))}
+              dataSource={(activeTab === 'items' ? items : categories).filter(i => String(i.name || '').toLowerCase().includes(searchText.toLowerCase()))}
               rowKey="id"
               loading={loading}
               pagination={{ defaultPageSize: 10, showSizeChanger: true }}
@@ -283,7 +311,8 @@ const ItemManagement = () => {
             </div>
           }
           open={modalVisible}
-          onCancel={() => setModalVisible(false)}
+          confirmLoading={savingItem}
+          onCancel={() => { if (!savingItem) { setModalVisible(false); setEditingItem(null); form.resetFields(); } }}
           onOk={() => form.submit()}
           width={500}
         >
@@ -304,7 +333,7 @@ const ItemManagement = () => {
               </Col>
             </Row>
             <Form.Item name="description" label={<FieldLabel>Description</FieldLabel>}>
-              <Input.TextArea rows={3} placeholder="Storage requirements or instructions..." />
+              <Input.TextArea rows={3} placeholder="Storage requirements or instructions…" />
             </Form.Item>
           </Form>
         </SidePanel>
@@ -312,12 +341,13 @@ const ItemManagement = () => {
         {/* Category Modal */}
         <SidePanel
           className="pm-modal"
-          title="Configure Category" 
-          open={categoryModalVisible} 
-          onCancel={() => setCategoryModalVisible(false)} 
+          title={editingCategory ? 'Edit Category' : 'New Category'}
+          open={categoryModalVisible}
+          confirmLoading={savingCategory}
+          onCancel={() => { if (!savingCategory) { setCategoryModalVisible(false); setEditingCategory(null); categoryForm.resetFields(); } }}
           onOk={() => categoryForm.submit()}
         >
-          <Form form={categoryForm} layout="vertical" onFinish={(v) => messAPI.createItemCategory(v).then(fetchData).then(() => setCategoryModalVisible(false))} className="pm-form-input">
+          <Form form={categoryForm} layout="vertical" onFinish={handleSaveCategory} className="pm-form-input">
             <Form.Item name="name" label={<FieldLabel>Category Name</FieldLabel>} rules={[{required: true}]}><Input placeholder="e.g., Dairy" /></Form.Item>
             <Form.Item name="description" label={<FieldLabel>Description</FieldLabel>}><Input.TextArea rows={3} /></Form.Item>
           </Form>

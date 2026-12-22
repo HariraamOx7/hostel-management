@@ -56,15 +56,24 @@ export function QuickApprove({row,refresh}) {
   const {user}=useAuth();
   const permissionScreen=user?.role==='tutor'?'tutor-portal':'exit-approvals';
   if (!quickEligible(row))return null;
-  return <Button style={{flexGrow:1,flexBasis:110,paddingHorizontal:8}} permissionScreen={permissionScreen} permissionAction="approve" loading={busy} accessibilityLabel={'Approve request for '+row.name} onPress={async()=>{
-    if(busy)return;
+  return <Button style={{flexGrow:1,flexBasis:110,paddingHorizontal:8}} permissionScreen={permissionScreen} permissionAction="approve" loading={busy} accessibilityLabel={'Approve request for '+row.name} onPress={() => {
+    if (busy) return;
+    AppAlert.alert('Approve request for ' + row.name + '?', row.items.map(item => item.title).join(', '), [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Approve', onPress: approve },
+    ]);
+  }}>Approve</Button>;
+
+  async function approve() {
     setBusy(true);
     try {
       await api.post(approvalPath+'/'+row.id+'/decision',{action:'Approved',selected:row.items.map(item=>item.title),note:'',revision:row.revision});
       showNotice('Request approved');
     } catch(error) {showNotice('Could not approve',errorMessage(error));}
-    finally {await refresh();setBusy(false);}
-  }}>Approve</Button>;
+    finally {
+      try { await refresh(); } finally { setBusy(false); }
+    }
+  }
 }
 
 export function ExitApprovalsList({navigation,initialStudentId,warden=false}){
@@ -139,7 +148,7 @@ export function ExitApprovalDetail({route,navigation}){
       await api.post(approvalPath+'/'+row.id+'/decision',{selected:targets,action,note:remarks,revision:row.revision});
       setSelected(null);toggle(false);setSaved(true);
       await state.refresh();showNotice('Decision saved');return true;
-    }catch(error){setDecisionError(errorMessage(error));showNotice('Could not save decision',errorMessage(error));await state.refresh();}
+    }catch(error){setDecisionError(errorMessage(error));await state.refresh();}
     finally{setBusy(false);}
   }
   const warden=state.data?.role==='Warden';

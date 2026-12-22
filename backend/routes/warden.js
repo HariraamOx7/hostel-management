@@ -17,7 +17,7 @@ import {
   // Additional Collections
   createAdditionalCollection, getAdditionalCollections, updateAttendance,
   // Mess Bills
-  generateMessBills, getMessBills, updateMessBillStatus,
+  previewMessBills, generateMessBills, getMessBills, updateMessBillStatus,
   // Others
   getRoomOccupants, bulkMonthEndMandays, getLatestDailyRate,
   // Room Type Management
@@ -115,6 +115,7 @@ router.post('/additional-collections', createAdditionalCollection);
 router.get('/additional-collections', getAdditionalCollections);
 
 /* ---------- MESS BILLS ---------- */
+router.get('/mess-bills/preview', previewMessBills);
 router.post('/mess-bills/generate', generateMessBills);
 router.get('/mess-bills', getMessBills);
 router.put('/mess-bills/:id/status', updateMessBillStatus);

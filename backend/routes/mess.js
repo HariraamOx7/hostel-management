@@ -149,6 +149,7 @@ import {
 
   getStudents,
   recordStaffRecordedSpecialFoodConsumption,
+  previewMessBills,
   generateMessBills,
   createBedFee,
   getStudentBedFees,
@@ -307,6 +308,7 @@ router.post('/consumption/return', authorize(['mess', 'admin']), recordItemRetur
 router.post('/daily-rate/save', authorize(['mess', 'admin']), saveDailyRate);
 router.get('/daily-charges/calculate', authorize(['mess', 'admin']), calculateAndApplyDailyMessCharges);
 router.post('/daily-charges/calculate', authorize(['mess', 'admin']), calculateAndApplyDailyMessCharges);
+router.get('/mess-bills/preview', authorize(['mess', 'admin']), previewMessBills);
 router.post('/generate-mess-bills', authorize(['mess', 'admin']), generateMessBills);
 
 /* ---------- STORE MANAGEMENT ---------- */

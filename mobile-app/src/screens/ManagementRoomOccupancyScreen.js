@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import TextInput from '../components/common/Input';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api from '../api/api';
 import Button from '../components/common/Button';

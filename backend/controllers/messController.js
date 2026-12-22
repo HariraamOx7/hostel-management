@@ -6582,6 +6582,124 @@ export { recordStaffRecordedSpecialFoodConsumption } from './specialMealControll
 // import moment from 'moment';
 
 /**
+ * Read-only server-calculated preview for monthly mess bills.
+ * Reuses the exact scope, policy, and report calculation used by generateMessBills without writing rows or sending mail.
+ */
+export const previewMessBills = async (req, res) => {
+  try {
+    const rawMonth = req.query?.month ?? req.body?.month;
+    const rawYear = req.query?.year ?? req.body?.year;
+    const college = req.query?.college ?? req.body?.college;
+    const month = Number(rawMonth);
+    const year = Number(rawYear);
+    if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 2000 || year > 2100) {
+      return res.status(400).json({ success: false, message: 'Provide a valid billing month and year.' });
+    }
+    const { start: billingDate } = billingMonth(month, year);
+    const ctx = await messInventoryContext(req);
+    const policy = ctx.inventory_id
+      ? await inventoryPolicy(ctx.inventory_id, billingDate)
+      : await hostelPolicy(ctx.primary_hostel_id, billingDate);
+    const hostelIds = ctx.hostel_ids.filter(id => policy.hostel_ids.includes(id));
+    if (!hostelIds.length) {
+      return res.status(409).json({ success: false, message: 'No member hostel is available for the billing period.' });
+    }
+    const hostelMap = new Map((ctx.hostels || []).map(h => [Number(h.id), h.name]));
+    const hostelNames = hostelIds.map(id => hostelMap.get(Number(id)) || `Hostel #${id}`);
+    const scopeLabel = ctx.inventory?.name
+      ? `${ctx.inventory.name} (${hostelNames.join(', ')})`
+      : hostelNames.join(', ');
+
+    for (const hid of hostelIds) {
+      const historical = await getHistoricalBilling(hid, month, year);
+      if (historical) {
+        const rows = (historical.rows || []).filter(row => !college || college === 'all' || row.college === college);
+        const grandTotal = rows.reduce((sum, row) => sum + Number(row.finalAmount || 0), 0);
+        return res.json({
+          success: true,
+          data: {
+            period: { month, year },
+            hostels: hostelNames,
+            scopeLabel,
+            historicalImport: true,
+            legacyConflict: false,
+            dailyRate: Number(historical.daily?.dailyRate || 0),
+            studentCount: rows.length,
+            newBillsCount: 0,
+            existingBillsCount: rows.length,
+            grandTotal,
+            newBillsAmount: 0,
+            basis: 'Historical imported bills (locked)'
+          }
+        });
+      }
+    }
+
+    let dailyRate = 0;
+    let studentCount = 0;
+    let newBillsCount = 0;
+    let existingBillsCount = 0;
+    let grandTotal = 0;
+    let newBillsAmount = 0;
+    let legacyConflict = false;
+    let basis = 'Calculated server preview';
+
+    for (const hid of hostelIds) {
+      const snapshotCount = await MessBillingSnapshot.count({ where: { hostel_id: hid, month, year } });
+      const existingBills = await MessBill.findAll({
+        where: { hostel_id: hid, month, year },
+        attributes: ['student_id'],
+        raw: true
+      });
+      if (!snapshotCount && existingBills.length > 0) legacyConflict = true;
+      const existingIds = new Set(existingBills.map(bill => String(bill.student_id)));
+
+      const allReport = await buildMonthlyMessReport(hid, month, year, null);
+      if (!allReport.data.length) continue;
+      if (allReport.workbookStatement) basis = 'Workbook statement';
+      else if (allReport.calculation?.finalized || allReport.calculation?.legacyFinalized) basis = 'Finalized bills';
+
+      dailyRate = Number(allReport.calculation?.dailyRate || 0);
+      const rows = allReport.data.filter(row => !college || college === 'all' || row.college === college);
+      for (const row of rows) {
+        const amount = Number(row.finalAmount || 0);
+        studentCount += 1;
+        grandTotal += amount;
+        if (existingIds.has(String(row.studentId))) {
+          existingBillsCount += 1;
+        } else {
+          newBillsCount += 1;
+          newBillsAmount += amount;
+        }
+      }
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        period: { month, year },
+        hostels: hostelNames,
+        scopeLabel,
+        historicalImport: false,
+        legacyConflict,
+        dailyRate,
+        studentCount,
+        newBillsCount: legacyConflict ? 0 : newBillsCount,
+        existingBillsCount,
+        grandTotal,
+        newBillsAmount: legacyConflict ? 0 : newBillsAmount,
+        basis
+      }
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.status ? error.message : 'Unable to calculate billing preview.'
+    });
+  }
+};
+
+/**
  * Generate and store consolidated MessBill records for a month and notify students
  */
 export const generateMessBills = async (req, res) => {

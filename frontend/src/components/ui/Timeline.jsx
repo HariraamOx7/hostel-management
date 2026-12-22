@@ -8,10 +8,10 @@ const states = { done: 'Completed', open: 'In progress', late: 'Late' };
 
 export default function Timeline({ label = 'Timeline', steps, formatTime = defaultTime, formatDay = defaultDay }) {
   return <ol className="ui-pass-times" role="list" aria-label={label}>
-    {steps.map(({ label, at, state = 'idle', fallback = '—', note }) => (
-      <li key={label} className={`is-${state}`}>
+    {steps.map(({ id, label, at, state = 'idle', fallback = '—', note }, index) => (
+      <li key={id ?? `${label}-${index}`} className={`is-${state}`}>
         <span className="t-label">{label}</span>
-        {at ? <>
+        {at != null && Number.isFinite(new Date(at).getTime()) ? <>
           <strong>{formatTime(at)}</strong>
           <span className="ui-step-day">{formatDay(at)}</span>
         </> : <strong className="ui-step-empty">{fallback}</strong>}

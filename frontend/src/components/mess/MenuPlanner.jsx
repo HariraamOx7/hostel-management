@@ -1,5 +1,6 @@
+import Alert from '../common/WorkspaceAlert';
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
-import { PermissionPopconfirm as Popconfirm } from '../common/PermissionControls';
+import { PermissionButton, PermissionPopconfirm as Popconfirm } from '../common/PermissionControls';
 import { Calendar, DatePicker } from '../common/MomentPickers';
 import React, { useState, useEffect } from 'react';
 import { Card, Badge, Button, Modal, Form, Select, InputNumber, Typography, Space, List, Tag, Row, Col, Tooltip, Spin, Divider, ConfigProvider, Skeleton } from 'antd';
@@ -31,7 +32,11 @@ const MenuPlanner = () => {
   const [currentMonth, setCurrentMonth] = useState(moment());
   const [dailySchedules, setDailySchedules] = useState({});
   const [allSchedulesModalVisible, setAllSchedulesModalVisible] = useState(false);
-  const [schedulesForDate, setSchedulesForDate] = useState([]);
+  const schedulesForDate = dailySchedules[selectedDate?.format('YYYY-MM-DD')] || [];
+  const [failure, setFailure] = useState('');
+  const [updating, setUpdating] = useState(false);
+  const requestId = React.useRef(0);
+  const inFlight = React.useRef(false);
 
   const { triggerStockRefresh } = useStockContext();
 
@@ -40,6 +45,7 @@ const MenuPlanner = () => {
   }, [currentMonth]);
 
   const fetchInitialData = async () => {
+    const request = ++requestId.current;
     setLoading(true);
     try {
       const startDate = moment(currentMonth).startOf('month').format('YYYY-MM-DD');
@@ -50,6 +56,7 @@ const MenuPlanner = () => {
         messAPI.getMenuSchedule({ start_date: startDate, end_date: endDate })
       ]);
 
+      if (request !== requestId.current) return;
       setMenus(menuRes.data.data || []);
       const scheduleData = scheduleRes.data.data || [];
       
@@ -61,12 +68,36 @@ const MenuPlanner = () => {
       }, {});
       
       setDailySchedules(grouped);
-    } catch (error) {
-      message.error('Failed to load planner data');
+      setSelectedSchedule(previous => previous && scheduleData.find(row => row.id === previous.id));
+      setFailure('');
+    } catch {
+      if (request === requestId.current) setFailure('Could not refresh the schedule.');
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
   };
+
+  const changeSchedule = async (schedule, serve) => {
+    if (inFlight.current || failure || loading) return;
+    inFlight.current = true;
+    setUpdating(true);
+    try {
+      if (serve) await messAPI.serveMenu(schedule.id);
+      else await messAPI.deleteMenuSchedule(schedule.id);
+      setMenuScheduleDetailsVisible(false);
+      message.success(serve ? 'Meal marked as served' : 'Schedule removed');
+      await fetchInitialData();
+      if (serve) triggerStockRefresh();
+    } catch {
+      setFailure('Change unconfirmed. Refresh the schedule before retrying.');
+    } finally {
+      inFlight.current = false;
+      setUpdating(false);
+    }
+  };
+
+  const recovery = failure && <Alert type="error" title={failure} showIcon
+    action={<Button loading={loading} onClick={fetchInitialData}>Refresh schedule</Button>} />;
 
   const getMealColor = (mealType) => {
     const colors = { breakfast: '#3b82f6', lunch: '#10b981', dinner: '#8b5cf6', snacks: '#f59e0b' };
@@ -121,7 +152,6 @@ const MenuPlanner = () => {
     const existing = dailySchedules[dateStr] || [];
     
     if (existing.length > 0) {
-      setSchedulesForDate(existing);
       setSelectedDate(date);
       setAllSchedulesModalVisible(true);
     } else {
@@ -187,6 +217,7 @@ const MenuPlanner = () => {
 
         {/* Calendar Card */}
         <Card className="border-none shadow-sm rounded-surface overflow-hidden" styles={{ body: { padding: '24px' } }}>
+          {!allSchedulesModalVisible && !menuScheduleDetailsVisible && recovery}
           {loading ? (
             <div className="p-20 text-center"><Skeleton active paragraph={{ rows: 10 }} /></div>
           ) : (
@@ -243,6 +274,7 @@ const MenuPlanner = () => {
           footer={<Button onClick={() => openScheduleModal(selectedDate)} type="primary" icon={<Plus size={14}/>}>Add Another Meal</Button>}
           width={700}
         >
+          {!menuScheduleDetailsVisible && recovery}
           <List
             className="mt-4"
             dataSource={schedulesForDate}
@@ -251,7 +283,7 @@ const MenuPlanner = () => {
                 className="bg-slate-50 mb-3 p-4 rounded-control border border-slate-100 flex flex-col items-start gap-3"
                 actions={[
                   <Button icon={<Eye size={14}/>} onClick={() => { setSelectedSchedule(s); setMenuScheduleDetailsVisible(true); }}>Details</Button>,
-                  <Popconfirm permissionAction="delete" title="Remove schedule?" onConfirm={() => messAPI.deleteMenuSchedule(s.id).then(fetchInitialData)}>
+                  <Popconfirm permissionScreen="menu-schedule" permissionAction="delete" title="Remove schedule?" disabled={updating || loading || !!failure} onConfirm={() => changeSchedule(s, false)}>
                     <Button danger icon={<Trash2 size={14}/>} ghost />
                   </Popconfirm>
                 ]}
@@ -279,18 +311,19 @@ const MenuPlanner = () => {
           footer={null}
           width={600}
         >
+          {recovery}
           {selectedSchedule && (
             <div className="space-y-6">
               <Row gutter={16}>
                 <Col span={12}>
                   <div className="bg-slate-50 p-4 rounded-control border border-slate-100">
-                    <Text className="text-slate-400 text-[10px] uppercase font-bold block mb-1">Total Budget</Text>
+                    <Text className="text-slate-600 text-xs uppercase font-bold block mb-1">Total Budget</Text>
                     <Text className="text-xl font-bold text-slate-800">₹{parseFloat(selectedSchedule.total_cost || 0).toFixed(2)}</Text>
                   </div>
                 </Col>
                 <Col span={12}>
                   <div className="bg-blue-50 p-4 rounded-control border border-blue-100">
-                    <Text className="text-blue-400 text-[10px] uppercase font-bold block mb-1">Cost Per Plate</Text>
+                    <Text className="text-blue-700 text-xs uppercase font-bold block mb-1">Cost Per Plate</Text>
                     <Text className="text-xl font-bold text-blue-700">₹{parseFloat(selectedSchedule.cost_per_serving || 0).toFixed(2)}</Text>
                   </div>
                 </Col>
@@ -310,23 +343,16 @@ const MenuPlanner = () => {
               </div>
 
               {selectedSchedule.status === 'scheduled' && (
-                <Button 
-                  type="primary" 
-                  block 
-                  size="large" 
+                <PermissionButton permissionScreen="menu-schedule" permissionAction="edit"
+                  type="primary" block size="large"
                   icon={<CheckCircle2 size={18}/>}
                   className="bg-emerald-600 hover:bg-emerald-700 border-none h-12 flex items-center justify-center gap-2 shadow-lg shadow-emerald-100"
-                  onClick={() => {
-                    messAPI.serveMenu(selectedSchedule.id).then(() => {
-                      message.success('Meal marked as served');
-                      setMenuScheduleDetailsVisible(false);
-                      fetchInitialData();
-                      triggerStockRefresh();
-                    });
-                  }}
+                  loading={updating}
+                  disabled={loading || !!failure}
+                  onClick={() => changeSchedule(selectedSchedule, true)}
                 >
                   Mark as Served & Record Consumption
-                </Button>
+                </PermissionButton>
               )}
             </div>
           )}

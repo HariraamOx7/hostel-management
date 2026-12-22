@@ -1,5 +1,5 @@
 import React, { useEffect, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './ReferenceDesign';
@@ -41,14 +41,6 @@ export default function AppNotice() {
     </View>
   );
 
-  if (Platform.OS === 'android') {
-    return (
-      <Modal transparent statusBarTranslucent navigationBarTranslucent onRequestClose={dismissNotice}>
-        <Pressable accessible={false} onPress={dismissNotice} style={StyleSheet.absoluteFillObject} />
-        {content}
-      </Modal>
-    );
-  }
   if (Platform.OS === 'ios') return <FullWindowOverlay>{content}</FullWindowOverlay>;
   return content;
 }

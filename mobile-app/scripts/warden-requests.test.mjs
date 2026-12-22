@@ -54,6 +54,22 @@ test('trip cards show departure and return across an IST year boundary',()=>{
   assert.match(times[1],/Return.*2027.*1:15/);
 });
 
+test('trip card formats local, UTC and offset dates consistently without inventing absent times', () => {
+  const { tripFacts } = load('components/warden/WardenRequestCard');
+  const departure = depart => tripFacts({ depart })[0].value;
+  assert.equal(departure('2026-12-31T23:45'), departure('2026-12-31T18:15:00Z'));
+  assert.equal(departure('2026-12-31T23:45+05:30'), departure('2026-12-31T18:15:00Z'));
+  assert.equal(departure('malformed'), 'Not recorded');
+});
+
+test('Timeline tripTime handles naive, UTC, offset and malformed timestamps safely', () => {
+  const { tripTime, ist } = load('components/common/Timeline');
+  assert.equal(tripTime('2026-12-31T23:45'), tripTime('2026-12-31T18:15:00Z'));
+  assert.equal(tripTime('2026-12-31T23:45+05:30'), tripTime('2026-12-31T18:15:00Z'));
+  assert.equal(tripTime('not-a-date'), 'Not recorded');
+  assert.equal(ist(null), 'Not recorded');
+});
+
 test('queue filters and status text retain accessible contrast',()=>{
   const luminance=hex=>{
     const rgb=hex.slice(1).match(/../g).map(pair=>parseInt(pair,16)/255)

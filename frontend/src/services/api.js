@@ -377,6 +377,7 @@ export const wardenAPI = {
   createAdditionalCollection: (data) => api.post('/warden/additional-collections', data),
   getAdditionalCollections: () => api.get('/warden/additional-collections'),
 
+  previewMessBills: (params) => api.get('/warden/mess-bills/preview', { params }),
   generateMessBills: (data) => api.post('/warden/mess-bills/generate', data),
   getMessBills: (params) => api.get('/warden/mess-bills', { params }),
   updateMessBillStatus: (id, data) => api.put(`/warden/mess-bills/${id}/status`, data),
@@ -633,6 +634,7 @@ export const messAPI = {
   // getStudents: () => api.get('/mess/students'), // Endpoint to fetch students for dropdown
 
   recordStaffRecordedSpecialFoodConsumption: (data) => api.post('/mess/student-special-consumption-staff', data),
+  previewMessBills: (params) => api.get('/mess/mess-bills/preview', { params }),
   generateMessBills: (data, config) => api.post('/mess/generate-mess-bills', data, config),
   createBedFee: (data) => api.post('/mess/bed-fees', data),
   getAllBedFees: (params) => api.get('/bed-fees', { params }),

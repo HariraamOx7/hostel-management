@@ -66,5 +66,8 @@ it('keeps a failed save open and lets the administrator discard the draft', asyn
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   fireEvent.click(button('Cancel', within(screen.getByRole('dialog'))));
   fireEvent.click(button('Discard Changes'));
+  expect(button('Review & Save')).toBeEnabled();
+  await waitFor(() => expect(button('Discard')).toBeEnabled());
+  fireEvent.click(button('Discard'));
   expect(button('Review & Save')).toBeDisabled();
 }, 60000);

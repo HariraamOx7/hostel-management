@@ -567,7 +567,18 @@
 
 .ui-decision-actions { justify-content: flex-end; }
 .ui-decision-actions > :first-child.ant-btn-dangerous { margin-inline-end: auto; }
-.ui-decision-actions .ant-btn { min-height: 40px; }
+.ui-decision-actions .ant-btn { min-height: 44px; }
+.ui-decision-actions .ant-btn.ant-btn-dangerous:not(:disabled) {
+  color: var(--c-danger);
+  border-color: currentColor;
+}
+.ui-decision-actions .ant-btn.ant-btn-dangerous:not(:disabled):hover {
+  background: var(--c-danger-bg);
+}
+.ui-decision-actions .ant-btn:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 3px;
+}
 
 .ui-decision-list, .ui-stepper { padding: 0; margin: 0; list-style: none; }
 .ui-decision-list { display: grid; gap: var(--space-8); }

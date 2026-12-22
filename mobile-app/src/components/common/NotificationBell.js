@@ -72,6 +72,7 @@ export function AccountNotifications({ userId, inline=false }) {
   const navigation=useNavigation();
   const {user}=useAuth();
   const [filter,setFilter]=useState('all');
+  const listOffset = useRef(0);
   const focused = useIsFocused();
   const [appState, setAppState] = useState(AppState.currentState || 'active');
   const [open, setOpen] = useState(false);
@@ -323,9 +324,9 @@ export function AccountNotifications({ userId, inline=false }) {
             )}
           </View>
 
-          {!selected&&<Segments value={filter} onChange={setFilter} items={[['all','All'],['unread','Unread']]}/>}
+          {!selected&&<Segments value={filter} onChange={next => { if (next !== filter) listOffset.current = 0; setFilter(next); }} items={[['all','All'],['unread','Unread']]}/>}
           {selected ? (
-            <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
+            <ScrollView key="detail" style={styles.flex} contentContainerStyle={styles.content}>
               {(offline || selectedFromCache) && (
                 <StatusBanner
                   title="Saved notification"
@@ -346,6 +347,10 @@ export function AccountNotifications({ userId, inline=false }) {
             </ScrollView>
           ) : (
             <ScrollView
+              key={filter}
+              contentOffset={{ x: 0, y: listOffset.current }}
+              onScroll={event => { listOffset.current = Math.max(0, event.nativeEvent.contentOffset.y); }}
+              scrollEventThrottle={64}
               style={styles.flex}
               contentContainerStyle={styles.content}
               refreshControl={(
@@ -384,12 +389,10 @@ export function AccountNotifications({ userId, inline=false }) {
                     <Bell size={28} color={colors.mutedText} />
                   </View>
                   <Text style={styles.emptyTitle}>
-                    {offline ? 'No saved notifications' : 'No notifications yet'}
+                    {filter === 'unread' ? (items.length < total ? 'No unread notifications in this page' : 'No unread notifications') : offline ? 'No saved notifications' : 'No notifications yet'}
                   </Text>
                   <Text style={styles.emptySubtitle}>
-                    {offline
-                      ? 'Connect to the internet to receive new notifications.'
-                      : 'Updates about mess bills, dining, exits and campus notices will appear here.'}
+                    {offline && 'Connect to check for new notifications.'}
                   </Text>
                 </View>
               ) : (
@@ -415,7 +418,7 @@ export function AccountNotifications({ userId, inline=false }) {
                           <TouchableOpacity
                             key={String(item.id)}
                             accessibilityRole="button"
-                            accessibilityLabel={`${isUnread ? 'Unread' : 'Read'} notification: ${item.title}`}
+                            accessibilityLabel={`${isUnread ? 'Unread' : 'Read'} notification, ${meta.category}, ${timeLabel}, ${item.title}`}
 
                             activeOpacity={0.7}
                             onPress={() => read(item)}

@@ -218,7 +218,7 @@ export function apiPermission(url, method = 'GET', role = '') {
     if (resource === 'sessions' || resource === 'students') return { any: ['mess-fees', 'staff-food-consumption', 'food-orders'].map(screen => ({ screen, action: 'view' })) };
     const screens = { menus: 'menu-templates', 'menu-schedule': 'menu-schedule', items: 'inventory', 'item-categories': 'inventory',
       stock: 'inventory', 'inventory-purchase': 'inventory', 'inventory-transactions': 'inventory', inventory: 'inventory',
-      consumption: 'consumption', 'daily-rate': 'mess-fees', 'daily-charges': 'mess-fees', 'generate-mess-bills': 'mess-fees',
+      consumption: 'consumption', 'daily-rate': 'mess-fees', 'daily-charges': 'mess-fees', 'mess-bills': 'mess-fees', 'generate-mess-bills': 'mess-fees',
       stores: 'stores', 'item-stores': 'stores', uoms: 'uoms', 'special-food-items': 'special-food-items',
       'food-orders': role === 'student' ? 'my-food' : 'food-orders',
       'daily-expenses': 'daily-expenses', 'expenses-types': 'daily-expenses', 'student-fees': 'mess-fees', 'bed-fees': 'mess-fees',

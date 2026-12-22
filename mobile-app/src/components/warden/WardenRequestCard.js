@@ -28,8 +28,8 @@ export default function WardenRequestCard({ reference, status, domain, name, met
       <View style={styles.who}>
         <View style={styles.avatar}><Text style={styles.initials}>{initials}</Text></View>
         <View style={styles.whoText}>
-          <Text numberOfLines={1} style={styles.name}>{name || 'Student'}</Text>
-          {!!meta && <Text numberOfLines={1} style={styles.meta}>{meta}</Text>}
+          <Text style={styles.name}>{name || 'Student'}</Text>
+          {!!meta && <Text style={styles.meta}>{meta}</Text>}
         </View>
         <StatusPill compact domain={domain} status={status}/>
       </View>
@@ -63,8 +63,19 @@ export default function WardenRequestCard({ reference, status, domain, name, met
   </Card>;
 }
 
-const ist=(time,options)=>new Date(time+'+05:30').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',...options});
-const when=time=>ist(time,{weekday:'short',day:'numeric',month:'short'})+', '+ist(time,{hour:'numeric',minute:'2-digit',hour12:true});
+function tripDate(time) {
+  if (!time) return null;
+  const local = typeof time === 'string' && /[T ]\d{2}:\d{2}/.test(time) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(time);
+  const date = new Date(local ? time + '+05:30' : time);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function when(time) {
+  return tripDate(time)?.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short',
+    hour: 'numeric', minute: '2-digit', hour12: true,
+  }) ?? 'Not recorded';
+}
 
 // Trip dates as card facts: one row each so departure and return line up and never wrap into each other.
 export const tripFacts=trip=>trip?.depart?[
@@ -75,11 +86,11 @@ export const tripFacts=trip=>trip?.depart?[
 export function TripPeriod({trip}) {
   return <View style={styles.period}>
     {[['Departure',trip.depart],['Return',trip.returnAt]].map(([label,time])=>{
-      const date=new Date(time+'+05:30');
-      const format=options=>date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',...options});
+      const date=tripDate(time);
+      const format=options=>date?.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',...options});
       return <View key={label} style={styles.date}>
-        <Text style={styles.caption}>{label} · IST</Text>
-        <Text style={styles.dateValue}>{format({day:'numeric',month:'short',year:'numeric'})}</Text>
+        <Text style={styles.caption}>{label} (IST)</Text>
+        <Text style={styles.dateValue}>{format({day:'numeric',month:'short',year:'numeric'}) ?? 'Not recorded'}</Text>
         <Text style={styles.time}>{format({hour:'numeric',minute:'2-digit',hour12:true})}</Text>
       </View>;
     })}

@@ -19,7 +19,7 @@ function TimedAlert({
   closable,
   onClose,
   onDismiss,
-  persistent = false,
+  persistent = Boolean(action),
   className = '',
   closeLabel = 'Dismiss notification',
   ...props

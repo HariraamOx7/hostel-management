@@ -12,6 +12,7 @@ const Layout = ({
   children,
   currentView,
   setCurrentView,
+  guardNavigation,
   workspace,
   workspaceHostelOptions,
   workspaceMessInventoryOptions,
@@ -67,7 +68,7 @@ const Layout = ({
         onMenuClick={() => setSidebarOpen(open => !open)} />
 
       <div className="flex flex-1">
-        <Sidebar workspace={workspace} workspaceScope={workspaceScope} currentView={currentView} setCurrentView={selectSidebarPage}
+        <Sidebar guardNavigation={guardNavigation} workspace={workspace} workspaceScope={workspaceScope} currentView={currentView} setCurrentView={selectSidebarPage}
           isOpen={sidebarOpen} setIsOpen={setSidebarOpen} isCollapsed={isCollapsed} onCollapse={toggleCollapsed} />
 
         <main id="workspace-main" tabIndex={-1} className="workspace-main flex-1 min-w-0 pt-16 min-h-screen">

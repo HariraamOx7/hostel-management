@@ -39,10 +39,10 @@ export default function MobileTabBar({ state, descriptors, navigation }) {
   const activeKey = state.routes[state.index]?.key;
 
   useEffect(() => {
-    if (fixedTabs || !activeKey) return;
+    if (keyboardShown || fixedTabs || !activeKey) return;
     const x = positions.current[activeKey];
     if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
-  }, [activeKey, fixedTabs]);
+  }, [activeKey, fixedTabs, keyboardShown, width]);
 
   if (keyboardShown) return null;
 
@@ -60,9 +60,8 @@ export default function MobileTabBar({ state, descriptors, navigation }) {
         accessibilityLabel={options.tabBarAccessibilityLabel ?? (typeof label === 'string' ? label : route.name)}
         testID={options.tabBarButtonTestID}
         onLayout={fixedTabs ? undefined : ({ nativeEvent }) => {
-          const previous = positions.current[route.key];
           positions.current[route.key] = nativeEvent.layout.x;
-          if (focused && previous !== nativeEvent.layout.x) {
+          if (focused) {
             scroll.current?.scrollTo({ x: Math.max(0, nativeEvent.layout.x - 16), animated: false });
           }
         }}

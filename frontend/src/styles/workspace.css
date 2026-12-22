@@ -359,10 +359,14 @@
 .workspace-nav-scroll .ant-menu-item { width: calc(100% - 24px); margin-inline: 12px; }
 .workspace-nav-scroll .ant-menu-item-selected { background: #ebf1fe; color: #2454ed; }
 :is(.workspace-sidebar:not(.is-collapsed), .workspace-mobile-navigation) .workspace-nav-scroll .ant-menu-item { height: auto; min-height: 42px; padding-block: 9px; line-height: 1.35; }
-.workspace-nav-scroll .ant-menu-title-content { font-size: 14px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+.workspace-nav-scroll .ant-menu-title-content { font-size: 14px; font-weight: 500; }
+:is(.workspace-sidebar:not(.is-collapsed), .workspace-mobile-navigation) .workspace-nav-scroll .ant-menu-title-content { white-space: normal; overflow-wrap: anywhere; }
 .workspace-nav-scroll .ant-empty-description { color: #64748b; }
 .is-collapsed .ant-menu-item-group-title { height: 12px; padding: 0; font-size: 0; }
-.workspace-sidebar.is-collapsed .workspace-nav-scroll .ant-menu-item { width: calc(100% - 16px); height: 36px; margin-inline: 8px; line-height: 36px; }
+.workspace-sidebar.is-collapsed .workspace-nav-scroll .ant-menu.ant-menu-inline-collapsed { width: 100%; }
+.workspace-sidebar.is-collapsed .workspace-nav-scroll .ant-menu-inline-collapsed .ant-menu-item { display: flex; align-items: center; justify-content: center; width: calc(100% - 16px); height: 36px; margin-inline: 8px; padding-inline: 0; line-height: 36px; }
+.workspace-sidebar.is-collapsed .workspace-nav-scroll .ant-menu-inline-collapsed .ant-menu-item .ant-menu-item-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; margin: 0; line-height: 1; }
+.workspace-sidebar.is-collapsed .workspace-nav-scroll .ant-menu-inline-collapsed .ant-menu-item .ant-menu-title-content { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; white-space: nowrap; clip-path: inset(50%); }
 .workspace-sidebar-footer { padding: 10px 12px 16px; }
 .workspace-sidebar-footer .ant-btn { justify-content: flex-start; color: #475569; font-size: 14px; font-weight: 600; }
 .workspace-sidebar-footer .ant-btn:hover { color: #1d4ed8 !important; background: #eff6ff !important; }

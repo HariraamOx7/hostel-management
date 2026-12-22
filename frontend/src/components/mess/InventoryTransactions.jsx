@@ -1,6 +1,6 @@
 import { DatePicker } from '../common/MomentPickers';
 // src/components/mess/InventoryTransactions.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, Table, Select, Button, Space, Tag, Spin } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
@@ -18,6 +18,7 @@ const InventoryTransactions = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   
+  const request = useRef(0);
   // Filter states
   const [filters, setFilters] = useState({
     transaction_type: 'purchase',
@@ -30,6 +31,7 @@ const InventoryTransactions = () => {
     fetchItems();
     fetchStores();
     fetchTransactions();
+    return () => { request.current++; };
   }, []);
 
   const fetchItems = async () => {
@@ -60,30 +62,35 @@ const InventoryTransactions = () => {
     }
   };
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = async (query = filters) => {
+    const id = ++request.current;
+    setError(null);
     setLoading(true);
     try {
       const params = {
-        transaction_type: filters.transaction_type,
-        ...(filters.item_id && { item_id: filters.item_id }),
-        ...(filters.store_id && { store_id: filters.store_id }),
-        ...(filters.dateRange && { 
-          from_date: filters.dateRange[0].format('YYYY-MM-DD'),
-          to_date: filters.dateRange[1].format('YYYY-MM-DD')
+        transaction_type: query.transaction_type,
+        ...(query.item_id && { item_id: query.item_id }),
+        ...(query.store_id && { store_id: query.store_id }),
+        ...(query.dateRange && {
+          from_date: query.dateRange[0].format('YYYY-MM-DD'),
+          to_date: query.dateRange[1].format('YYYY-MM-DD')
         })
       };
       
       const response = await messAPI.getInventoryTransactions(params);
+      if (id !== request.current) return;
       if (response.data.success) {
         setTransactions(response.data.data);
       } else {
-        setError('Failed to load transactions: ' + (response.data.message || 'Unknown error'));
+        setTransactions([]);
+        setError('Could not load transactions.');
       }
     } catch (error) {
-      console.error('Failed to fetch transactions:', error);
+      if (id !== request.current) return;
+      setTransactions([]);
       setError('Failed to load transactions. Please try again later.');
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   };
 
@@ -96,13 +103,14 @@ const InventoryTransactions = () => {
   };
 
   const handleReset = () => {
-    setFilters({
+    const defaults = {
       transaction_type: 'purchase',
       item_id: null,
       store_id: null,
       dateRange: null
-    });
-    fetchTransactions();
+    };
+    setFilters(defaults);
+    fetchTransactions(defaults);
   };
 
   const columns = [
@@ -171,7 +179,9 @@ const InventoryTransactions = () => {
     <Card title="Inventory Transactions" bordered={false}>
       {error && (
         <Alert
-          message="Error"
+          persistent
+          title="Transactions unavailable"
+          action={<Button onClick={handleSearch}>Retry</Button>}
           description={error}
           type="error"
           showIcon

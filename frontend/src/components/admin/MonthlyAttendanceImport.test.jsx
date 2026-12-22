@@ -8,7 +8,7 @@ import MonthlyAttendanceImport from './MonthlyAttendanceImport';
 const api=vi.hoisted(()=>({getHostels:vi.fn(),getMonthlyAttendanceRoster:vi.fn(),getMonthlyAttendanceImports:vi.fn(),
   previewMonthlyAttendance:vi.fn(),importMonthlyAttendance:vi.fn(),file:null}));
 vi.mock('../../services/api',()=>({adminAPI:api}));
-vi.mock('lucide-react',()=>({Download:()=>null,FileSpreadsheet:()=>null,Upload:()=>null,ChevronLeft:()=>null,ChevronRight:()=>null}));
+vi.mock('lucide-react',()=>({Info:()=>null,X:()=>null,Download:()=>null,FileSpreadsheet:()=>null,Upload:()=>null,ChevronLeft:()=>null,ChevronRight:()=>null}));
 vi.mock('antd',()=>{
   const Wrap=({children})=><div>{children}</div>;
   return {Card:Wrap,Space:Wrap,Typography:{Title:Wrap,Text:Wrap},message:{error:vi.fn(),info:vi.fn(),success:vi.fn()},

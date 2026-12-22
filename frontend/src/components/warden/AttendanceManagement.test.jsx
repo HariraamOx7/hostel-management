@@ -1,14 +1,14 @@
 import React from 'react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
-import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import AttendanceManagement from './AttendanceManagement';
-const api=vi.hoisted(()=>({getAttendanceRoster:vi.fn(),getAttendance:vi.fn(),bulkMarkAttendance:vi.fn(),message:{error:vi.fn(),success:vi.fn()}}));
+const api=vi.hoisted(()=>({confirm:vi.fn(),getAttendanceRoster:vi.fn(),getAttendance:vi.fn(),bulkMarkAttendance:vi.fn(),message:{error:vi.fn(),success:vi.fn()}}));
 vi.mock('../../context/AuthContext',()=>({useAuth:()=>({user:{hostel:{name:'Boys Hostel'}}})}));
 vi.mock('../../services/api',()=>({wardenAPI:api}));
 vi.mock('antd',async importOriginal=>{
  const { Radio } = await importOriginal();
  const Wrap=({children})=><div>{children}</div>;
- return {Radio,Modal:{}, Form:{}, message:{}, App:{useApp:()=>({message:api.message})},Card:Wrap,Tag:Wrap,Space:Wrap,Typography:{Title:Wrap,Text:Wrap,Paragraph:Wrap},
+ return {Radio,Modal:{}, Form:{}, message:{}, App:{useApp:()=>({message:api.message,modal:{confirm:api.confirm}})},Card:Wrap,Tag:Wrap,Space:Wrap,Typography:{Title:Wrap,Text:Wrap,Paragraph:Wrap},
  Alert:({title,message,description})=><div>{title||message}{description}</div>,
  Input:({prefix,allowClear,...props})=><input {...props}/>,
  DatePicker:({id,value})=><input id={id} value={value?.format('MMMM YYYY') || ''} readOnly />,
@@ -84,4 +84,19 @@ it('allows a searched student to be absent after selecting present all, then sav
  expect(screen.getByRole('radio',{name:'Absent for KUMAR'})).toBeChecked();
  fireEvent.click(screen.getByRole('button',{name:'Save attendance (2)'}));
  await waitFor(()=>expect(api.bulkMarkAttendance).toHaveBeenCalledExactlyOnceWith({date:expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),attendanceData:[{student_id:9,status:'P'},{student_id:10,status:'A'}]}));
+});
+
+it('keeps attendance when refresh is cancelled and only reloads after discard', async () => {
+  render(<AttendanceManagement />);
+  await screen.findByText('RANJITH');
+  fireEvent.click(screen.getByText('Present all'));
+  fireEvent.click(screen.getByText('Refresh'));
+  expect(api.confirm).toHaveBeenCalledWith(expect.objectContaining({ cancelText: 'Stay', okText: 'Discard' }));
+  expect(api.getAttendance).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Save attendance (1)')).toBeEnabled();
+  fireEvent.click(screen.getByText('Refresh'));
+  await act(async () => api.confirm.mock.calls[1][0].onOk());
+  expect(api.getAttendance).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Save attendance (0)')).toBeDisabled();
+  expect(api.bulkMarkAttendance).not.toHaveBeenCalled();
 });

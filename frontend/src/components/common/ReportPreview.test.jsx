@@ -77,3 +77,18 @@ it('offers one download menu and passes the active preview to the chosen format'
   expect(downloadReport).toHaveBeenCalledWith('pdf', { search: 'Rice', filters: { Cost: { min: '10' } },
     sort: { field: 'Cost', order: 'ascend' } });
 });
+
+it('blocks reversed dates and numeric limits and accepts equal bounds including zero', () => {
+  render(<ReportPreview rows={rows} title="Consumption" />);
+  const enter = (name, value) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
+  enter('Date from', '2026-10-09');
+  enter('Date to', '2026-10-06');
+  expect(screen.getByRole('alert')).toHaveTextContent('End date');
+  expect(screen.getByLabelText('Date from')).toHaveAttribute('aria-invalid', 'true');
+  enter('Date to', '2026-10-09');
+  enter('Cost min', '5');
+  enter('Cost max', '0');
+  expect(screen.getByRole('alert')).toHaveTextContent('Maximum');
+  enter('Cost min', '0');
+  expect(screen.queryByRole('alert')).toBeNull();
+});

@@ -230,13 +230,14 @@ const ItemPurchaseForm = () => {
       key: 'action',
       render: (_, record) => (
         <Popconfirm permissionAction="delete"
-          title="Are you sure you want to remove this item?"
+          title={`Remove ${items.find(item => item.id === record.item_id)?.name || 'this row'}?`}
           onConfirm={() => removeItemRow(record.key)}
           okText="Yes"
           cancelText="No"
         >
           <Button 
-            type="danger" 
+            danger
+            aria-label={`Remove ${items.find(item => item.id === record.item_id)?.name || 'purchase row'}`}
             icon={<DeleteOutlined />} 
             size="small"
           />

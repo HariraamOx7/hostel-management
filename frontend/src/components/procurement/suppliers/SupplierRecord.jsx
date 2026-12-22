@@ -62,7 +62,7 @@ export default function SupplierRecord({ supplierId, inventories = [] }) {
     {supplier.review_note && supplier.status !== 'active' && <Alert persistent type="warning" showIcon title={supplier.review_note} />}
 
     <Panel title={canActivate && !blockers.length ? 'Ready to activate' : 'Before this supplier can quote'}>
-      <ul className="supplier-checklist">
+      <ul id="supplier-activation-blockers" className="supplier-checklist">
         {supplier.checklist.map(item => <li key={item.key} className={item.ok ? 'ok' : 'todo'}>
           {item.ok ? <Check size={16} aria-label="Done" /> : <Circle size={16} aria-label="Not done" />}{item.label}
         </li>)}
@@ -70,6 +70,7 @@ export default function SupplierRecord({ supplierId, inventories = [] }) {
       <div className="supplier-actions" style={{ marginTop: 12 }}>
         {supplier.legacy && <Button type="primary" loading={busy} onClick={() => run(() => api.post('/procurement/suppliers', { supplier_id: supplier.supplier_id }))}>Create profile</Button>}
         {canActivate && <Button type="primary" loading={busy} disabled={blockers.length > 0}
+          aria-describedby={blockers.length > 0 ? 'supplier-activation-blockers' : undefined}
           onClick={() => run(() => post('activate'))}>{supplier.status === 'inactive' ? 'Reactivate supplier' : 'Activate supplier'}</Button>}
         {supplier.status === 'to_verify' && <Button onClick={() => setPanel('return')}>Return for changes</Button>}
         {supplier.status === 'active' && <Button danger onClick={() => setPanel('deactivate')}>Deactivate</Button>}
@@ -151,10 +152,14 @@ function AccountPanel({ open, supplierId, onClose, onDone }) {
   return <SidePanel open={open} title="Create supplier account" onClose={save.busy ? undefined : close} confirmLoading={save.busy}
     okText="Create account" okButtonProps={{ disabled: !email.trim() || password.length < 8 }}
     footer={result ? <Button type="primary" onClick={close}>Done</Button> : undefined}
-    onOk={() => save.run(async () => setResult((await api.post(`/procurement/suppliers/${supplierId}/accounts`, { email })).data.data), () => {})}>
+    onOk={() => save.run(async () => {
+      const { data } = await api.post(`/procurement/suppliers/${supplierId}/accounts`, { email: email.trim(), password });
+      setPassword('');
+      setResult(data.data);
+    }, () => {})}>
     {save.problem && <Alert persistent type="error" showIcon title={save.problem} />}
     {!result && <>
-      <p>Set a default password and give it to the supplier. The supplier signs in with its email and this password, and is then asked to set its own password.</p>
+      <p>The supplier must change the password at first sign-in.</p>
       <SupplierForm idPrefix="account" fields={[{ name: 'email', label: 'Supplier email address', inputMode: 'email' }]}
         values={{ email }} errors={save.errors} onChange={(_, value) => setEmail(value)} />
       <div className="supplier-field" style={{ marginTop: 14 }}>
@@ -183,32 +188,39 @@ function EditPanel({ open, supplier, id, onClose, onSaved }) {
 
 function SellerPanel({ open, supplierId, supplier, onClose, onLinked }) {
   const [candidates, setCandidates] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [choice, setChoice] = useState(null);
   const [same, setSame] = useState(false);
   const save = usePanelSave(onClose);
+  const loadCandidates = useCallback(() => {
+    setCandidates(null); setLoadError(''); setChoice(null); setSame(false);
+    api.get(`/procurement/suppliers/${supplierId}/seller-candidates`)
+      .then(response => setCandidates(response.data.data || []))
+      .catch(failure => { setLoadError(errorText(failure)); setCandidates([]); });
+  }, [supplierId]);
   useEffect(() => {
     if (!open) return undefined;
-    setCandidates(null); setChoice(null); setSame(false);
-    api.get(`/procurement/suppliers/${supplierId}/seller-candidates`).then(response => setCandidates(response.data.data)).catch(() => setCandidates([]));
+    loadCandidates();
     return undefined;
-  }, [open, supplierId]);
+  }, [open, loadCandidates]);
   const link = body => save.run(() => api.post(`/procurement/suppliers/${supplierId}/seller-link`, body), onLinked);
   return <SidePanel open={open} title="Link seller record" width={720} onClose={save.busy ? undefined : save.close} confirmLoading={save.busy}
     okText="Link seller" okButtonProps={{ disabled: !choice || !same }} onOk={() => link({ store_id: choice, confirmed: true })}
     footer={undefined}>
     {save.problem && <Alert persistent type="error" showIcon title={save.problem} />}
+    {loadError && <Alert persistent type="error" showIcon title={loadError} action={<Button onClick={loadCandidates}>Retry</Button>} />}
     <p>Compare this supplier with an existing seller record. Nothing is matched automatically.</p>
     <div className="supplier-compare">
       <FactList items={[{ label: 'This supplier', value: supplier.name }, { label: 'Phone', value: supplier.fields.contact_phone },
         { label: 'Address', value: [supplier.fields.address_line1, supplier.fields.city].filter(Boolean).join(', ') }]} />
     </div>
-    {!candidates && <Skeleton active />}
-    {candidates && !candidates.length && <p>No similar seller records found.</p>}
-    {candidates?.map(row => <div key={row.id} className={`supplier-candidate${choice === row.id ? ' selected' : ''}`}>
-      <label><input type="radio" name="seller" checked={choice === row.id} onChange={() => { setChoice(row.id); setSame(false); }} /> <strong>{row.name}</strong></label>
+    {!candidates && !loadError && <Skeleton active />}
+    {candidates && !loadError && !candidates.length && <p>No similar seller records found.</p>}
+    {!loadError && candidates?.map(row => <label key={row.id} className={`supplier-candidate${choice === row.id ? ' selected' : ''}`}>
+      <span><input type="radio" name="seller" checked={choice === row.id} onChange={() => { setChoice(row.id); setSame(false); }} /> <strong>{row.name}</strong></span>
       <span>{row.contact_number || 'No phone'}{row.same_phone ? ' · same phone number' : ''} · {row.address || 'No address'}</span>
       <span>{row.purchases} past purchase {row.purchases === 1 ? 'entry' : 'entries'}</span>
-    </div>)}
+    </label>)}
     {choice && <Checkbox checked={same} onChange={event => setSame(event.target.checked)}>These are the same business</Checkbox>}
     <div style={{ marginTop: 16 }}><Button disabled={save.busy} onClick={() => link({ create: true })}>None match — create a new seller record</Button></div>
   </SidePanel>;
@@ -221,10 +233,10 @@ function InventoryPanel({ open, supplier, supplierId, options, onClose, onSaved 
   return <SidePanel open={open} title="Assign inventories" onClose={save.busy ? undefined : save.close} confirmLoading={save.busy} okText="Save assignment"
     onOk={() => save.run(() => api.put(`/procurement/suppliers/${supplierId}/inventories`, { inventory_ids: ids }), onSaved)}>
     {save.problem && <Alert persistent type="error" showIcon title={save.problem} />}
-    <label htmlFor="supplier-inventories">Inventories this supplier can serve</label>
+    <label htmlFor="supplier-inventories" className="block mb-1.5 font-medium">Inventories this supplier can serve</label>
     <Select id="supplier-inventories" mode="multiple" style={{ width: '100%' }} value={ids} onChange={setIds} optionFilterProp="label"
       options={options.map(row => ({ value: row.id, label: row.name }))} />
-    <p>Removing an inventory takes effect on the supplier's next request.</p>
+    <p className="mt-2">Removing an inventory takes effect on the supplier's next request.</p>
   </SidePanel>;
 }
 

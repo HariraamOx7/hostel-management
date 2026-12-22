@@ -1,4 +1,4 @@
-import TouchableOpacity from '../../components/common/Touchable';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { withScreenPermission, usePermissions } from '../../auth/PermissionContext';
 import { Text } from "../../components/common/ReferenceDesign";
 import useForegroundScreen from '../../hooks/useForegroundScreen';
@@ -16,6 +16,7 @@ import { outpassAPI } from '../../api/api';
 const QRScannerScreen = ({ navigation, route }) => {
   const { can } = usePermissions();
   const isFocused = useForegroundScreen();
+  const insets = useSafeAreaInsets();
   const manualMode = Boolean(route?.params?.manual);
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
@@ -49,6 +50,8 @@ const QRScannerScreen = ({ navigation, route }) => {
       AppAlert.alert('Error', 'Please enter a verification token');
       return;
     }
+    if (isScanning.current) return;
+    isScanning.current = true;
     await processToken(manualToken.trim());
   };
 
@@ -93,7 +96,7 @@ const QRScannerScreen = ({ navigation, route }) => {
   if (!can('gate-scan', 'create')) return <Screen><Text style={{ padding: 24 }}>View-only access. Gate-pass scanning is disabled for your role.</Text></Screen>;
   if (!isFocused) return <View className="flex-1 bg-gray-50" />;
   if (manualMode) return <Screen className="flex-1 bg-background">
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}>
       <Card className="bg-white border border-gray-200 rounded-2xl p-5">
         <Text className="text-xl font-bold text-indigo-900 mb-2">Manual verification</Text>
         <Text className="text-sm text-gray-600 mb-5">Enter the student's gate-pass verification token.</Text>
@@ -118,7 +121,8 @@ const QRScannerScreen = ({ navigation, route }) => {
 
   if (!permission.granted) {
     return (
-      <View className="flex-1 justify-center items-center bg-gray-50 p-6">
+      <Screen>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingBottom: insets.bottom + 24 }}>
         <Text className="text-gray-700 text-center font-bold text-lg mb-4">
           Camera permission is required to scan QR codes
         </Text>
@@ -129,29 +133,9 @@ const QRScannerScreen = ({ navigation, route }) => {
           <Text className="text-white font-bold">Grant Permission</Text>
         </Button>
         
-        {/* Manual Fallback Form */}
-        <View className="w-full bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
-          <Text className="text-gray-900 font-bold text-base mb-2">Manual Code Verification</Text>
-          <Input
-            placeholder="Enter secure verification token..."
-            value={manualToken}
-            onChangeText={setManualToken}
-            className="border border-gray-200 rounded-xl p-3 mb-4 text-gray-800"
-            autoCapitalize="none"
-          />
-          <Button
-            onPress={handleManualSubmit}
-            disabled={submitting}
-            className="bg-indigo-600 p-4 rounded-xl items-center"
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={colors.card} />
-            ) : (
-              <Text className="text-white font-bold">Verify Code</Text>
-            )}
-          </Button>
-        </View>
-      </View>
+        <Button variant="secondary" onPress={() => navigation.setParams({ manual: true })}>Enter token</Button>
+        </ScrollView>
+      </Screen>
     );
   }
 
@@ -173,30 +157,9 @@ const QRScannerScreen = ({ navigation, route }) => {
         </Text>
       </View>
 
-      {/* Manual Code verification overlay at the bottom */}
-      <Card className="bg-white p-6 rounded-2xl absolute bottom-0 left-0 right-0">
-        <Text className="text-gray-800 font-bold text-base mb-2">Manual Token Fallback</Text>
-        <View className="flex-row space-x-2">
-          <Input
-            placeholder="Type verification token..."
-            value={manualToken}
-            onChangeText={setManualToken}
-            className="flex-1 border border-gray-200 rounded-xl p-3 text-gray-800 bg-gray-50"
-            autoCapitalize="none"
-          />
-          <Button
-            onPress={handleManualSubmit}
-            disabled={submitting}
-            className="bg-indigo-600 px-6 rounded-xl justify-center items-center"
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color={colors.card} />
-            ) : (
-              <Text className="text-white font-bold">Verify</Text>
-            )}
-          </Button>
-        </View>
-      </Card>
+      <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 16 }}>
+        <Button variant="secondary" disabled={submitting} onPress={() => navigation.setParams({ manual: true })}>Enter token</Button>
+      </View>
     </View>
   );
 };

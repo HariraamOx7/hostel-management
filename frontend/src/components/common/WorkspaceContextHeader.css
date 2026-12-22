@@ -18,3 +18,16 @@
 @media (max-width: 640px) {
   .workspace-context-heading :is(h1, h2) { font-size: 25px; }
 }
+
+.workspace-context-heading > *,
+.workspace-context-actions > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.workspace-context-actions .ant-btn {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+}
+.workspace-context-scope svg { flex-shrink: 0; }

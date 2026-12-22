@@ -10,7 +10,7 @@ import moment from 'moment';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
-const { Option } = Select;
+
 
 const ManageMaintenance = () => {
   const [form] = Form.useForm();
@@ -31,9 +31,9 @@ const ManageMaintenance = () => {
       setMaintenance(maintRes.data.data || []);
       setHostels(hostelRes.data.data || []);
     } catch (error) {
-      message.error('Facility ledger synchronization failed.');
+      message.error('Could not load maintenance records.');
     } finally {
-      setTimeout(() => setLoading(false), 800);
+      setLoading(false);
     }
   }, []);
 
@@ -48,12 +48,12 @@ const ManageMaintenance = () => {
         room_id: values.room_id ? parseInt(values.room_id) : null,
       });
       
-      message.success('Maintenance protocol initiated successfully.');
+      message.success('Maintenance issue reported.');
       setShowCreateModal(false);
       form.resetFields();
       fetchData();
     } catch (error) {
-      message.error(error.response?.data?.message || 'Protocol violation: Creation failed');
+      message.error(error.response?.data?.message || 'Could not report maintenance issue.');
     } finally {
       setCreateLoading(false);
     }
@@ -67,56 +67,60 @@ const ManageMaintenance = () => {
   };
 
   const statusConfig = {
-    reported: { color: 'warning', label: 'Reported', icon: <AlertCircle size={12} /> },
-    in_progress: { color: 'processing', label: 'In Repair', icon: <Clock size={12} /> },
-    completed: { color: 'success', label: 'Resolved', icon: <CheckCircle2 size={12} /> },
-    cancelled: { color: 'default', label: 'Voided', icon: <XCircle size={12} /> }
+    reported: { color: 'warning', label: 'Reported', icon: <AlertCircle size={12} aria-hidden="true" /> },
+    in_progress: { color: 'processing', label: 'In Repair', icon: <Clock size={12} aria-hidden="true" /> },
+    completed: { color: 'success', label: 'Resolved', icon: <CheckCircle2 size={12} aria-hidden="true" /> },
+    cancelled: { color: 'default', label: 'Cancelled', icon: <XCircle size={12} aria-hidden="true" /> }
   };
 
   const filteredData = useMemo(() => {
-    return maintenance.filter(item => 
-      item.issue_type.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.Hostel?.name.toLowerCase().includes(searchTerm.toLowerCase())
+    const q = searchTerm.toLowerCase();
+    return maintenance.filter(item =>
+      (item.issue_type || '').toLowerCase().includes(q) ||
+      (item.Hostel?.name || '').toLowerCase().includes(q)
     );
   }, [maintenance, searchTerm]);
 
   const columns = [
     {
-      title: 'Issue Identification',
+      title: 'Issue',
       key: 'issue',
-      render: (_, r) => (
-        <Space gap={3}>
-          <div className={`p-2 rounded-control ${priorityConfig[r.priority].bg} ${priorityConfig[r.priority].text}`}>
-            <Wrench size={18} />
-          </div>
-          <Space direction="vertical" size={0}>
-            <Text strong className="text-slate-700" style={{ fontWeight: 500 }}>{r.issue_type}</Text>
-            <Text className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Ref: #MNT-{r.id}</Text>
+      render: (_, r) => {
+        const prio = priorityConfig[r.priority] || priorityConfig.medium;
+        return (
+          <Space gap={3}>
+            <div className={`p-2 rounded-control ${prio.bg} ${prio.text}`}>
+              <Wrench size={18} aria-hidden="true" />
+            </div>
+            <Space direction="vertical" size={0}>
+              <Text strong className="text-slate-700" style={{ fontWeight: 500 }}>{r.issue_type}</Text>
+              <Text className="text-xs text-slate-600 font-medium">Ref: #MNT-{r.id}</Text>
+            </Space>
           </Space>
-        </Space>
-      )
+        );
+      }
     },
     {
-      title: 'Hostel Unit',
+      title: 'Hostel',
       dataIndex: ['Hostel', 'name'],
       render: (name) => <Text className="text-xs text-slate-600">{name || 'General'}</Text>
     },
     {
-      title: 'Workflow Status',
+      title: 'Status',
       dataIndex: 'status',
       render: (s) => (
-        <Tag icon={statusConfig[s]?.icon} color={statusConfig[s]?.color} className="rounded-full border-none px-3 font-bold uppercase text-[9px]">
-          {statusConfig[s]?.label || s}
+        <Tag icon={statusConfig[s]?.icon} color={statusConfig[s]?.color} className="rounded-full border-none px-3 font-semibold text-xs">
+          {statusConfig[s]?.label || s || 'Unknown'}
         </Tag>
       )
     },
     {
-      title: 'Protocol Info',
+      title: 'Reported By',
       key: 'reporter',
       render: (_, r) => (
         <div className="flex flex-col">
-          <Space size={4} className="text-xs text-slate-600"><User size={12} strokeWidth={1.5}/> {r.ReportedBy?.userName || 'System'}</Space>
-          <Text className="text-[9px] text-slate-400 font-bold uppercase">{moment(r.createdAt).fromNow()}</Text>
+          <Space size={4} className="text-xs text-slate-600"><User size={12} strokeWidth={1.5} aria-hidden="true" /> {r.ReportedBy?.userName || 'System'}</Space>
+          <Text className="text-xs text-slate-600">{r.createdAt ? moment(r.createdAt).fromNow() : 'Not recorded'}</Text>
         </div>
       )
     },
@@ -124,7 +128,7 @@ const ManageMaintenance = () => {
       title: 'Action',
       key: 'action',
       align: 'right',
-      render: () => <Button type="text" icon={<RefreshCw size={14}/>} className="text-slate-300 hover:text-blue-500" />
+      render: (_, r) => <Button type="text" aria-label={`Refresh maintenance record ${r.id}`} icon={<RefreshCw size={14} aria-hidden="true" />} onClick={fetchData} className="text-slate-600 hover:text-blue-600" />
     }
   ];
 
@@ -140,7 +144,6 @@ const ManageMaintenance = () => {
             </div>
             <div>
               <Title level={2} style={{ margin: 0, fontWeight: 400 }}>Facility Maintenance</Title>
-              <Text type="secondary" style={{ fontWeight: 300 }}>Institutional oversight of hostel repair protocols and infrastructure health</Text>
             </div>
           </div>
           <Button 
@@ -171,7 +174,7 @@ const ManageMaintenance = () => {
 
         {/* Incident Reporting Modal */}
         <SidePanel
-          title={<div className="flex items-center gap-2 text-blue-600" style={{ fontWeight: 400 }}><ShieldAlert size={18}/> Incident Reporting Protocol</div>}
+          title={<div className="flex items-center gap-2 text-blue-600" style={{ fontWeight: 500 }}><ShieldAlert size={18} aria-hidden="true" /> Report Maintenance Issue</div>}
           open={showCreateModal}
           onCancel={() => setShowCreateModal(false)}
           footer={null}
@@ -179,41 +182,39 @@ const ManageMaintenance = () => {
           width={500}
         >
           <Form form={form} layout="vertical" onFinish={handleCreateMaintenance} className="mt-6" initialValues={{ priority: 'medium' }}>
-            <Form.Item name="hostel_id" label={<Text style={{ fontWeight: 500 }} className="text-xs text-slate-500 uppercase tracking-wider">Target Hostel Unit</Text>} rules={[{ required: true }]}>
-              <Select placeholder="Select Institutional Unit" className="h-11 w-full">
-                {hostels.map(h => <Option key={h.id} value={h.id}>{h.name}</Option>)}
-              </Select>
+            <Form.Item name="hostel_id" label={<Text style={{ fontWeight: 500 }} className="text-xs text-slate-600 uppercase tracking-wider">Hostel</Text>} rules={[{ required: true }]}>
+              <Select placeholder="Select hostel" className="h-11 w-full" allowClear showSearch optionFilterProp="label"
+                notFoundContent="No matching hostels"
+                options={hostels.map(h => ({ value: h.id, label: h.name }))} />
             </Form.Item>
 
             <Row gutter={16}>
               <Col span={12}>
-                <Form.Item name="issue_type" label={<Text style={{ fontWeight: 500 }} className="text-xs text-slate-500 uppercase tracking-wider">Classification</Text>} rules={[{ required: true }]}>
+                <Form.Item name="issue_type" label={<Text style={{ fontWeight: 500 }} className="text-xs text-slate-600 uppercase tracking-wider">Issue Type</Text>} rules={[{ required: true }]}>
                   <Input placeholder="e.g. Plumbing" className="h-11 rounded-control" />
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item name="priority" label={<Text style={{ fontWeight: 500 }} className="text-xs text-slate-500 uppercase tracking-wider">Urgency Level</Text>} rules={[{ required: true }]}>
-                  <Select className="h-11">
-                    <Option value="low">Low Impact</Option>
-                    <Option value="medium">Standard</Option>
-                    <Option value="high">High Priority</Option>
-                    <Option value="urgent">Critical Failure</Option>
-                  </Select>
+                <Form.Item name="priority" label={<Text style={{ fontWeight: 500 }} className="text-xs text-slate-600 uppercase tracking-wider">Priority</Text>} rules={[{ required: true }]}>
+                  <Select className="h-11" options={[
+                    { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' },
+                    { value: 'high', label: 'High' }, { value: 'urgent', label: 'Urgent' },
+                  ]} />
                 </Form.Item>
               </Col>
             </Row>
 
-            <Form.Item name="description" label={<Text style={{ fontWeight: 500 }} className="text-xs text-slate-500 uppercase tracking-wider">Diagnostic Details</Text>} rules={[{ required: true }]}>
-              <TextArea rows={4} placeholder="Detail the physical failure or maintenance requirement..." className="rounded-control p-3 border-slate-200" />
+            <Form.Item name="description" label={<Text style={{ fontWeight: 500 }} className="text-xs text-slate-600 uppercase tracking-wider">Details</Text>} rules={[{ required: true }]}>
+              <TextArea rows={4} placeholder="Describe the issue" className="rounded-control p-3 border-slate-200" />
             </Form.Item>
 
             <InfoNotice size="compact" className="mb-6" closeLabel="Dismiss info">
-              Recording this incident notifies the relevant facility vendors and initiates the repair audit trail.
+              Recording this issue notifies the relevant facility staff and records it in the maintenance log.
             </InfoNotice>
 
             <Space className="w-full justify-end">
-              <Button onClick={() => setShowCreateModal(false)} className="rounded-control h-11 px-6">Abort</Button>
-              <Button type="primary" htmlType="submit" loading={createLoading} className="h-11 rounded-control px-8 font-medium shadow-sm bg-blue-600 border-none">Commit Record</Button>
+              <Button onClick={() => setShowCreateModal(false)} className="rounded-control h-11 px-6">Cancel</Button>
+              <Button type="primary" htmlType="submit" loading={createLoading} className="h-11 rounded-control px-8 font-medium shadow-sm bg-blue-600 border-none">Save Issue</Button>
             </Space>
           </Form>
         </SidePanel>

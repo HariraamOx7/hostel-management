@@ -3,7 +3,7 @@ import { Segments, Text } from '../../components/common/ReferenceDesign';
 import Button from '../../components/common/Button';
 import ReviewSheet from '../../components/common/ReviewSheet';
 import Touchable from '../../components/common/Touchable';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { ChevronLeft, ChevronRight, ReceiptText } from 'lucide-react-native';
 import moment from 'moment';
@@ -14,70 +14,86 @@ import WardenPage, { ListState, RecordRow, StatTiles } from '../../components/wa
 import { InfoNote, SearchField } from '../../components/warden/WardenUI';
 import colors from '../../theme/colors';
 
-const rupees = value => '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+const rupees = value => inr.format(Number(value || 0));
 
 const MessBillManagementScreen = () => {
   const [month, setMonth] = useState(moment().startOf('month'));
   const [bills, setBills] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('pending');
   const [search, setSearch] = useState('');
   const [generateOpen, setGenerateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
+  const requestId = useRef(0);
 
-  const fetchBills = useCallback(async () => {
+  const fetchBills = useCallback(async ({ refresh = false } = {}) => {
+    const seq = ++requestId.current;
     setError('');
-    setLoading(true);
+    if (refresh) setRefreshing(true);
+    else setLoading(true);
     try {
       const res = await wardenAPI.getMessBills({ month: month.month() + 1, year: month.year() });
-      setBills(res.data.data.bills || []);
-      setSummary(res.data.data);
+      if (seq !== requestId.current) return;
+      setBills(res.data?.data?.bills || []);
+      setSummary(res.data?.data || null);
     } catch (err) {
+      if (seq !== requestId.current) return;
       setError(err.response?.data?.message || 'Could not load bills.');
     } finally {
-      setLoading(false);
+      if (seq === requestId.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [month]);
   useEffect(() => { fetchBills(); }, [fetchBills]);
 
   const label = month.format('MMMM YYYY');
-  const generate = () => AppAlert.alert(`Generate bills for ${label}?`, 'Students without a bill this month get one, priced by the mess billing policy, and an email. Existing bills are kept.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Generate', onPress: async () => {
-      setBusy(true);
-      try {
-        const res = await wardenAPI.generateMessBills({ month: month.month() + 1, year: month.year() });
-        showNotice('Bills generated', res.data?.message || label);
-        setGenerateOpen(false);
-        fetchBills();
-      } catch (err) {
-        AppAlert.alert('Could not generate bills', err.response?.data?.message || err.message);
-      } finally {
-        setBusy(false);
-      }
-    } },
-  ]);
-  const markPaid = bill => AppAlert.alert('Record this payment?', `${bill.MessBillStudent?.userName}: ${rupees(bill.amount)} for ${label}.`, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Mark as paid', onPress: async () => {
-      try {
-        await wardenAPI.updateMessBillStatus(bill.id, { status: 'paid' });
-        showNotice('Payment recorded', bill.MessBillStudent?.userName || '');
-        fetchBills();
-      } catch (err) {
-        AppAlert.alert('Could not record the payment', err.response?.data?.message || err.message);
-      }
-    } },
-  ]);
+  const generate = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await wardenAPI.generateMessBills({ month: month.month() + 1, year: month.year() });
+      showNotice('Bills generated', res.data?.message || label);
+      setGenerateOpen(false);
+      await fetchBills({ refresh: true });
+    } catch (err) {
+      AppAlert.alert('Could not generate bills', err.response?.data?.message || err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const markPaid = bill => {
+    if (updatingId != null) return;
+    AppAlert.alert('Record this payment?', `${bill.MessBillStudent?.userName || 'Student'}: ${rupees(bill.amount)} for ${label}.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Mark as paid', onPress: async () => {
+        if (updatingId != null) return;
+        setUpdatingId(bill.id);
+        try {
+          await wardenAPI.updateMessBillStatus(bill.id, { status: 'paid' });
+          showNotice('Payment recorded', bill.MessBillStudent?.userName || '');
+          await fetchBills({ refresh: true });
+        } catch (err) {
+          AppAlert.alert('Could not record the payment', err.response?.data?.message || err.message);
+        } finally {
+          setUpdatingId(null);
+        }
+      } },
+    ]);
+  };
 
   const query = search.trim().toLowerCase();
   const rows = bills.filter(bill => (filter === 'all' || (filter === 'paid' ? bill.status === 'paid' : bill.status !== 'paid'))
     && (!query || [bill.MessBillStudent?.userName, bill.MessBillStudent?.roll_number].join(' ').toLowerCase().includes(query)));
   const unpaid = bills.filter(bill => bill.status !== 'paid').length;
 
-  return <WardenPage title="Mess bills" refreshing={false} onRefresh={fetchBills}>
+  return <WardenPage title="Mess bills" refreshing={refreshing} onRefresh={() => fetchBills({ refresh: true })}>
     <View style={styles.month}>
       <Touchable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonth(m => nextCalendarMonth(m, -1, moment()))} style={styles.arrow}>
         <ChevronLeft size={22} color={colors.primary} />
@@ -101,10 +117,24 @@ const MessBillManagementScreen = () => {
         <SearchField accessibilityLabel="Search bills" placeholder="Search by student or roll number" value={search} onChangeText={setSearch} />
         <ListState loading={loading} error={error} onRetry={fetchBills} empty={!rows.length}
           emptyTitle={filter === 'pending' && !query ? 'Every bill is paid' : 'No bills match'}>
-          {rows.map(bill => <RecordRow key={bill.id} name={bill.MessBillStudent?.userName} status={bill.status} statusDomain="bill"
-            meta={`${rupees(bill.amount)} · due ${moment(bill.due_date).format('D MMM')}`}>
-            {bill.status !== 'paid' && <Button variant="secondary" permissionAction="edit" onPress={() => markPaid(bill)}>Mark as paid</Button>}
-          </RecordRow>)}
+          {rows.map(bill => {
+            const due = bill.due_date && moment(bill.due_date).isValid() ? `due ${moment(bill.due_date).format('D MMM')}` : 'no due date';
+            const roll = bill.MessBillStudent?.roll_number;
+            return <RecordRow key={bill.id} name={bill.MessBillStudent?.userName || 'Student'} status={bill.status} statusDomain="bill"
+              meta={[roll, rupees(bill.amount), due].filter(Boolean).join(' · ')}>
+              {bill.status !== 'paid' && (
+                <Button
+                  variant="secondary"
+                  permissionAction="edit"
+                  loading={updatingId === bill.id}
+                  disabled={updatingId !== null}
+                  onPress={() => markPaid(bill)}
+                >
+                  Mark as paid
+                </Button>
+              )}
+            </RecordRow>;
+          })}
         </ListState>
         <Button variant="secondary" permissionAction="generate" onPress={() => setGenerateOpen(true)}>
           <ReceiptText size={18} color={colors.primary} /><Text style={{ color: colors.primary, fontWeight: '600' }}>Bill remaining students</Text>
@@ -112,7 +142,7 @@ const MessBillManagementScreen = () => {
       </>}
 
     <ReviewSheet visible={generateOpen} busy={busy} title={`Generate bills · ${label}`} onClose={() => setGenerateOpen(false)}>
-      <InfoNote>Rates come from the mess billing policy and each student’s mess days. Students who already have a bill for {label} keep it unchanged.</InfoNote>
+      <InfoNote>Rates come from the mess billing policy and each student’s mess days. Students who already have a bill for {label} keep it unchanged. Eligible unbilled students will be notified by email.</InfoNote>
       <Button permissionAction="generate" loading={busy} onPress={generate}>Generate bills</Button>
     </ReviewSheet>
   </WardenPage>;

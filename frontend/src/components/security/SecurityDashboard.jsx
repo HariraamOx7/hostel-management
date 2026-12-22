@@ -8,7 +8,7 @@ import {
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
 import { 
-  Shield, Key, CheckCircle, LogOut, RefreshCw, Users
+  Shield, Key, CheckCircle, XCircle, LogOut, RefreshCw, Users
 } from 'lucide-react';
 import api, { outpassAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -120,25 +120,24 @@ const SecurityDashboard = ({ onOpenGatePass }) => {
     setVerifyLoading(true);
     setScanResult(null);
     try {
-      if(/^(HX1|GX1)\./.test(qrToken.trim())&&onOpenGatePass){setQrToken('');onOpenGatePass();return;}
+      if(/^(HX1|GX1)\./.test(qrToken.trim())&&onOpenGatePass){setQrToken('');message.info('Opening the college gate pass scanner for this token.');onOpenGatePass();return;}
       const res = await outpassAPI.scanOutpassQR(qrToken.trim());
       if (res.data?.success) {
-        message.success(res.data.message || 'Verification successful');
         setScanResult({
           success: true,
-          message: res.data.message,
+          message: res.data.message || 'Verification successful',
           outpass: res.data.data
         });
         setQrToken('');
         fetchData(); // Refresh list and stats
+      } else {
+        setScanResult({ success: false, message: res.data?.message || 'Could not verify the outpass.' });
       }
     } catch (error) {
       const errMsg = error.response?.data?.message || error.message || 'Could not verify the outpass.';
-      message.error(errMsg);
       setScanResult({
         success: false,
         message: errMsg,
-        outpass: error.response?.data?.data
       });
     } finally {
       setVerifyLoading(false);
@@ -229,8 +228,8 @@ const SecurityDashboard = ({ onOpenGatePass }) => {
             {canViewScanner&&<GateHours/>}
             {/* Manual Verification Form */}
             {canViewScanner && <Card>
-              <Title level={4} className="mb-4 flex items-center gap-2">
-                <Key size={20} className="text-indigo-600" />
+              <Title level={3} className="mb-4 flex items-center gap-2">
+                <Key size={20} className="text-indigo-600" aria-hidden="true" />
                 Verify and log gate activity
               </Title>
               <form onSubmit={handleVerify} className="workspace-toolbar">
@@ -238,7 +237,7 @@ const SecurityDashboard = ({ onOpenGatePass }) => {
                   aria-label="Outpass QR token"
                   placeholder="Enter the outpass QR token"
                   value={qrToken}
-                  onChange={(e) => setQrToken(e.target.value)}
+                  onChange={e => { setScanResult(null); setQrToken(e.target.value); }}
                   className="workspace-search"
                   disabled={verifyLoading || !canScan}
                 />
@@ -255,13 +254,13 @@ const SecurityDashboard = ({ onOpenGatePass }) => {
 
               {/* Scan result display panel */}
               {scanResult && (
-                <div role={scanResult.success ? 'status' : 'alert'} className={`mt-6 p-5 rounded-surface border ${scanResult.success ? 'bg-emerald-50/50 border-emerald-100' : 'bg-rose-50/50 border-rose-100'} transition-all duration-300`}>
+                <div role={scanResult.success ? 'status' : 'alert'} className={`mt-6 p-5 rounded-surface border ${scanResult.success ? 'bg-emerald-50/50 border-emerald-100' : 'bg-rose-50/50 border-rose-100'}`}>
                   <div className="flex gap-4 items-start">
                     <div className={`p-2.5 rounded-control ${scanResult.success ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-                      <CheckCircle size={20} />
+                      {scanResult.success ? <CheckCircle aria-hidden="true" size={20} /> : <XCircle aria-hidden="true" size={20} />}
                     </div>
                     <div className="flex-1">
-                      <Title level={5} style={{ margin: 0, color: scanResult.success ? '#065f46' : '#991b1b' }}>
+                      <Title level={5} style={{ margin: 0, color: scanResult.success ? 'var(--c-success)' : 'var(--c-danger)' }}>
                         {scanResult.message}
                       </Title>
                       
@@ -282,7 +281,7 @@ const SecurityDashboard = ({ onOpenGatePass }) => {
                           </div>
                           <div>
                             <Text type="secondary" className="text-xs">Expected Return</Text>
-                            <Text className="block font-bold text-slate-800">{moment(scanResult.outpass.to_date).format('lll')}</Text>
+                            <Text className="block font-bold text-slate-800">{scanResult.outpass.to_date && moment(scanResult.outpass.to_date).isValid() ? moment(scanResult.outpass.to_date).format('lll') : 'Not recorded'}</Text>
                           </div>
                           <div>
                             <Text type="secondary" className="text-xs">Log Status</Text>
@@ -298,7 +297,7 @@ const SecurityDashboard = ({ onOpenGatePass }) => {
 
           {canViewActivity && <section className="workspace-data-panel" aria-label="Gate records">
             <div className="workspace-toolbar workspace-data-toolbar justify-between">
-              <Title level={4} style={{ margin: 0 }}>Gate records</Title>
+              <Title level={3} style={{ margin: 0 }}>Gate records</Title>
               <Button icon={<RefreshCw size={16} />} onClick={fetchData} loading={loading}>Refresh</Button>
             </div>
             {loadError && <div className="workspace-data-content"><Alert type="error" showIcon title="Gate activity unavailable"

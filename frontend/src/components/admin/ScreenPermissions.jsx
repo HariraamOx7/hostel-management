@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Checkbox, Input, Modal, Select, Table, Tabs, Tag, Typography } from 'antd';
+import { Popconfirm, Button, Card, Checkbox, Input, Modal, Select, Table, Tabs, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { RefreshCw, Search, Shield } from 'lucide-react';
 import Alert from '../common/WorkspaceAlert';
@@ -13,7 +13,7 @@ import './ScreenPermissions.css';
 const labels = { hidden: 'Hidden', view: 'View', manage: 'Manage', custom: 'Custom' };
 const clone = value => JSON.parse(JSON.stringify(value));
 const format = actions => actions.length ? actions.map(a => ACTION_LABELS[a]).join(', ') : 'Hidden';
-export default function ScreenPermissions() {
+export default function ScreenPermissions({ navigationGuard }) {
   const { refresh } = usePermissions();
   const [saved, setSaved] = useState(null), [draft, setDraft] = useState(null);
   const [counts, setCounts] = useState({}), [loading, setLoading] = useState(true), [saving, setSaving] = useState(false);
@@ -22,6 +22,17 @@ export default function ScreenPermissions() {
   const [bulkRole, setBulkRole] = useState('warden'), [bulkLevel, setBulkLevel] = useState('view');
   const [history, setHistory] = useState({ rows: [], count: 0 }), [historyPage, setHistoryPage] = useState(1), [historyLoading, setHistoryLoading] = useState(false);
   const changes = useMemo(() => saved && draft ? permissionChanges(saved.grants, draft) : [], [saved, draft]);
+  useEffect(() => {
+    if (!navigationGuard || (!saving && !changes.length)) return;
+    const guard = apply => {
+      if (saving) return message.info('Saving permissions…');
+      Modal.confirm({
+        title: 'Discard permission changes?', okText: 'Discard', cancelText: 'Stay', onOk: apply,
+      });
+    };
+    navigationGuard.current = guard;
+    return () => { if (navigationGuard.current === guard) navigationGuard.current = null; };
+  }, [navigationGuard, changes.length, saving]);
   async function load() {
     setLoading(true); setError('');
     try { const { data } = await api.get('/permissions'); setSaved(data.data); setDraft(clone(data.data.grants)); setCounts(data.data.counts); }
@@ -95,13 +106,13 @@ export default function ScreenPermissions() {
     { title: 'After', dataIndex: 'after', render: format },
   ];
   return <section className="module-page permission-page" aria-labelledby="screen-permissions-title">
-    <WorkspacePageHeader id="screen-permissions-title" title="Screen Permissions" icon={Shield}
+    <WorkspacePageHeader level={1} id="screen-permissions-title" title="Screen Permissions" icon={Shield}
       description="Set access for each role. Changes affect current and future accounts in that role." />
     <Alert persistent type="info" showIcon title="Roles across columns · screens down rows" description="Expand a row to set individual actions. Hostel assignments and personal-record restrictions still apply. Shared screen tabs are grouped because they use the same records. Existing workflow rules may further restrict actions." />
-    {error && <Alert type="error" showIcon title={error} action={<Button disabled={saving} onClick={load}>Reload settings</Button>} />}
+    {error && <Alert type="error" showIcon title={error} action={<Button disabled={saving || changes.length > 0} onClick={load}>Reload settings</Button>} />}
     <Tabs onChange={key => { if (key === 'history') loadHistory(historyPage); }} items={[
       { key: 'permissions', label: 'Role permissions', children: <Card>
-        <WorkspaceToolbar className="mb-4">
+        <WorkspaceToolbar label="Screen filters" className="mb-4">
           <Input className="workspace-search" aria-label="Search screens" placeholder="Search screens"
             prefix={<Search size={16} aria-hidden="true" />} value={search} onChange={e => setSearch(e.target.value)} allowClear />
           <Select className="workspace-toolbar-filter" aria-label="Filter module" placeholder="All modules" allowClear value={group} onChange={setGroup} options={[...new Set(SCREENS.map(s => s.group))].map(value => ({ value, label: value }))} />
@@ -110,21 +121,24 @@ export default function ScreenPermissions() {
             <Button type="primary" disabled={!changes.length || saving} onClick={() => setReview(true)}>Review & Save</Button>
           </div>
         </WorkspaceToolbar>
-        <WorkspaceToolbar className="mb-4">
+        <WorkspaceToolbar label="Bulk permissions" className="mb-4">
           <Typography.Text>Apply to {rows.filter(s => s.roles.includes(bulkRole)).length} matching screens:</Typography.Text>
           <Select aria-label="Bulk role" value={bulkRole} onChange={setBulkRole} style={{ width: 135 }} options={Object.entries(ROLE_LABELS).filter(([role]) => role !== 'admin').map(([value, label]) => ({ value, label }))} />
           <Select aria-label="Bulk access" value={bulkLevel} onChange={setBulkLevel} style={{ width: 120 }} options={['hidden', 'view', 'manage'].map(value => ({ value, label: labels[value] }))} />
           <Button onClick={bulk} disabled={!draft || saving}>Apply to draft</Button>
-          <Button disabled={!draft || saving} onClick={() => {
-            const defaults = defaultPermissions();
-            setDraft(previous => ({ ...previous, [bulkRole]: defaults[bulkRole] }));
-          }}>Reset {ROLE_LABELS[bulkRole]} to defaults</Button>
+          <Popconfirm title={`Reset ${ROLE_LABELS[bulkRole]} to defaults?`} okText="Reset" cancelText="Cancel"
+            onConfirm={() => setDraft(previous => ({ ...previous, [bulkRole]: defaultPermissions()[bulkRole] }))}>
+            <Button disabled={!draft || saving}>Reset {ROLE_LABELS[bulkRole]} to defaults</Button>
+          </Popconfirm>
         </WorkspaceToolbar>
         <Table rowKey="id" loading={loading} dataSource={rows} pagination={{ defaultPageSize: 15, showSizeChanger: true, pageSizeOptions: [15, 30, 60], showTotal: total => `${total} screen groups` }} scroll={{ x: 1450, y: 550 }}
           columns={[{ title: 'Screen', key: 'screen', width: 300, fixed: 'left', render: (_, s) => <span><strong>{s.label}</strong><small className="permission-user-count">{s.group}</small></span> }, ...roleColumns]}
           expandable={{ expandedRowKeys: expanded, onExpandedRowsChange: setExpanded, expandedRowRender: expandedRow }} />
         <div className="permission-save-bar"><Typography.Text role="status">{changes.length ? `${changes.length} unsaved role/screen changes` : 'All changes saved'} · Revision {saved?.revision ?? '—'}</Typography.Text>
-          <Button disabled={!changes.length || saving} onClick={() => { setDraft(clone(saved.grants)); setReason(''); }}>Discard Changes</Button>
+          <Popconfirm title="Discard permission changes?" okText="Discard" cancelText="Stay"
+            onConfirm={() => { setDraft(clone(saved.grants)); setReason(''); }}>
+            <Button disabled={!changes.length || saving}>Discard Changes</Button>
+          </Popconfirm>
         </div>
       </Card> },
       { key: 'history', label: 'Change history', children: <Card><Table rowKey="id" loading={historyLoading} dataSource={history.rows} scroll={{ x: 700 }}

@@ -86,6 +86,7 @@ const ManageStudents = () => {
   const [students, setStudents] = useState([]);
   const [residentType, setResidentType] = useState('student');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [viewModalVisible, setViewModalVisible] = useState(false);
@@ -141,11 +142,13 @@ const ManageStudents = () => {
       const response = await wardenAPI.getStudents({ include: 'staff' });
       const roster = response.data.data || [];
       setStudents(roster);
+      setLoadError('');
       return roster;
     } catch (error) {
       console.error('Directory Sync Error:', error);
+      setLoadError(error.response?.data?.message || error.message || 'Could not load residents.');
     } finally {
-      if (!background) setTimeout(() => setLoading(false), 800);
+      if (!background) setLoading(false);
     }
   }, []);
 
@@ -474,7 +477,7 @@ const ManageStudents = () => {
     : staffMode ? 'No staff residents in this hostel.' : 'No students are enrolled in this roster.';
   const directory = (
     <section className="workspace-data-panel warden-table-panel" aria-label={staffMode ? 'Staff register' : 'Student register'}>
-      <WorkspaceToolbar className="workspace-data-toolbar">
+      <WorkspaceToolbar label="Student filters" className="workspace-data-toolbar">
         <Input aria-label={`Search ${residentLabel}`} className="workspace-search" prefix={<Search size={16} aria-hidden="true" />}
           placeholder={staffMode ? 'Search name, staff code or department' : 'Search name, roll number or batch'}
           value={searchTerm} onChange={event => { setSearchTerm(event.target.value); setCurrentPage(1); }} allowClear />
@@ -483,10 +486,14 @@ const ManageStudents = () => {
           {!staffMode && <Button type="primary" onClick={() => setAcademicsModalVisible(true)}>Fetch from IMS</Button>}
         </div>
       </WorkspaceToolbar>
+      {loadError && <div className="workspace-data-content pt-0">
+        <Alert type="error" showIcon title={loadError}
+          action={<Button onClick={() => fetchStudents()} disabled={loading}>Retry</Button>} />
+      </div>}
       <Table
         scroll={{ x: hostelName ? 765 : 945 }} dataSource={filteredResidents} loading={loading}
         columns={columns} rowKey="id"
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyRoster} /> }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={loadError ? 'Resident directory unavailable.' : emptyRoster} /> }}
         pagination={{ ...wardenListPagination(7, residentLabel), current: currentPage, onChange: setCurrentPage }}
       />
     </section>

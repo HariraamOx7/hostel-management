@@ -14,7 +14,7 @@ export function filterRequests(rows, search, extraFields = () => []) {
   const query = search.trim().toLowerCase();
   if (!query) return rows;
   return rows.filter(row => [row.Student?.userName, row.Student?.roll_number, ...extraFields(row)]
-    .join(' ').toLowerCase().includes(query));
+    .some(value => String(value ?? '').toLowerCase().includes(query)));
 }
 
 export const requestPagination = {

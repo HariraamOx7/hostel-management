@@ -2391,7 +2391,7 @@ export const getAdditionalCollections = async (req, res) => {
 // ==========================================
 // MESS BILL MANAGEMENT
 // ==========================================
-export { generateMessBills } from './messController.js';
+export { previewMessBills, generateMessBills } from './messController.js';
 
 export const getMessBills = async (req, res) => {
    try {

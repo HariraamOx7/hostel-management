@@ -105,7 +105,7 @@ describe('Shared workspace navigation', { timeout: 30000 }, () => {
   it('offers sign out from the Admin workspace menu', async () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Logout' }));
     expect(useAuth().logout).toHaveBeenCalledOnce();
   });
   it('groups admin reports under one navigation entry and highlights legacy report links', () => {

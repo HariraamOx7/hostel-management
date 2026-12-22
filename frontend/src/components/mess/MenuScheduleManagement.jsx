@@ -1,5 +1,5 @@
 import { cornerRadius } from '../../theme/cornerRadius';
-import { PermissionPopconfirm as Popconfirm } from '../common/PermissionControls';
+import { PermissionButton, PermissionPopconfirm as Popconfirm } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Table, Button, Space, Tag, DatePicker, Select, Modal, List, Typography, Row, Col, ConfigProvider, theme, Skeleton, Divider, Empty } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -80,7 +80,7 @@ const StatCard = ({ label, value, icon: Icon, accent, variant }) => {
   );
 };
 
-const ActionBtn = ({ icon, children, onClick, variant }) => {
+const ActionBtn = ({ icon, children, onClick, variant, ariaLabel }) => {
   const styles = {
     primary: { bg: T.accent, color: '#fff', border: 'transparent', hover: '#1447BD' },
     success: { bg: T.successBg, color: T.success, border: 'transparent', hover: '#DCFCE7' },
@@ -91,6 +91,8 @@ const ActionBtn = ({ icon, children, onClick, variant }) => {
 
   return (
     <button
+      type="button"
+      aria-label={ariaLabel}
       onClick={onClick}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -98,7 +100,7 @@ const ActionBtn = ({ icon, children, onClick, variant }) => {
         borderRadius: cornerRadius.tag, border: `1px solid ${s.border}`,
         background: s.bg, color: s.color,
         fontSize: 12, fontWeight: 600, cursor: 'pointer',
-        transition: 'all 0.15s',
+        transition: 'background 0.15s',
       }}
       onMouseEnter={e => e.currentTarget.style.background = s.hover}
       onMouseLeave={e => e.currentTarget.style.background = s.bg}
@@ -107,6 +109,9 @@ const ActionBtn = ({ icon, children, onClick, variant }) => {
     </button>
   );
 };
+
+const inrWhole = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const inrTwo = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /* ─── Main Component ─────────────────────────────────────────────── */
 const MenuScheduleManagement = () => {
@@ -144,27 +149,28 @@ const MenuScheduleManagement = () => {
     fetchSchedules();
   }, [fetchSchedules]);
 
-  // Handle Font Injection
-  useEffect(() => {
-    const link = document.createElement('link');
-    link.href = 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap';
-    link.rel = 'stylesheet';
-    document.head.appendChild(link);
-  }, []);
-
+  const serving = React.useRef(false);
+  const [savingService, setSavingService] = useState(false);
   const handleMarkAsServed = async (id) => {
+    if (serving.current) return;
+    serving.current = true;
+    setSavingService(true);
     try {
       const response = await messAPI.serveMenu(id);
-      message.success('Menu served. Stock adjusted via FIFO.');
+      setDetailsModalVisible(false);
+      message.success('Meal marked as served.');
       if (response.data.data?.lowStockItems?.length > 0) {
         setLowStockAlert({
           items: response.data.data.lowStockItems,
           message: 'Threshold Alerts: Stock levels dropped for some items.'
         });
       }
-      fetchSchedules();
+      await fetchSchedules();
     } catch (error) {
-      message.error(error.response?.data?.message || 'Failed to serve menu');
+      message.error(error.response?.data?.message || 'Service unconfirmed. Check the schedule before retrying.');
+    } finally {
+      serving.current = false;
+      setSavingService(false);
     }
   };
 
@@ -202,10 +208,11 @@ const MenuScheduleManagement = () => {
       dataIndex: 'status',
       key: 'status',
       render: (status) => {
-        const isServed = status === 'served';
+        const value = String(status || 'unknown');
+        const isServed = value === 'served';
         return (
-          <Tag color={isServed ? 'success' : 'processing'} style={{ borderRadius: cornerRadius.pill, fontWeight: 600 }}>
-            {status.toUpperCase()}
+          <Tag color={isServed ? 'success' : value === 'scheduled' ? 'processing' : 'default'} style={{ borderRadius: cornerRadius.pill, fontWeight: 600 }}>
+            {value.charAt(0).toUpperCase() + value.slice(1)}
           </Tag>
         );
       },
@@ -216,21 +223,21 @@ const MenuScheduleManagement = () => {
       align: 'right',
       render: (_, record) => (
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontWeight: 700, color: T.accent }}>₹{parseFloat(record.total_cost || 0).toFixed(0)}</div>
-          <div style={{ fontSize: 10, color: T.inkSoft }}>₹{parseFloat(record.cost_per_serving || 0).toFixed(2)} / plate</div>
+          <div style={{ fontWeight: 700, color: T.accent }}>{inrWhole.format(Number(record.total_cost || 0))}</div>
+          <div style={{ fontSize: 12, color: T.inkMid }}>{inrTwo.format(Number(record.cost_per_serving || 0))} / plate</div>
         </div>
       ),
     },
     {
-      title: '',
+      title: 'Actions',
       key: 'actions',
       align: 'right',
       render: (_, record) => (
         <Space>
-          <ActionBtn icon={<Eye size={13}/>} onClick={() => { setSelectedSchedule(record); setDetailsModalVisible(true); }} />
+          <ActionBtn icon={<Eye size={13} aria-hidden="true" />} ariaLabel={`View ${record.Menu?.name || 'schedule'} details`} onClick={() => { setSelectedSchedule(record); setDetailsModalVisible(true); }} />
           {record.status === 'scheduled' && (
-            <Popconfirm permissionAction="delete" title="Mark as served?" onConfirm={() => handleMarkAsServed(record.id)}>
-              <ActionBtn icon={<CheckCircle2 size={13}/>} variant="success">Serve</ActionBtn>
+            <Popconfirm permissionAction="edit" disabled={savingService} title="Mark as served?" onConfirm={() => handleMarkAsServed(record.id)}>
+              <PermissionButton permissionAction="edit" disabled={savingService} icon={<CheckCircle2 size={14}/>}>Serve</PermissionButton>
             </Popconfirm>
           )}
         </Space>
@@ -260,6 +267,7 @@ const MenuScheduleManagement = () => {
             </div>
           </div>
           <button
+            type="button"
             onClick={() => navigate('/menu-planner?workspace=mess')}
             style={{
               display: 'flex', alignItems: 'center', gap: 8, background: T.accent, color: '#fff',
@@ -267,7 +275,7 @@ const MenuScheduleManagement = () => {
               cursor: 'pointer', boxShadow: `0 2px 8px rgba(26,86,219,0.3)`
             }}
           >
-            <Plus size={16} /> Plan New Menu
+            <Plus size={16} aria-hidden="true" /> Plan New Menu
           </button>
         </div>
 
@@ -277,7 +285,7 @@ const MenuScheduleManagement = () => {
           {lowStockAlert && (
             <Alert
               style={{ marginBottom: 24, borderRadius: cornerRadius.surface, border: 'none', boxShadow: T.shadow }}
-              message={<Text strong style={{ color: '#92400E' }}>{lowStockAlert.message}</Text>}
+              title={<Text strong style={{ color: '#92400E' }}>{lowStockAlert.message}</Text>}
               description={
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                   {lowStockAlert.items.map(item => (
@@ -305,29 +313,30 @@ const MenuScheduleManagement = () => {
           {/* Filters Bar */}
           <div style={{
             background: T.surface, border: `1px solid ${T.border}`, borderRadius: cornerRadius.surface,
-            padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '14px 20px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between',
             marginBottom: 16, boxShadow: T.shadow
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <RangePicker 
-                value={dateRange} 
-                onChange={(dates) => setDateRange(dates)} 
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+              <RangePicker
+                aria-label="Filter schedule date range"
+                value={dateRange}
+                onChange={(dates) => setDateRange(dates)}
                 style={{ borderRadius: cornerRadius.control }}
               />
-              <Divider type="vertical" style={{ height: 24 }} />
               
               {/* MEAL TYPE FILTER BUTTONS */}
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {['all', 'breakfast', 'lunch', 'dinner', 'snacks'].map(type => (
                   <button
                     key={type}
+                    type="button"
                     onClick={() => setSelectedMealType(type)}
                     style={{
                       padding: '4px 12px', borderRadius: cornerRadius.tag, border: `1px solid`,
                       borderColor: selectedMealType === type ? T.accent : T.border,
                       background: selectedMealType === type ? T.accentBg : 'transparent',
                       color: selectedMealType === type ? T.accent : T.inkMid,
-                      fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.1s'
+                      fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'background 0.1s, border-color 0.1s'
                     }}
                   >
                     {type.charAt(0).toUpperCase() + type.slice(1)}
@@ -337,13 +346,14 @@ const MenuScheduleManagement = () => {
             </div>
             
             <button
+              type="button"
               onClick={fetchSchedules}
               style={{
                 background: T.bg, border: `1px solid ${T.border}`, borderRadius: cornerRadius.control,
                 padding: '6px 16px', fontSize: 12, fontWeight: 700, color: T.inkMid, cursor: 'pointer'
               }}
             >
-              <Search size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} /> Sync Logs
+              <Search size={14} aria-hidden="true" style={{ marginRight: 6, verticalAlign: 'middle' }} /> Sync Logs
             </button>
           </div>
 
@@ -404,16 +414,16 @@ const MenuScheduleManagement = () => {
                 <div style={{ padding: 20, background: T.successBg, borderRadius: cornerRadius.surface, border: `1px solid #DCFCE7`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div style={{ maxWidth: '65%' }}>
                     <div style={{ fontWeight: 700, color: T.success }}>Deduct Stock & Close?</div>
-                    <div style={{ fontSize: 12, color: '#166534' }}>This will trigger FIFO inventory reduction for {selectedSchedule.estimated_servings} servings.</div>
+                    <div style={{ fontSize: 12, color: '#166534' }}>Stock deduction for {selectedSchedule.estimated_servings} servings.</div>
                   </div>
-                  <button
-                    onClick={() => { handleMarkAsServed(selectedSchedule.id); setDetailsModalVisible(false); }}
+                  <PermissionButton permissionAction="edit" loading={savingService}
+                    onClick={() => handleMarkAsServed(selectedSchedule.id)}
                     style={{
                       background: T.success, color: '#fff', border: 'none', borderRadius: cornerRadius.control,
                       padding: '10px 16px', fontWeight: 700, fontSize: 13, cursor: 'pointer',
                       boxShadow: '0 4px 12px rgba(22,163,74,0.2)'
                     }}
-                  >Confirm Service</button>
+                  >Confirm Service</PermissionButton>
                 </div>
               )}
             </div>

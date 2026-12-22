@@ -15,6 +15,14 @@ it.each(['success', 'error', 'warning', 'info'])('dismisses %s notifications aft
   expect(screen.queryByText('Operation finished')).toBeNull();
 });
 
+it('keeps the recovery action and its explanation together after timeout', () => {
+  vi.useFakeTimers();
+  render(<WorkspaceAlert type="error" title="Could not load" action={<button>Retry</button>} />);
+  act(() => vi.advanceTimersByTime(6000));
+  expect(screen.getByText('Could not load')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
+});
+
 it('dismisses manually, leaves Retry available, and shows a subsequent error', () => {
   const { rerender } = render(<WorkspaceAlert title="Choose a hostel" action={<button>Retry</button>} />);
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));

@@ -1,14 +1,25 @@
 import TouchableOpacity from './Touchable';
 import { Text } from "./ReferenceDesign";
 import React, { useState } from 'react';
-import { View, Modal } from 'react-native';
+import { View, Modal, Platform } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 const DatePickerModal = ({ visible, onSelect, onCancel, value }) => {
-  const [date, setDate] = useState(value || new Date());
+  if (!visible) return null;
+  return <OpenDatePicker onCancel={onCancel} onSelect={onSelect} value={value} />;
+};
+
+function OpenDatePicker({ onCancel, onSelect, value }) {
+  const [date, setDate] = useState(() => value || new Date());
+  if (Platform.OS === 'android') {
+    return <DateTimePicker value={date} mode="date" onChange={(event, next) => {
+      if (event.type === 'set' && next) onSelect(next);
+      else onCancel();
+    }} />;
+  }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible onRequestClose={onCancel} animationType="slide" transparent>
       <View className="flex-1 justify-end bg-black/20">
         <View className="bg-white p-4 rounded-t-2xl">
           <View className="flex-row justify-between mb-4">

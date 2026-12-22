@@ -1,9 +1,10 @@
 import MomentMonthSelector from '../common/MomentMonthSelector';
 import { PermissionNativeButton, PermissionPopconfirm as Popconfirm, PermissionButton as Button } from '../common/PermissionControls';
-import React, { useState, useEffect } from 'react';
-import { Card, Table, Row, Col, Typography, Tooltip, Spin, Collapse, Badge, Empty } from 'antd';
+import React, { useState, useEffect, useRef } from 'react';
+import { Button as RetryButton, Card, Table, Row, Col, Tag, Typography, Tooltip, Spin, Collapse, Badge, Empty } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import Alert from '../common/WorkspaceAlert';
+import InfoNotice from '../common/InfoNotice';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import { useWardenHostelName } from './WardenWorkspace';
@@ -16,15 +17,22 @@ import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
 import moment from 'moment';
 const { Title, Text } = Typography;
 const { Panel } = Collapse;
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MessBillManagement = () => {
   const hostelName = useWardenHostelName();
   const staff = useStaffWorkspace();
+  const [selectedMonth, setSelectedMonth] = useState(moment());
+  return <MonthlyRegister key={`${staff?.hostel?.id ?? hostelName}-${selectedMonth.format('YYYY-MM')}`}
+    staff={staff} hostelName={hostelName} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} />;
+};
+
+function MonthlyRegister({ staff, hostelName, selectedMonth, setSelectedMonth }) {
   const [loading, setLoading] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
   const [billsLoading, setBillsLoading] = useState(false);
   const [messBills, setMessBills] = useState([]);
   const [dailyCosts, setDailyCosts] = useState([]);
   const [calculatingCosts, setCalculatingCosts] = useState(false);
-  const [selectedMonth, setSelectedMonth] = useState(moment());
   const [summary, setSummary] = useState({
     totalBills: 0,
     totalAmount: 0,
@@ -36,17 +44,45 @@ const MessBillManagement = () => {
     daysWithMeals: 0,
     totalMonthCost: 0
   });
-  const [debugInfo, setDebugInfo] = useState(null);
+  const [costError, setCostError] = useState(false);
+  const [billError, setBillError] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [uncertain, setUncertain] = useState(false);
+  const generating = useRef(false);
+  const latestBills = useRef(0);
+  const latestPreview = useRef(0);
+  const period = [selectedMonth.month() + 1, selectedMonth.year()];
   useEffect(() => {
-    if (selectedMonth) {
-      fetchMessBills(selectedMonth.month() + 1, selectedMonth.year());
-      fetchDailyCosts(selectedMonth.month() + 1, selectedMonth.year());
-    }
+    fetchMessBills(...period);
+    fetchDailyCosts(...period);
+    fetchBillingPreview(...period);
   }, [selectedMonth]);
+  const fetchBillingPreview = async (month, year) => {
+    const request = ++latestPreview.current;
+    setPreviewLoading(true);
+    setPreviewError('');
+    try {
+      const response = await wardenAPI.previewMessBills?.({ month, year });
+      if (request !== latestPreview.current) return;
+      setPreview(response?.data?.data || null);
+    } catch (error) {
+      if (request !== latestPreview.current) return;
+      setPreview(null);
+      setPreviewError(error.response?.data?.message || 'Could not calculate server billing preview.');
+    } finally {
+      if (request === latestPreview.current) setPreviewLoading(false);
+    }
+  };
   const fetchMessBills = async (month, year) => {
+    const request = ++latestBills.current;
     setBillsLoading(true);
     try {
       const response = await wardenAPI.getMessBills({ month, year });
+      if (request !== latestBills.current) return;
+      setBillError(false);
+      setUncertain(false);
       setMessBills(response.data.data.bills || []);
       setSummary(prevSummary => ({
         ...prevSummary,
@@ -57,11 +93,10 @@ const MessBillManagement = () => {
         paidBills: response.data.data.paidBills || 0,
         paidAmount: response.data.data.paidAmount || 0
       }));
-    } catch (error) {
-      console.error('Error fetching mess bills:', error);
-      message.error('Failed to load mess bills');
+    } catch {
+      if (request === latestBills.current) setBillError(true);
     } finally {
-      setBillsLoading(false);
+      if (request === latestBills.current) setBillsLoading(false);
     }
   };
   const fetchDailyCosts = async (month, year) => {
@@ -71,33 +106,13 @@ const MessBillManagement = () => {
       const startDate = moment({ year, month: month - 1, day: 1 }).format('YYYY-MM-DD');
       const endDate = moment({ year, month: month - 1, day: 1 }).endOf('month').format('YYYY-MM-DD');
      
-      console.log(`Fetching menu schedules from ${startDate} to ${endDate}`);
-     
-      // Fetch the served menus for the month
-      const response = await messAPI.getMenuSchedule({ start_date: startDate, end_date: endDate });
-     
-      // Debug info
-      const allMenusCount = response.data.data.length;
-      const servedMenus = response.data.data.filter(schedule => schedule.status === 'served');
-      const servedMenusCount = servedMenus.length;
-      console.log(`Total menus in response: ${allMenusCount}, Served menus: ${servedMenusCount}`);
-     
-      // Save first few menus for debugging
-      const sampleMenus = response.data.data.slice(0, 3).map(m => ({
-        id: m.id,
-        date: m.scheduled_date,
-        meal: m.meal_time,
-        status: m.status,
-        menu_name: m.Menu?.name || 'Unknown'
-      }));
-     
-      setDebugInfo({
-        dateRange: `${startDate} to ${endDate}`,
-        totalMenusFound: allMenusCount,
-        servedMenusFound: servedMenusCount,
-        sampleMenus
+      const hostelId = staff?.hostel?.id;
+      const response = await messAPI.getMenuSchedule({
+        start_date: startDate, end_date: endDate, ...(hostelId ? { hostel_id: hostelId } : {})
       });
-     
+      const servedMenus = response.data.data.filter(schedule => schedule.status === 'served');
+      setCostError(false);
+
       // Create daily cost mapping
       const dailyCostsMap = {};
      
@@ -116,7 +131,6 @@ const MessBillManagement = () => {
         const dateString = moment(menu.scheduled_date).format('YYYY-MM-DD');
         const costPerServing = parseFloat(menu.cost_per_serving || 0);
        
-        console.log(`Adding menu for ${dateString}: ${menu.meal_time}, cost: ${costPerServing}`);
        
         if (dailyCostsMap[dateString]) {
           dailyCostsMap[dateString].total += costPerServing;
@@ -142,7 +156,6 @@ const MessBillManagement = () => {
       const totalMonthCost = dailyCostsArray.reduce((sum, item) => sum + item.total_cost, 0);
       const averageDailyCost = daysWithMeals > 0 ? totalMonthCost / daysWithMeals : 0;
      
-      console.log(`Days with meals: ${daysWithMeals}, Total month cost: ${totalMonthCost}, Average daily cost: ${averageDailyCost}`);
      
       setSummary(prevSummary => ({
         ...prevSummary,
@@ -151,23 +164,20 @@ const MessBillManagement = () => {
         totalMonthCost
       }));
      
-    } catch (error) {
-      console.error('Error fetching daily costs:', error);
-      message.error('Failed to calculate daily costs');
-      setDebugInfo({
-        error: error.message,
-        stack: error.stack
-      });
+    } catch {
+      setCostError(true);
     } finally {
       setCalculatingCosts(false);
     }
   };
   const handleGenerate = async () => {
+    if (generating.current || uncertain || costError || billError || billsLoading || calculatingCosts) return;
+    generating.current = true;
     setLoading(true);
     try {
       const month = selectedMonth.month() + 1;
       const year = selectedMonth.year();
-      const hostelId = staff?.hostel.id;
+      const hostelId = staff?.hostel?.id;
       let amountPerDay = summary.averageDailyCost;
       if (hostelId) {
         const schedules = await messAPI.getMenuSchedule({hostel_id:hostelId,
@@ -178,41 +188,49 @@ const MessBillManagement = () => {
         amountPerDay = servedDays.size ? served.reduce((total,menu) => total + Number(menu.cost_per_serving || 0),0) / servedDays.size : 0;
       }
      
+      if (!Number.isFinite(amountPerDay) || Math.abs(amountPerDay - summary.averageDailyCost) > 0.005) {
+        message.warning('Meal costs changed. Review the updated rate.');
+        await fetchDailyCosts(month, year);
+        return;
+      }
       if (amountPerDay <= 0) {
         message.warning('No served menus found for this month. Please ensure menus are served before generating bills.');
         return;
       }
      
-      await wardenAPI.generateMessBills({
+      const response = await wardenAPI.generateMessBills({
         month,
         year,
         amount_per_day: amountPerDay,
         ...(hostelId ? {hostel_id:hostelId} : {})
       });
      
-      message.success('Mess bills generated successfully');
-      // Refresh the bills list
+      if (response.data?.historicalImport) message.info('Historical bills already exist. No changes made.');
+      else message.success('Mess bills generated');
+      // Refresh the bills list and preview
       fetchMessBills(month, year);
+      fetchBillingPreview(month, year);
      
-    } catch (error) {
-      console.error('Error generating mess bills:', error);
-      message.error('Failed to generate mess bills: ' + error.message);
+    } catch {
+      setUncertain(true);
     } finally {
+      generating.current = false;
       setLoading(false);
     }
   };
   const handleStatusChange = async (id, status) => {
+    if (updatingId != null) return;
+    setUpdatingId(id);
     try {
       await wardenAPI.updateMessBillStatus(id, { status });
       message.success(`Bill status updated to ${status}`);
-     
-      // Refresh the list
       const month = selectedMonth.month() + 1;
       const year = selectedMonth.year();
-      fetchMessBills(month, year);
+      await fetchMessBills(month, year);
     } catch (error) {
-      console.error('Error updating bill status:', error);
-      message.error('Failed to update bill status');
+      message.error(error.response?.data?.message || 'Failed to update bill status');
+    } finally {
+      setUpdatingId(null);
     }
   };
   const columns = [
@@ -220,88 +238,122 @@ const MessBillManagement = () => {
       title: 'Student Name',
       dataIndex: 'MessBillStudent',
       key: 'student',
-      render: (student) => <span>{student?.userName}</span>
+      render: (student) => <span>{student?.userName || 'Unknown'}</span>
     },
     {
       title: 'Bill Amount',
       dataIndex: 'amount',
       key: 'amount',
-      render: (amount) => `₹${parseFloat(amount).toFixed(2)}`
+      align: 'right',
+      render: (amount) => Number.isFinite(Number(amount)) ? inr.format(Number(amount)) : '—'
     },
     {
       title: 'Last Date',
       dataIndex: 'due_date',
       key: 'due_date',
-      render: (date) => moment(date).format('DD/MM/YYYY')
+      render: (date) => date && moment(date).isValid() ? moment(date).format('DD MMM YYYY') : '—'
     },
     {
       title: 'Payment Status',
       dataIndex: 'status',
       key: 'status',
       render: (status) => {
-        let color, icon, label = status.toUpperCase();
-        if (status === 'pending') {
-          color = 'bg-yellow-100 text-yellow-800';
-          icon = <AlertTriangle size={16} className="mr-1 text-yellow-500" />;
-          label = 'UNPAID';
-        } else if (status === 'paid') {
-          color = 'bg-green-100 text-green-800';
-          icon = <CheckCircle size={16} className="mr-1 text-green-500" />;
-        } else if (status === 'overdue') {
-          color = 'bg-red-100 text-red-800';
-          icon = <XCircle size={16} className="mr-1 text-red-500" />;
-          label = 'LAPSED';
-        }
-       
+        const value = String(status || 'unknown').toLowerCase();
+        const config = value === 'paid'
+          ? { color: 'success', icon: <CheckCircle size={13} aria-hidden="true" />, label: 'Paid' }
+          : value === 'overdue'
+            ? { color: 'error', icon: <XCircle size={13} aria-hidden="true" />, label: 'Overdue' }
+            : value === 'pending'
+              ? { color: 'warning', icon: <AlertTriangle size={13} aria-hidden="true" />, label: 'Pending' }
+              : { color: 'default', icon: null, label: value.charAt(0).toUpperCase() + value.slice(1) };
         return (
-          <span className={`px-2 py-1 rounded-full text-xs flex items-center w-fit ${color}`}>
-            {icon} {label}
-          </span>
+          <Tag color={config.color} className="inline-flex items-center gap-1 m-0">
+            {config.icon}
+            <span>{config.label}</span>
+          </Tag>
         );
       }
     },
     {
       title: 'Update Payment',
       key: 'actions',
-      render: (_, record) => (
-        <div className="flex space-x-2">
-          {record.status !== 'paid' && (
-            <Tooltip title="Mark as Paid">
-              <PermissionNativeButton permissionAction="edit"
-                className="p-2 bg-green-500 text-white rounded-control hover:bg-green-600 transition"
-                onClick={() => handleStatusChange(record.id, 'paid')}
-              >
-                <CheckCircle size={16} />
-              </PermissionNativeButton>
-            </Tooltip>
-          )}
-          {record.status === 'pending' && (
-            <Tooltip title="Mark as Lapsed">
-              <PermissionNativeButton permissionAction="edit"
-                className="p-2 bg-red-500 text-white rounded-control hover:bg-red-600 transition"
-                onClick={() => handleStatusChange(record.id, 'overdue')}
-              >
-                <XCircle size={16} />
-              </PermissionNativeButton>
-            </Tooltip>
-          )}
-          {record.status !== 'pending' && (
-            <Tooltip title="Reset to Unpaid">
-              <Popconfirm permissionAction="edit"
-                title="Reset bill status?"
-                description="Are you sure you want to reset this bill to unpaid status?"
-                onConfirm={() => handleStatusChange(record.id, 'pending')}
-                okText="Yes"
-                cancelText="No"
-              >
-                <button className="p-2 bg-gray-500 text-white rounded-control hover:bg-gray-600 transition">
-                  <RefreshCw size={16} />
-                </button>
-              </Popconfirm>
-            </Tooltip>
-          )}
-        </div>
-      )
+      render: (_, record) => {
+        const studentLabel = record.MessBillStudent?.userName || `bill ${record.id}`;
+        const rowBusy = updatingId !== null;
+        return (
+          <div className="flex gap-2">
+            {record.status !== 'paid' && (
+              <Tooltip title="Mark as Paid">
+                <Popconfirm
+                  permissionAction="edit"
+                  title="Mark bill as paid?"
+                  description={`Record payment for ${studentLabel}.`}
+                  okText="Mark paid"
+                  cancelText="Cancel"
+                  disabled={rowBusy}
+                  onConfirm={() => handleStatusChange(record.id, 'paid')}
+                >
+                  <PermissionNativeButton
+                    type="button"
+                    permissionAction="edit"
+                    aria-label={`Mark ${studentLabel} as paid`}
+                    disabled={rowBusy}
+                    className="p-2 bg-green-600 text-white rounded-control hover:bg-green-700 disabled:opacity-50"
+                  >
+                    <CheckCircle size={16} aria-hidden="true" />
+                  </PermissionNativeButton>
+                </Popconfirm>
+              </Tooltip>
+            )}
+            {record.status === 'pending' && (
+              <Tooltip title="Mark as Overdue">
+                <Popconfirm
+                  permissionAction="edit"
+                  title="Mark bill as overdue?"
+                  description={`Flag ${studentLabel}'s bill as overdue.`}
+                  okText="Mark overdue"
+                  cancelText="Cancel"
+                  disabled={rowBusy}
+                  onConfirm={() => handleStatusChange(record.id, 'overdue')}
+                >
+                  <PermissionNativeButton
+                    type="button"
+                    permissionAction="edit"
+                    aria-label={`Mark ${studentLabel} as overdue`}
+                    disabled={rowBusy}
+                    className="p-2 bg-red-600 text-white rounded-control hover:bg-red-700 disabled:opacity-50"
+                  >
+                    <XCircle size={16} aria-hidden="true" />
+                  </PermissionNativeButton>
+                </Popconfirm>
+              </Tooltip>
+            )}
+            {record.status !== 'pending' && (
+              <Tooltip title="Reset to Pending">
+                <Popconfirm
+                  permissionAction="edit"
+                  title="Reset bill status?"
+                  description={`Reset ${studentLabel}'s bill back to pending?`}
+                  okText="Reset"
+                  cancelText="Cancel"
+                  disabled={rowBusy}
+                  onConfirm={() => handleStatusChange(record.id, 'pending')}
+                >
+                  <PermissionNativeButton
+                    type="button"
+                    permissionAction="edit"
+                    aria-label={`Reset ${studentLabel} to pending`}
+                    disabled={rowBusy}
+                    className="p-2 bg-slate-600 text-white rounded-control hover:bg-slate-700 disabled:opacity-50"
+                  >
+                    <RefreshCw size={16} aria-hidden="true" />
+                  </PermissionNativeButton>
+                </Popconfirm>
+              </Tooltip>
+            )}
+          </div>
+        );
+      }
     }
   ];
   const dailyCostColumns = [
@@ -369,54 +421,31 @@ const MessBillManagement = () => {
   };
   return (
     <div className="module-page space-y-6">
-      <WorkspacePageHeader title="Mess Bill Register" description={hostelName || 'Review hostel bills by month.'} icon={Calculator} />
+      <WorkspacePageHeader level={1} title="Mess Bill Register" description={hostelName || 'Review hostel bills by month.'} icon={Calculator} />
      
-      {debugInfo && debugInfo.error && (
-        <Alert
-          message="Error Fetching Menu Data"
-          description={
-            <div>
-              <p><strong>Error:</strong> {debugInfo.error}</p>
-              <p className="mt-2 text-xs whitespace-pre-wrap">{debugInfo.stack}</p>
-            </div>
-          }
-          type="error"
-          showIcon
-          closable
-        />
+      {(billError || uncertain) && (
+        <Alert type="error" showIcon title={uncertain ? 'Generation unconfirmed. Check the register before retrying.' : 'Could not load the bill register.'}
+          action={<RetryButton loading={billsLoading} onClick={() => fetchMessBills(...period)}>Check register</RetryButton>} />
       )}
-     
-      {debugInfo && !debugInfo.error && debugInfo.servedMenusFound === 0 && (
-        <Alert
-          message="No Served Menus Found"
-          description={
-            <div>
-              <p>We found {debugInfo.totalMenusFound} menus for the period {debugInfo.dateRange}, but none are marked as 'served'.</p>
-              <p className="mt-2">Please make sure to mark your menus as served in the Menu Schedule management.</p>
-            </div>
-          }
-          type="warning"
-          showIcon
-          closable
-        />
-      )}
-     
+      {costError && <Alert type="error" showIcon title="Could not load meal costs."
+        action={<RetryButton loading={calculatingCosts} onClick={() => fetchDailyCosts(...period)}>Retry</RetryButton>} />}
+
       <Row gutter={16}>
         <Col xs={24} lg={8}>
           <Card title={<div className="flex items-center"><Calculator className="mr-2" size={18} /> Create Monthly Bills</div>} className="h-full">
             <div className="mb-4">
               <div className="text-gray-700 mb-2">Select Month</div>
               <MomentMonthSelector
+                disabled={loading}
                 value={selectedMonth}
                 onChange={handleMonthChange}
                 className="w-full"
  />
             </div>
            
-            <div className="mb-6 p-4 bg-blue-50 rounded-control">
+            {!costError && !calculatingCosts && <div className="mb-4 p-4 bg-blue-50 rounded-control">
               <div className="flex justify-between items-center mb-1">
-                <span className="text-sm text-blue-700">Average Daily Rate</span>
-                {calculatingCosts && <Spin size="small" />}
+                <span className="text-sm text-blue-700">Average daily meal cost</span>
               </div>
               <div className="text-2xl font-semibold text-blue-900">₹{summary.averageDailyCost.toFixed(2)}</div>
               <div className="text-sm text-blue-700 mt-2">
@@ -428,51 +457,59 @@ const MessBillManagement = () => {
               <div className="text-xs text-blue-700 mt-1">
                 Total month cost: ₹{summary.totalMonthCost.toFixed(2)}
               </div>
-            </div>
-           
-            <div className="mb-4 text-sm text-gray-500">
-              <ul className="list-disc pl-5 space-y-1">
-                <li>Bills are calculated based on meals actually served</li>
-                <li>Daily rate is the sum of breakfast, lunch, and dinner</li>
-                <li>Only documented reductions approved by a warden or admin reduce food charges; attendance alone does not.</li>
-                <li>Ensure mess manager has marked all meals as 'Served'</li>
-              </ul>
-            </div>
-           
-            <Button permissionAction="generate"
-              type="primary"
-              onClick={handleGenerate}
-              loading={loading}
-              disabled={calculatingCosts || summary.averageDailyCost <= 0}
-              className="w-full bg-blue-600 hover:bg-blue-700"
-            >
-              Generate Bills for {selectedMonth.format('MMMM YYYY')}
-            </Button>
-           
-            {debugInfo && debugInfo.sampleMenus && (
-              <div className="mt-4 border rounded-surface p-3 text-xs">
-                <div className="font-medium mb-2">Meal Data Status</div>
-                <p>Found {debugInfo.totalMenusFound} total menus, {debugInfo.servedMenusFound} served.</p>
-                {debugInfo.sampleMenus.length > 0 && (
-                  <div>
-                    <div className="mt-2">Sample menus:</div>
-                    <ul className="list-disc pl-4 mt-1">
-                      {debugInfo.sampleMenus.map((menu, i) => (
-                        <li key={i}>
-                          {menu.date} - {menu.meal} - {menu.status} - {menu.menu_name}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+            </div>}
+
+            {previewLoading && <div className="mb-4 text-sm text-slate-600 flex items-center gap-2"><Spin size="small" /> Calculating server billing preview…</div>}
+            {previewError && (
+              <Alert
+                type="error"
+                showIcon
+                className="mb-4"
+                title="Billing preview unavailable"
+                description={previewError}
+                action={<RetryButton loading={previewLoading} onClick={() => fetchBillingPreview(...period)}>Retry</RetryButton>}
+              />
+            )}
+            {preview && !previewLoading && !previewError && (
+              <div className="mb-4 p-3 rounded-control border border-slate-200 bg-slate-50 text-sm space-y-1" role="region" aria-label="Server billing preview">
+                <div className="font-semibold text-slate-800">Server billing preview</div>
+                <div className="flex justify-between gap-2"><span className="text-slate-600">Scope</span><span className="text-right font-medium">{preview.scopeLabel}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-600">Students</span><span className="tabular-nums">{preview.studentCount}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-600">New bills / existing</span><span className="tabular-nums">{preview.newBillsCount} / {preview.existingBillsCount}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-600">Server daily rate</span><span className="tabular-nums">{inr.format(Number(preview.dailyRate || 0))}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-600">New total</span><span className="font-semibold tabular-nums">{inr.format(Number(preview.newBillsAmount || 0))}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-600">Month grand total</span><span className="tabular-nums">{inr.format(Number(preview.grandTotal || 0))}</span></div>
               </div>
             )}
+            {preview?.historicalImport && !previewLoading && (
+              <InfoNotice tone="info" size="compact" className="mb-4" title="Historical period locked">
+                Imported bills already exist for {selectedMonth.format('MMMM YYYY')}. Generating again makes no changes.
+              </InfoNotice>
+            )}
+            {preview?.legacyConflict && !previewLoading && (
+              <InfoNotice tone="warning" size="compact" className="mb-4" title="Legacy bills detected">
+                Existing bills lack a snapshot. Use a controlled adjustment instead of regenerating.
+              </InfoNotice>
+            )}
+
+            <Popconfirm permissionAction="generate"
+              title={`Generate bills for ${preview?.scopeLabel || hostelName || staff?.hostel?.name || 'this hostel'} · ${selectedMonth.format('MMMM YYYY')}?`}
+              description={preview
+                ? `${preview.newBillsCount} new bills (${inr.format(Number(preview.newBillsAmount || 0))}) · ${preview.existingBillsCount} existing preserved · Server daily rate ${inr.format(Number(preview.dailyRate || 0))}/day.`
+                : `Meal cost ₹${summary.averageDailyCost.toFixed(2)}/day · ${summary.totalBills} existing bills. Final charges depend on billing rules.`}
+              onConfirm={handleGenerate} okText="Generate" cancelText="Cancel"
+              disabled={loading || billsLoading || calculatingCosts || previewLoading || costError || billError || Boolean(previewError) || uncertain || preview?.historicalImport || preview?.legacyConflict || (preview && preview.newBillsCount === 0) || !(summary.averageDailyCost > 0)}>
+              <Button permissionAction="generate" type="primary" block loading={loading}
+                disabled={billsLoading || calculatingCosts || previewLoading || costError || billError || Boolean(previewError) || uncertain || preview?.historicalImport || preview?.legacyConflict || (preview && preview.newBillsCount === 0) || !(summary.averageDailyCost > 0)}>
+                Generate Bills for {selectedMonth.format('MMMM YYYY')}
+              </Button>
+            </Popconfirm>
           </Card>
         </Col>
        
         <Col xs={24} lg={16}>
           <Card title="Daily Rate Details">
-            {calculatingCosts ? <Spin /> : dailyCosts.some(day => day.total_cost > 0) ? (
+            {calculatingCosts ? <Spin /> : costError ? <Empty description="Meal costs unavailable" /> : dailyCosts.some(day => day.total_cost > 0) ? (
               <Table columns={dailyCostColumns} dataSource={dailyCosts} rowKey="date" size="small" scroll={{ x: 560, y: 350 }} pagination={false} />
             ) : <Empty description="No served menus found for this month" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           </Card>
@@ -480,19 +517,19 @@ const MessBillManagement = () => {
       </Row>
       <section className="workspace-data-panel" aria-label="Monthly mess bills">
         <h2 className="workspace-data-toolbar font-semibold">Mess bills for {selectedMonth.format('MMMM YYYY')}</h2>
-        <WorkspaceTableSummary entries={[
+        {!billError && !billsLoading && <WorkspaceTableSummary entries={[
           ['Total registered', summary.totalBills, `₹${summary.totalAmount.toFixed(2)}`],
           ['Unpaid bills', summary.pendingBills, `₹${summary.pendingAmount.toFixed(2)}`],
           ['Collected', summary.paidBills, `₹${summary.paidAmount.toFixed(2)}`],
-        ]} />
+        ]} />}
         <Table
           columns={columns}
-          dataSource={messBills}
+          dataSource={billError ? [] : messBills}
           rowKey="id"
           loading={billsLoading}
           pagination={{ pageSize: 10 }}
           scroll={{ x: 840 }}
-          locale={{ emptyText: "No bills found for the selected month" }}
+          locale={{ emptyText: billError ? "Register unavailable" : "No bills found for the selected month" }}
         />
       </section>
     </div>

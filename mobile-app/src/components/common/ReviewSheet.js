@@ -11,7 +11,7 @@ export default function ReviewSheet({ visible, title, description, busy, onClose
   const close = () => { if (!busy) onClose(); };
   return <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
     <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.overlay}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.keyboard}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
         <Card style={styles.sheet}>
           <View style={styles.heading}>
             <Text accessibilityRole="header" style={styles.title}>{title}</Text>

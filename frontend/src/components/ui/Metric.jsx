@@ -17,7 +17,7 @@ export function Trend({ current, previous, label = 'vs yesterday', lowerIsBetter
 }
 
 export default function Metric({ title, value, context, icon: Icon, tone = 'neutral', trend, onClick, to, quiet, loading, unavailable, opensDialog }) {
-  const ToneIcon = tone === 'clear' ? CheckCircle2 : Icon;
+  const ToneIcon = unavailable ? null : tone === 'clear' ? CheckCircle2 : Icon;
   const detail = unavailable || (tone === 'clear' ? 'All clear' : context);
   const content = <>
     <span className="ui-metric-top">
@@ -27,10 +27,10 @@ export default function Metric({ title, value, context, icon: Icon, tone = 'neut
     <strong>{unavailable ? '—' : value}</strong>
     <span className="ui-metric-foot">
       {detail && <span className="ui-metric-context">{detail}</span>}
-      {trend}
+      {!unavailable && trend}
     </span>
   </>;
-  const className = ['ui-metric', `ui-tone-${tone}`, quiet && 'ui-metric-quiet', (!loading && !unavailable && (to || onClick)) && 'ui-metric-button']
+  const className = ['ui-metric', `ui-tone-${unavailable ? 'neutral' : tone}`, quiet && 'ui-metric-quiet', (!loading && !unavailable && (to || onClick)) && 'ui-metric-button']
     .filter(Boolean).join(' ');
   const arrow = <ArrowRight className="ui-metric-arrow" size={16} aria-hidden="true" />;
   if (loading) return <div className={className} aria-busy="true" aria-label={'Loading ' + title}>

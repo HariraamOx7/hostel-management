@@ -1,6 +1,8 @@
 import React from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+const render = ui => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 vi.mock('../../context/AuthContext',()=>({useAuth:vi.fn()}));
 import { useAuth } from '../../context/AuthContext';
 import Header from './Header';
@@ -30,8 +32,9 @@ describe('Admin workspace switcher',()=>{
     const picker=screen.getByRole('button',{name:'Workspace'});
     expect(picker).toHaveAttribute('aria-expanded','false');
     fireEvent.click(picker);
-    const warden=await screen.findByRole('menuitem',{name:/Warden/});
-    expect(screen.getAllByRole('menuitem')).toHaveLength(4);
+    const dialog = await screen.findByRole('dialog', { name: 'Workspace options' });
+    const warden = within(dialog).getByRole('button', {name:/Warden/});
+    expect(within(dialog).getAllByRole('button')).toHaveLength(4);
     expect(picker).toHaveAttribute('aria-expanded','true');
     fireEvent.click(warden);
     expect(change).not.toHaveBeenCalled();
@@ -47,13 +50,31 @@ describe('Admin workspace switcher',()=>{
     render(<Header workspace="admin" onWorkspaceChange={change} />);
     const picker=screen.getByRole('button',{name:'Workspace'});
     fireEvent.click(picker);
-    const item=await screen.findByRole('menuitem',{name:'Logout'});
-    expect(screen.getAllByRole('menuitem').at(-1)).toBe(item);
+    const dialog = await screen.findByRole('dialog', { name: 'Workspace options' });
+    const item=within(dialog).getByRole('button',{name:'Logout'});
+    expect(within(dialog).getAllByRole('button').at(-1)).toBe(item);
     fireEvent.click(item);
     expect(logout).toHaveBeenCalledTimes(1);
     expect(change).not.toHaveBeenCalled();
     expect(picker).toHaveAttribute('aria-expanded','false');
   });
+  it('moves a draft selection with arrow keys and dismisses without switching', async () => {
+    useAuth.mockReturnValue({user:{role:'admin'},logout:vi.fn()});
+    const change = vi.fn();
+    render(<Header workspace="admin" onWorkspaceChange={change} workspaceHostelOptions={[{id:1,name:'Hall A'},{id:2,name:'Hall B'}]} />);
+    const trigger = screen.getByRole('button', { name:'Workspace' });
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole('dialog', {name:'Workspace options'});
+    fireEvent.click(within(dialog).getByRole('button',{name:/Warden/}));
+    const first = within(dialog).getByRole('radio',{name:/Hall A/});
+    fireEvent.keyDown(first, {key:'ArrowDown'});
+    const second = within(dialog).getByRole('radio',{name:/Hall B/});
+    expect(second).toBeChecked();
+    fireEvent.keyDown(second, {key:'Escape'});
+    expect(trigger).toHaveFocus();
+    expect(change).not.toHaveBeenCalled();
+  });
+
   it('does not offer workspace switching to a regular Warden',()=>{
     useAuth.mockReturnValue({user:{role:'warden'}});
     render(<Header workspace="warden" />);

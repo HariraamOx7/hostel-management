@@ -31,10 +31,10 @@ const VIEWS = [
 ];
 
 const fmtTime = value => {
-  if (!value) return '—';
-  const m = moment(value);
-  if (!m.isValid()) return '—';
-  return m.format(m.isSame(moment(), 'year') ? 'D MMM, h:mm A' : 'D MMM YYYY, h:mm A');
+  if (!value) return 'Not recorded';
+  const m = moment(value).utcOffset(330);
+  if (!m.isValid()) return 'Not recorded';
+  return m.format(m.isSame(moment().utcOffset(330), 'year') ? 'D MMM, h:mm A' : 'D MMM YYYY, h:mm A');
 };
 const fmtSpan = (from, to = moment()) => {
   const mins = Math.max(0, moment(to).diff(moment(from), 'minutes'));
@@ -159,6 +159,7 @@ const SecurityDashboardScreen = ({ navigation, route }) => {
   const [expandedRecord, setExpandedRecord] = useState(null);
   const [recentScans, setRecentScans] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshedAt, setRefreshedAt] = useState(null);
   const [loadError, setLoadError] = useState(false);
 
   const fetchData = useCallback(async (force = false) => {
@@ -175,7 +176,7 @@ const SecurityDashboardScreen = ({ navigation, route }) => {
       const activities = activityRes.data.data || [];
       const outsideList = outsideRes.data.data || [];
 
-      const todayStart = moment().startOf('day');
+      const todayStart = moment().utcOffset(330).startOf('day');
       const now = moment();
       setLists({
         outside: outsideList,
@@ -192,6 +193,7 @@ const SecurityDashboardScreen = ({ navigation, route }) => {
         scanSource.current = scansRes.data.data;
         setRecentScans((scansRes.data.data || []).slice(0, 10));
       }
+      if (force === true) setRefreshedAt(moment().utcOffset(330).format('D MMM, h:mm A'));
       loaded.current = true;
       setLoadError(false);
     } catch (error) {
@@ -227,6 +229,9 @@ const SecurityDashboardScreen = ({ navigation, route }) => {
     <ReferenceHeader title={activity ? 'Gate activity' : 'Security console'} notifications={false} />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
       {can('gate-scan')&&<GateHours/>}
+      {!!refreshedAt && !loading && !loadError && (
+        <Text accessibilityLiveRegion="polite" style={ui.small}>Gate activity and scans refreshed {refreshedAt} IST</Text>
+      )}
       {!activity&&<>
       {can('gate-scan')&&<Button onPress={openScanner}>
         <ScanLine size={22} color={colors.buttonText}/> Verify exit request

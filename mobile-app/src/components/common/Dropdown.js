@@ -70,6 +70,7 @@ function DropdownBase({
       <Touchable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel || placeholder}
+        accessibilityValue={selected ? { text: String(selected.label) } : undefined}
         accessibilityState={{ expanded: open, disabled: Boolean(disabled) }}
         disabled={disabled}
         onPress={toggle}
@@ -81,7 +82,6 @@ function DropdownBase({
         ]}
       >
         <Text
-          numberOfLines={1}
           style={[styles.triggerText, !selected && styles.placeholderText]}
         >
           {selected ? selected.label : placeholder}

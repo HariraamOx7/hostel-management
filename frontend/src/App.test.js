@@ -23,13 +23,13 @@ it.each(['admin', 'mess', 'supplier'])('opens assigned procurement from the %s w
     const data = {
       '/permissions/mine': { role, grants: { [role]: { procurement: ['view'], dashboard: ['view'] } }, procurement: [inventory] },
       '/admin/hostels': inventory.hostels, '/inventories': [inventory],
-      '/procurement/inventories/20/overview': { inventory: { ...inventory, supplier_name: 'Demo vendor' }, requests: [] },
+      '/procurement/inventories/20/overview': { inventory, queues: [] },
     }[config.url] || [];
     return { config, status: 200, headers: {}, data: { data } };
   };
   render(<App />);
   if (role !== 'supplier') fireEvent.click(await screen.findByRole('menuitem', { name: 'Overview' }, { timeout: 20000 }));
-  await screen.findByText(role === 'supplier' ? 'Demo vendor' : 'No requirements for this inventory', {}, { timeout: 20000 });
+  await screen.findByText('All clear', {}, { timeout: 20000 });
   expect(window.location.pathname).toBe('/procurement');
   const overview = requests.find(request => request.url.endsWith('/overview'));
   expect(overview.headers.get('X-Admin-Workspace-Inventory')).toBe(role === 'admin' ? '20' : undefined);
@@ -52,7 +52,7 @@ afterEach(() => {
 it('generates hostel-scoped mess reports on one unified Mess Reports page', async () => {
   localStorage.setItem('token', 'admin-report-token');
   localStorage.setItem('user', JSON.stringify({ userId: 99, role: 'admin' }));
-  window.history.replaceState({}, '', '/dashboard?workspace=admin');
+  window.history.replaceState({}, '', '/admin-reports?workspace=admin');
   const requests = [];
   api.defaults.adapter = async config => {
     requests.push(config);
@@ -65,7 +65,6 @@ it('generates hostel-scoped mess reports on one unified Mess Reports page', asyn
     return { config, status: 200, headers: {}, data: { data } };
   };
   render(<App />);
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mess Reports' }));
   await screen.findByRole('heading', { name: 'Mess Reports' });
   expect(window.location.pathname).toBe('/admin-reports');
 
@@ -155,7 +154,7 @@ it('opens the permitted dashboard on the first Google sign-in', async () => {
 it('generates a mess expense report with category totals and recorded entries', async () => {
   localStorage.setItem('token', 'admin-report-token');
   localStorage.setItem('user', JSON.stringify({ userId: 99, role: 'admin' }));
-  window.history.replaceState({}, '', '/dashboard?workspace=admin');
+  window.history.replaceState({}, '', '/admin-reports?workspace=admin');
   const requests = [];
   api.defaults.adapter = async config => {
     requests.push(config);
@@ -167,7 +166,6 @@ it('generates a mess expense report with category totals and recorded entries', 
     return { config, status: 200, headers: {}, data: { data } };
   };
   render(<App />);
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mess Reports' }));
   expect(await screen.findByRole('heading', { name: 'Mess Reports' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('tab', { name: 'Mess Expense Details' }));
   const hostel = screen.getByRole('combobox', { name: 'Hostel' });
@@ -285,7 +283,7 @@ it('scopes Mess to one inventory option for two member hostels', async () => {
 
   const switcher = screen.getByRole('button', { name: 'Workspace' });
   fireEvent.click(switcher);
-  fireEvent.click(await screen.findByRole('menuitem', { name: /Warden Students, rooms/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Warden Students, rooms/ }));
 
   const wardenRadios = await screen.findByRole('radiogroup', { name: 'Warden hostels' });
   expect(within(wardenRadios).getByRole('radio', { name: 'North Hostel' })).toHaveAttribute('aria-checked', 'false');
@@ -302,7 +300,7 @@ it('scopes Mess to one inventory option for two member hostels', async () => {
   expect(JSON.parse(sessionStorage.getItem('adminWorkspaceScope')).hostel.id).toBe(1);
 
   fireEvent.click(switcher);
-  fireEvent.click(await screen.findByRole('menuitem', { name: /Mess Meals, stock/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Mess Meals, stock/ }));
   const messRadios = await screen.findByRole('radiogroup', { name: 'Mess inventories' });
   const shared = within(messRadios).getByRole('radio', { name: /Shared Inventory.*North Hostel.*South Hostel/ });
   expect(within(messRadios).getAllByRole('radio')).toHaveLength(1);

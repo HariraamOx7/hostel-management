@@ -62,7 +62,11 @@ export default function ButtonWave() {
           return;
         }
         if (ring && !ring.isConnected) document.body.append(ring);
-        effect.frame = window.requestAnimationFrame(checkPosition);
+        // Verify once more after mounting. Never poll layout for the whole animation.
+        if (!effect.settled) {
+          effect.settled = true;
+          effect.frame = window.requestAnimationFrame(checkPosition);
+        }
       };
       active.set(button, effect);
       // Let the original click update the UI before drawing the fallback ripple.

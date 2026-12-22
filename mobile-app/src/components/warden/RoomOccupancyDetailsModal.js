@@ -1,5 +1,5 @@
 import TouchableOpacity from '../common/Touchable';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DoorOpen, X } from 'lucide-react-native';
@@ -45,7 +45,11 @@ export default function RoomOccupancyDetailsModal({ visible, onClose, stats, nav
   const [roomsLoading, setRoomsLoading] = useState(false);
   const [roomsError, setRoomsError] = useState('');
 
+  const request = useRef(0);
+  const pendingSearch = useRef(null);
   const loadRooms = useCallback(async (nextStatus = statusFilter, nextTypeId = roomTypeFilter.id, nextSearch = search) => {
+    clearTimeout(pendingSearch.current);
+    const id = ++request.current;
     setRoomsLoading(true);
     setRoomsError('');
     try {
@@ -54,19 +58,25 @@ export default function RoomOccupancyDetailsModal({ visible, onClose, stats, nav
       if (nextTypeId !== 'all') params.room_type_id = nextTypeId;
       if (nextSearch.trim()) params.search = nextSearch.trim();
       const res = await fetchRoomDetails(params);
-      setRooms(res?.data?.data || []);
+      if (id === request.current) setRooms(res?.data?.data || []);
     } catch (error) {
+      if (id !== request.current) return;
       setRoomsError(error?.response?.data?.message || 'Unable to load room occupancy details.');
     } finally {
-      setRoomsLoading(false);
+      if (id === request.current) setRoomsLoading(false);
     }
   }, [statusFilter, roomTypeFilter.id, search, fetchRoomDetails]);
 
   useEffect(() => {
-    if (visible && activeTab === 'rooms') {
-      loadRooms();
-    }
-  }, [visible, activeTab, statusFilter, roomTypeFilter.id, loadRooms]);
+    if (!visible || activeTab !== 'rooms') return;
+    setRoomsLoading(true);
+    if (search.trim()) pendingSearch.current = setTimeout(loadRooms, 250);
+    else loadRooms();
+    return () => {
+      clearTimeout(pendingSearch.current);
+      request.current++;
+    };
+  }, [visible, activeTab, search, loadRooms]);
 
   const inspectRoomType = (roomTypeId, roomTypeName) => {
     const val = roomTypeId !== null && roomTypeId !== undefined ? String(roomTypeId) : 'all';

@@ -1,5 +1,5 @@
 import { cornerRadius } from '../../theme/cornerRadius';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Dropdown } from 'antd';
 import { Check, ChefHat, ChevronDown, ChevronUp, LogOut, ShieldCheck, Users } from 'lucide-react';
 
@@ -20,6 +20,8 @@ export default function WorkspaceSwitcher({
   onChange,
   onLogout,
 }) {
+  const trigger = useRef(null);
+  const panel = useRef(null);
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(null);
   const [draftSelection, setDraftSelection] = useState({ warden: null, mess: null });
@@ -30,11 +32,35 @@ export default function WorkspaceSwitcher({
   useEffect(() => {
     if (!open) return;
     setExpanded(selected === 'warden' || selected === 'mess' ? selected : null);
-    setDraftSelection(prev => ({
-      warden: selected === 'warden' ? (selectedScope?.id ?? null) : prev.warden,
-      mess: selected === 'mess' ? (selectedScope?.id ?? null) : prev.mess,
-    }));
+    setDraftSelection({
+      warden: selected === 'warden' ? (selectedScope?.id ?? null) : null,
+      mess: selected === 'mess' ? (selectedScope?.id ?? null) : null,
+    });
   }, [open, selected, selectedScope?.id]);
+
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => panel.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  function handleKeys(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+      return;
+    }
+    const group = event.target.closest('[role="radiogroup"]');
+    if (group && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      const choices = [...group.querySelectorAll('[role="radio"]')];
+      const delta = ['ArrowUp', 'ArrowLeft'].includes(event.key) ? -1 : 1;
+      const next = choices[(choices.indexOf(event.target) + delta + choices.length) % choices.length];
+      next?.focus();
+      next?.click();
+    }
+  }
 
   const handleSelectAdmin = () => {
     setOpen(false);
@@ -42,7 +68,7 @@ export default function WorkspaceSwitcher({
   };
 
   const handleConfirmWorkspace = (key, option) => {
-    if (!option) return;
+    if (!option || loading || error) return;
     setOpen(false);
     onChange?.(key === 'warden'
       ? { workspace: key, hostelId: option.id }
@@ -57,9 +83,10 @@ export default function WorkspaceSwitcher({
   const popup = (
     <div className="w-80 sm:w-[340px] max-w-[calc(100vw-24px)] overflow-hidden rounded-surface border border-slate-200 bg-white shadow-xl shadow-slate-900/10">
       <div className="px-5 pt-4 pb-3 border-b border-slate-100">
-        <p className="m-0 text-xs font-semibold uppercase tracking-wider text-slate-400">Switch workspace</p>
+        <p className="m-0 text-sm font-semibold text-slate-700">Switch workspace</p>
       </div>
-      <div className="max-h-[70vh] overflow-y-auto p-2 space-y-1.5" role="menu" aria-label="Workspace options">
+      <div className="max-h-[70vh] overflow-y-auto p-2 space-y-1.5" role="dialog" aria-label="Workspace options"
+        ref={panel} tabIndex={-1} onKeyDown={handleKeys}>
         {workspaces.map(({ key, label, description, icon: Icon, color }) => {
           const isCurrent = selected === key;
 
@@ -68,7 +95,6 @@ export default function WorkspaceSwitcher({
               <button
                 key={key}
                 type="button"
-                role="menuitem"
                 onClick={handleSelectAdmin}
                 style={{ borderRadius: cornerRadius.compact }}
                 className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors ${
@@ -76,7 +102,7 @@ export default function WorkspaceSwitcher({
                 }`}
               >
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control ${color}`}>
-                  <Icon size={18} />
+                  <Icon size={18} aria-hidden="true" />
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-semibold text-slate-800">{label}</span>{' '}
@@ -110,7 +136,6 @@ export default function WorkspaceSwitcher({
             >
               <button
                 type="button"
-                role="menuitem"
                 aria-expanded={isExpanded}
                 onClick={() => setExpanded(current => (current === key ? null : key))}
                 style={{ borderRadius: cornerRadius.compact }}
@@ -119,7 +144,7 @@ export default function WorkspaceSwitcher({
                 }`}
               >
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control ${color}`}>
-                  <Icon size={18} />
+                  <Icon size={18} aria-hidden="true" />
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-semibold text-slate-800">{label}</span>{' '}
@@ -131,9 +156,9 @@ export default function WorkspaceSwitcher({
                   </span>
                 )}
                 {isExpanded ? (
-                  <ChevronUp size={16} className="shrink-0 text-blue-600" />
+                  <ChevronUp size={16} className="shrink-0 text-blue-600" aria-hidden="true" />
                 ) : (
-                  <ChevronDown size={16} className="shrink-0 text-slate-400" />
+                  <ChevronDown size={16} className="shrink-0 text-slate-600" aria-hidden="true" />
                 )}
               </button>
 
@@ -168,13 +193,14 @@ export default function WorkspaceSwitcher({
                       aria-label={`${label} ${isWarden ? 'hostels' : 'inventories'}`}
                       className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100"
                     >
-                      {options.map(option => {
+                      {options.map((option, index) => {
                         const isSelected = pickedId === option.id;
                         return (
                           <button
                             key={option.id}
                             type="button"
                             role="radio"
+                            tabIndex={isSelected || (!pickedOption && index === 0) ? 0 : -1}
                             aria-checked={isSelected}
                             onClick={() =>
                               setDraftSelection(prev => ({ ...prev, [key]: option.id }))
@@ -206,7 +232,7 @@ export default function WorkspaceSwitcher({
                                 </span>
                               )}
                             </span>
-                            {isSelected && <Check size={15} className="shrink-0 text-blue-600" />}
+                            {isSelected && <Check size={15} className="shrink-0 text-blue-600" aria-hidden="true" />}
                           </button>
                         );
                       })}
@@ -220,7 +246,7 @@ export default function WorkspaceSwitcher({
                     className={`mt-3 w-full rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
                       canSwitch
                         ? 'bg-blue-600 text-white hover:bg-blue-700'
-                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        : 'bg-slate-200 text-slate-600 cursor-not-allowed'
                     }`}
                   >
                     Switch to {label}
@@ -234,7 +260,6 @@ export default function WorkspaceSwitcher({
         <div className="my-1 border-t border-slate-100" />
         <button
           type="button"
-          role="menuitem"
           onClick={() => {
             setOpen(false);
             onLogout?.();
@@ -242,7 +267,7 @@ export default function WorkspaceSwitcher({
           style={{ borderRadius: cornerRadius.compact }}
           className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
         >
-          <LogOut size={17} />
+          <LogOut size={17} aria-hidden="true" />
           <span>Logout</span>
         </button>
       </div>
@@ -261,18 +286,19 @@ export default function WorkspaceSwitcher({
       <button
         type="button"
         aria-label="Workspace"
-        aria-haspopup="menu"
+        ref={trigger}
+        aria-haspopup="dialog"
         aria-expanded={open}
         className={`group flex shrink-0 items-center gap-2.5 rounded-control border px-2.5 sm:px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
           open ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50'
         }`}
-        title={triggerTitleParts.join(' · ')}
+        title={triggerTitleParts.join(', ')}
       >
         <span className={`flex h-8 w-8 items-center justify-center rounded-control ${active.color}`}>
-          <ActiveIcon size={17} />
+          <ActiveIcon size={17} aria-hidden="true" />
         </span>
         <span className="hidden sm:block">
-          <span className="block text-[9px] uppercase tracking-wider text-slate-400">Workspace</span>
+          <span className="block text-[11px] font-medium text-slate-600">Workspace</span>
           <span className="block text-sm font-semibold text-slate-700">
             {active.label}
             {activeScopeName ? ` · ${activeScopeName}` : ''}
@@ -280,7 +306,8 @@ export default function WorkspaceSwitcher({
         </span>
         <ChevronDown
           size={15}
-          className={`text-slate-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+          className={`text-slate-600 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
         />
       </button>
     </Dropdown>

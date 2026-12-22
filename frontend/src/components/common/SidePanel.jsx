@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Button, Drawer } from 'antd';
 import './SidePanel.css';
 
@@ -12,14 +12,28 @@ export default function SidePanel({
   afterClose, extra, children, embedded = false, zIndex, getContainer,
 }) {
   const close = onClose || onCancel;
-  const canClose = closable && !confirmLoading;
+  const pending = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const busy = confirmLoading || submitting;
+  const canClose = closable && !busy;
+  const submit = event => {
+    if (pending.current || busy) return;
+    const result = (okButtonProps?.onClick || onOk)?.(event);
+    if (!result?.then) return;
+    pending.current = true;
+    setSubmitting(true);
+    return Promise.resolve(result).finally(() => {
+      pending.current = false;
+      setSubmitting(false);
+    });
+  };
   const actions = footer === undefined ? (
     <>
-      <Button onClick={close} disabled={confirmLoading} {...cancelButtonProps}>{cancelText}</Button>
-      <Button type="primary" onClick={onOk} loading={confirmLoading} {...okButtonProps}>{okText}</Button>
+      <Button onClick={close} {...cancelButtonProps} disabled={busy || cancelButtonProps?.disabled}>{cancelText}</Button>
+      <Button type="primary" {...okButtonProps} onClick={submit} loading={busy || okButtonProps?.loading}>{okText}</Button>
     </>
   ) : footer;
-  const panelFooter = actions == null ? null : <div className="workspace-side-panel-actions">{actions}</div>;
+  const panelFooter = actions == null ? null : <div className="workspace-side-panel-actions" aria-busy={busy} inert={busy || undefined}>{actions}</div>;
   if (embedded) return (open ?? visible) ? <section className={`workspace-side-panel-embedded ${className}`}>
     <h3>{title}</h3><div className="workspace-side-panel-embedded-body">{children}</div>{panelFooter}
   </section> : null;

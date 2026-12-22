@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -7,6 +7,7 @@ import moment from 'moment';
 import api from '../api/api';
 import { usePermissions } from '../auth/PermissionContext';
 import Button from '../components/common/Button';
+import TextInput from '../components/common/Input';
 import Card from '../components/common/Card';
 import DateRangeField from '../components/common/DateRangeField';
 import Dropdown from '../components/common/Dropdown';

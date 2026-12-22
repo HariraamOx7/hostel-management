@@ -61,6 +61,13 @@ function InvoiceEditor({orders,initialOrder,onClose,onSaved}){
   const valid=number.trim()&&buyerName.trim()&&address.trim()&&selected.length&&selected.every(line=>{
     const value=values[line.id];return value.quantity<=line.available&&value.invoice_rate!=null&&value.tax_rate!=null;
   });
+  const blocker=!number.trim()?'Enter the supplier invoice number to continue.'
+    :!buyerName.trim()?'Enter the buyer name to continue.'
+    :!address.trim()?'Enter the buyer billing address to continue.'
+    :!selected.length?'Enter a quantity greater than 0 for at least one accepted receipt line.'
+    :selected.some(line=>values[line.id].quantity>line.available)?'One or more quantities exceed the available accepted quantity.'
+    :selected.some(line=>values[line.id].invoice_rate==null||values[line.id].tax_rate==null)?'Enter rate before tax and tax % for each selected line.'
+    :total<=0?'Invoice total must be greater than zero.':'';
   const patch=(line,field,value)=>setValues(old=>({...old,[line.id]:{invoice_rate:line.order_rate,...old[line.id],[field]:value}}));
   const subtotal=selected.reduce((sum,line)=>sum+amount(values[line.id].quantity,values[line.id].invoice_rate),0);
   const lineTax=selected.reduce((sum,line)=>sum+tax(amount(values[line.id].quantity,values[line.id].invoice_rate),values[line.id].tax_rate),0);
@@ -98,6 +105,7 @@ function InvoiceEditor({orders,initialOrder,onClose,onSaved}){
         <label>Rounding adjustment<InputNumber className="w-full" min={-1} max={1} precision={2} value={rounding} onChange={setRounding}/></label>
       </div>
       <Card size="small"><p>Goods {currency(subtotal)} | Tax {currency(lineTax+tax(freight,freightTax))}</p><strong>Total {currency(total)}</strong></Card>
+      {blocker&&<p role="status" className="m-0 text-sm text-slate-700">{blocker}</p>}
     </div>
   </SidePanel>;
 }
@@ -107,13 +115,17 @@ function PaymentEditor({orders,invoices,initialInvoice,initialOrder,refund=false
   const [value,setValue]=useState(null),[date,setDate]=useState(today()),[mode,setMode]=useState('bank_transfer'),[reference,setReference]=useState(''),[remarks,setRemarks]=useState(''),[busy,setBusy]=useState(false);
   const invoice=invoices.find(row=>row.id===invoiceId);
   const maximum=invoice?(refund?-invoice.balance:invoice.balance):undefined;
+  const blocker=!orderId?'Select a purchase order to continue.'
+    :!(value>0)?'Enter a payment amount greater than zero.'
+    :invoice&&value>maximum?`Amount cannot exceed ${currency(maximum)}.`
+    :!reference.trim()?'Enter a payment reference to continue.':'';
   async function save(){
     setBusy(true);
     try{await api.post(base+'/payments',submission({order_id:orderId,invoice_id:invoiceId,amount:value,payment_date:date,mode,reference,remarks,kind:refund?'refund':'payment'}));message.success(refund?'Refund recorded':'Payment recorded');onSaved();}
     catch(error){message.error(errorText(error));}finally{setBusy(false);}
   }
   return <SidePanel open title={refund?"Record supplier refund":"Record payment"} onClose={onClose} onOk={save} confirmLoading={busy} okText={refund?"Record refund":"Record payment"}
-    okButtonProps={{disabled:!orderId||!reference.trim()||!(value>0)||(invoice&&value>maximum)}}>
+    okButtonProps={{disabled:Boolean(blocker)}}>
     <div className="space-y-3">
       <label className="block">Purchase order<Select disabled={refund} className="w-full" value={orderId} onChange={id=>{setOrder(id);setInvoice(null);setValue(null);}} options={orders.map(order=>({value:order.id,label:order.code+' | '+order.supplier_name}))}/></label>
       <label className="block">Allocate to<Select disabled={refund} className="w-full" value={invoiceId??'advance'} onChange={id=>{setInvoice(id==='advance'?null:id);setValue(null);}}
@@ -127,6 +139,7 @@ function PaymentEditor({orders,invoices,initialInvoice,initialOrder,refund=false
       <label className="block">Mode<Select className="w-full" value={mode} onChange={setMode} options={modes}/></label>
       <label className="block">Payment reference<Input value={reference} maxLength={150} onChange={event=>setReference(event.target.value)}/></label>
       <label className="block">Remarks<Input.TextArea value={remarks} maxLength={2000} onChange={event=>setRemarks(event.target.value)}/></label>
+      {blocker&&<p role="status" className="m-0 text-sm text-slate-700">{blocker}</p>}
     </div>
   </SidePanel>;
 }
@@ -136,18 +149,20 @@ function PaymentAction({payment,invoices,kind,onClose,onSaved}){
   const [invoiceId,setInvoice]=useState(null),[amountValue,setAmount]=useState(null),[reason,setReason]=useState(''),[busy,setBusy]=useState(false);
   const chosen=eligible.find(row=>row.id===invoiceId),maximum=Math.min(payment.unallocated,chosen?.balance||0);
   const reverse=kind==='reverse';
+  const blocker=reverse?(!reason.trim()?'Enter a reason to reverse this payment.':''):(!chosen?'Select an approved invoice to allocate to.':!(amountValue>0)?'Enter an allocation amount greater than zero.':amountValue>maximum?`Amount cannot exceed ${currency(maximum)}.`:'');
   async function save(){
     setBusy(true);
     try{await api.post(base+'/payments/'+payment.id+'/'+kind,reverse?{reason}:submission({invoice_id:invoiceId,amount:amountValue}));message.success(reverse?'Payment reversed':'Advance allocated');onSaved();}
     catch(error){message.error(errorText(error));}finally{setBusy(false);}
   }
   return <SidePanel open title={reverse?'Reverse payment':'Allocate advance'} onClose={onClose} onOk={save} confirmLoading={busy}
-    okText={reverse?'Reverse payment':'Allocate'} okButtonProps={{disabled:reverse?!reason.trim():!chosen||!(amountValue>0)||amountValue>maximum}}>
+    okText={reverse?'Reverse payment':'Allocate'} okButtonProps={{disabled:Boolean(blocker)}}>
     <Card size="small"><strong>{payment.code}</strong><p>{currency(payment.amount)} | {payment.reference}</p>{!reverse&&<p>Unallocated {currency(payment.unallocated)}</p>}</Card>
     {reverse?<>{(payment.allocations||[]).map(allocation=>{const row=invoices.find(invoice=>invoice.id===allocation.invoice_id);return row&&<p key={allocation.id} className="mt-2">{row.invoice_number} | {currency(row.balance)} to {currency(row.balance+(payment.kind==='refund'?-1:1)*allocation.amount)}</p>;})}<label className="block mt-3">Reason<Input.TextArea value={reason} onChange={event=>setReason(event.target.value)}/></label></>:<>
       <label className="block mt-3">Invoice<Select className="w-full" value={invoiceId} onChange={id=>{setInvoice(id);setAmount(null);}} options={eligible.map(row=>({value:row.id,label:row.invoice_number+' | '+currency(row.balance)}))}/></label>
       <label className="block mt-3">Allocation amount<InputNumber className="w-full" min={0.01} max={maximum} precision={2} value={amountValue} onChange={setAmount}/></label>
     </>}
+    {blocker&&<p role="status" className="mt-3 mb-0 text-sm text-slate-700">{blocker}</p>}
   </SidePanel>;
 }
 function CreditEditor({invoice,onClose,onSaved}){
@@ -155,19 +170,25 @@ function CreditEditor({invoice,onClose,onSaved}){
   const options=useFinance('/invoices/'+invoice.id+'/credit-options');
   const [choice,setChoice]=useState(null),[quantity,setQuantity]=useState(null),[number,setNumber]=useState(''),[date,setDate]=useState(today()),[reason,setReason]=useState(''),[busy,setBusy]=useState(false);
   const row=options.data?.find(item=>item.id+':'+item.invoice_line_id===choice);
+  const blocker=!row?'Select a receipt adjustment to credit.'
+    :!(quantity>0)?'Enter a credit quantity greater than zero.'
+    :quantity>row.quantity?`Credit quantity cannot exceed ${row.quantity}.`
+    :!number.trim()?'Enter a credit note number to continue.'
+    :!reason.trim()?'Enter a reason for this credit.':'';
   async function save(){
     setBusy(true);
     try{await api.post(base+'/invoices/'+invoice.id+'/credits',submission({invoice_line_id:row.invoice_line_id,adjustment_id:row.id,quantity,document_number:number,document_date:date,reason}));message.success('Credit recorded');onSaved();}
     catch(error){message.error(errorText(error));}finally{setBusy(false);}
   }
   return <SidePanel open title="Record supplier credit" onClose={onClose} onOk={save} okText="Record credit" confirmLoading={busy}
-    okButtonProps={{disabled:!row||!(quantity>0)||quantity>row?.quantity||!number.trim()||!reason.trim()}}>
+    okButtonProps={{disabled:Boolean(blocker)}}>
     {options.error&&<Alert type="error" title={options.error}/>}
     <label className="block">Receipt adjustment<Select className="w-full" value={choice} onChange={setChoice} options={(options.data||[]).map(item=>({value:item.id+':'+item.invoice_line_id,label:item.item_name+' | '+item.quantity+' | '+item.reason}))}/></label>
     <label className="block mt-3">Credit quantity<InputNumber className="w-full" min={0.01} max={row?.quantity} precision={2} value={quantity} onChange={setQuantity}/></label>
     <label className="block mt-3">Credit note number<Input value={number} onChange={event=>setNumber(event.target.value)}/></label>
     <label className="block mt-3">Date<Input type="date" max={today()} value={date} onChange={event=>setDate(event.target.value)}/></label>
     <label className="block mt-3">Reason<Input.TextArea value={reason} onChange={event=>setReason(event.target.value)}/></label>
+    {blocker&&<p role="status" className="mt-3 mb-0 text-sm text-slate-700">{blocker}</p>}
   </SidePanel>;
 }
 async function downloadDocument(resource,id,filename){

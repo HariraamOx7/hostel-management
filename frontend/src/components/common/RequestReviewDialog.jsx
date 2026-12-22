@@ -18,7 +18,7 @@ export default function RequestReviewDialog({ title, status, open, onClose, busy
       {hostel && <div className="request-review-hostel"><dt>Hostel</dt><dd>{hostel}</dd></div>}
     </dl>}
     {details.length > 0 && <dl className="request-review-details">
-      {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
+      {details.map(([label, value], index) => <div key={`${label}-${index}`}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
     </dl>}
     {children}
   </SidePanel>;

@@ -7,7 +7,7 @@
   --notice-bg: var(--c-info-bg, #eff6ff);
   --notice-border: var(--c-info-border, #bfdbfe);
   --notice-body: var(--c-text, #1e293b);
-  --notice-hover: color-mix(in srgb, var(--notice-fg) 10%, transparent);
+  --notice-hover: rgb(29 78 216 / 10%);
 
   position: relative;
   display: flex;
@@ -28,30 +28,35 @@
   --notice-fg: var(--c-info, #1d4ed8);
   --notice-bg: var(--c-info-bg, #eff6ff);
   --notice-border: var(--c-info-border, #bfdbfe);
+  --notice-hover: rgb(29 78 216 / 10%);
 }
 
 .info-notice-warning {
   --notice-fg: var(--c-warning, #9a5b00);
   --notice-bg: var(--c-warning-bg, #fffaeb);
   --notice-border: var(--c-warning-border, #f5d48f);
+  --notice-hover: rgb(154 91 0 / 10%);
 }
 
 .info-notice-success {
   --notice-fg: var(--c-success, #067647);
   --notice-bg: var(--c-success-bg, #ecfdf3);
   --notice-border: var(--c-success-border, #abefc6);
+  --notice-hover: rgb(6 118 71 / 10%);
 }
 
 .info-notice-danger {
   --notice-fg: var(--c-danger, #b42318);
   --notice-bg: var(--c-danger-bg, #fef3f2);
   --notice-border: var(--c-danger-border, #f4c7c3);
+  --notice-hover: rgb(180 35 24 / 10%);
 }
 
 .info-notice-neutral {
   --notice-fg: var(--c-muted, #475569);
   --notice-bg: var(--c-panel, #f8fafc);
   --notice-border: var(--c-border, #e2e8f0);
+  --notice-hover: rgb(71 85 105 / 10%);
 }
 
 /* Density variants */
@@ -186,28 +191,28 @@
 
 .workspace-alert.ant-alert-info {
   --notice-fg: var(--c-info, #1d4ed8);
-  --notice-hover: color-mix(in srgb, var(--c-info, #1d4ed8) 10%, transparent);
+  --notice-hover: rgb(29 78 216 / 10%);
   background: var(--c-info-bg, #eff6ff);
   border-color: var(--c-info-border, #bfdbfe);
 }
 
 .workspace-alert.ant-alert-warning {
   --notice-fg: var(--c-warning, #9a5b00);
-  --notice-hover: color-mix(in srgb, var(--c-warning, #9a5b00) 10%, transparent);
+  --notice-hover: rgb(154 91 0 / 10%);
   background: var(--c-warning-bg, #fffaeb);
   border-color: var(--c-warning-border, #f5d48f);
 }
 
 .workspace-alert.ant-alert-success {
   --notice-fg: var(--c-success, #067647);
-  --notice-hover: color-mix(in srgb, var(--c-success, #067647) 10%, transparent);
+  --notice-hover: rgb(6 118 71 / 10%);
   background: var(--c-success-bg, #ecfdf3);
   border-color: var(--c-success-border, #abefc6);
 }
 
 .workspace-alert.ant-alert-error {
   --notice-fg: var(--c-danger, #b42318);
-  --notice-hover: color-mix(in srgb, var(--c-danger, #b42318) 10%, transparent);
+  --notice-hover: rgb(180 35 24 / 10%);
   background: var(--c-danger-bg, #fef3f2);
   border-color: var(--c-danger-border, #f4c7c3);
 }

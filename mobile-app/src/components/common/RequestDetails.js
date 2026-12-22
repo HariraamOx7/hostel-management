@@ -35,7 +35,7 @@ export default function RequestDetails({ title, reference, status, statusLabel, 
     <Button variant="secondary" onPress={() => setExpanded(true)}>View details</Button>{children}
   </Card>;
   return <Card style={styles.card}>
-    <View style={styles.headingRow}><Text style={styles.label}>{detailLayout ? kind.toUpperCase() : 'Heading'}{reference ? ` · #${reference}` : ''}</Text>
+    <View style={styles.headingRow}><Text style={styles.label}>{kind || 'Request'}{reference ? ` #${reference}` : ''}</Text>
       <View style={[styles.badge, { backgroundColor: surface }]}><Text style={[styles.status, { color: colors[tone] }]}>
         {statusLabel || String(status || 'Unknown').replace(/_/g, ' ')}
       </Text></View>
@@ -57,7 +57,7 @@ export default function RequestDetails({ title, reference, status, statusLabel, 
         <Detail label="Date to" value={displayDate(toDate, includeTime)} /></View>
       {!!duration && <Text style={styles.duration}>{duration}</Text>}
     </View>}
-    <View style={styles.grid}>{fields.map(field => <Detail key={field.label} {...field} />)}
+    <View style={styles.grid}>{fields.map((field, index) => <Detail key={`${field.label}-${index}`} {...field} />)}
       <Detail label={reasonLabel} value={reason} full /></View>
     {compact && <Button variant="ghost" onPress={() => setExpanded(false)}>Back to summary</Button>}
     {children && <View style={styles.actions}>{children}</View>}

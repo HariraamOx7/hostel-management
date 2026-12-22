@@ -332,7 +332,7 @@ const DashboardRouter = () => {
           case 'create-user':
             return <CreateUser />;
           case 'screen-permissions':
-            return <ScreenPermissions />;
+            return <ScreenPermissions navigationGuard={workspaceGuard} />;
           case 'staff-access':
             return <Navigate to="/create-user?workspace=admin" replace />;
           case 'sessions':
@@ -624,13 +624,13 @@ const DashboardRouter = () => {
   }
 
   return (
-    <Layout currentView={currentView} setCurrentView={setCurrentView} workspace={workspace} onWorkspaceChange={changeWorkspace}
+    <Layout guardNavigation={guardedChange} currentView={currentView} setCurrentView={setCurrentView} workspace={workspace} onWorkspaceChange={changeWorkspace}
       workspaceSelection={workspace} workspaceLoading={scopeLoading} workspaceError={scopeError} onWorkspaceRetry={retryScope}
       workspaceHostelOptions={hostels}
       workspaceMessInventoryOptions={messInventories}
       workspaceScope={staff?.inventory || staff?.hostel || null}>
       <StaffWorkspaceContext.Provider value={staff}>
-        <StaffWorkspaceGuardContext.Provider value={staff ? workspaceGuard : null}>
+        <StaffWorkspaceGuardContext.Provider value={workspaceGuard}>
           {page}
         </StaffWorkspaceGuardContext.Provider>
       </StaffWorkspaceContext.Provider>

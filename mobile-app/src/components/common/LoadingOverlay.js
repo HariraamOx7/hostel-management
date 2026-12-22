@@ -5,7 +5,8 @@ import { View, ActivityIndicator, Modal, StyleSheet } from 'react-native';
 import Card from './Card';
 
 const LoadingOverlay = ({ 
-  visible, 
+  visible,
+  onCancel,
   message = "Loading...",
   subMessage = "",
   size = "large",
@@ -21,12 +22,12 @@ const LoadingOverlay = ({
       statusBarTranslucent
       navigationBarTranslucent
       presentationStyle="overFullScreen"
-      onRequestClose={() => {}}
+      onRequestClose={() => onCancel?.()}
     >
       <View style={styles.backdrop}>
         <Card style={styles.card}>
-          <ActivityIndicator size={size} color={color} />
-          <Text style={styles.message}>
+          <ActivityIndicator accessible={false} size={size} color={color} />
+          <Text accessibilityLiveRegion="polite" accessibilityRole="progressbar" accessibilityState={{ busy: true }} style={styles.message}>
             {message}
           </Text>
           {subMessage ? (

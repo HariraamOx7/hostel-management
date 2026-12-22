@@ -6,7 +6,7 @@ export default function DecisionBar({ onApprove, onDecline, onNext, onShowNext, 
   return <div className="ui-decision-bar" aria-busy={Boolean(busy)}>
     {conflict ? <Alert persistent type="warning" showIcon title={conflict}
       action={onShowNext && <Button onClick={onShowNext}>Show next</Button>} /> : <>
-      {error && <Alert type="error" showIcon title={error} />}
+      {error && <Alert persistent type="error" showIcon title={error} />}
       {children}
       <div className="ui-decision-actions">
         {allowed.reject && onDecline && <Button danger disabled={Boolean(busy)} loading={busy === 'decline'}

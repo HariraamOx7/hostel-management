@@ -1,9 +1,11 @@
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import NotificationBell from './NotificationBell';
 
-const state=vi.hoisted(()=>({user:{userId:7,role:'warden'},rows:[],getNotifications:vi.fn(),markRead:vi.fn(),markAllRead:vi.fn()}));
+const state=vi.hoisted(()=>({user:{userId:7,role:'warden'},rows:[],getNotifications:vi.fn(),markRead:vi.fn(),markAllRead:vi.fn(),procurementDestination:vi.fn(),navigate:vi.fn()}));
+vi.mock('react-router-dom',async()=>{const actual=await vi.importActual('react-router-dom');return {...actual,useNavigate:()=>state.navigate};});
 vi.mock('../../context/AuthContext',()=>({useAuth:()=>({user:state.user})}));
 vi.mock('../../services/api',()=>({notificationAPI:state}));
 vi.mock('antd',()=>{
@@ -11,7 +13,7 @@ vi.mock('antd',()=>{
   const message={error:vi.fn()};
   return {App:{useApp:()=>({message})},Badge:Wrap,
     Button:({children,onClick,disabled,...props})=><button aria-label={props['aria-label']} onClick={onClick} disabled={disabled}>{children}</button>,
-    Drawer:({open,children,title})=>open?<section role="dialog" aria-label="Notifications">{title}{children}</section>:null,
+    Drawer:({open,children,title,extra})=>open?<section role="dialog" aria-label="Notifications">{title}<MemoryRouter>{extra}</MemoryRouter>{children}</section>:null,
     Modal:({open,children,title})=>open?<section role="dialog" aria-label={title}>{children}</section>:null,
     Empty:({description})=><div>{description}</div>,Spin:()=> <span>Loading notifications</span>,
     Alert:({title,description,action})=><div>{title}{description}{action}</div>,
@@ -50,6 +52,23 @@ it('mark-all uses the fetched cutoff and leaves a newly arriving alert unread',a
   fireEvent.click(screen.getByRole('button',{name:'Mark all read'}));
   await waitFor(()=>expect(state.markAllRead).toHaveBeenCalledWith({throughId:12}));
   await screen.findByRole('button',{name:'Notifications, 1 unread'});
+});
+it('navigates procurement notifications through the router without reloading the page',async()=>{
+  state.rows=[{id:21,title:'Purchase order approved',message:'PO-21 is ready.',status:'read',type:'notice',link_type:'procurement_event',createdAt:'2026-10-15T10:00:00Z'}];
+  state.procurementDestination.mockResolvedValue({data:{data:{path:'/procurement/orders/21?workspace=mess'}}});
+  const assign=vi.fn();
+  const originalLocation=window.location;
+  Object.defineProperty(window,'location',{configurable:true,value:{...originalLocation,assign}});
+  try{
+    render(<NotificationBell/>);
+    fireEvent.click(await screen.findByRole('button',{name:'Notifications'}));
+    fireEvent.click(await screen.findByRole('button',{name:'View notification: Purchase order approved'}));
+    fireEvent.click(await screen.findByRole('button',{name:'Open record'}));
+    await waitFor(()=>expect(state.navigate).toHaveBeenCalledWith('/procurement/orders/21?workspace=mess'));
+    expect(assign).not.toHaveBeenCalled();
+  }finally{
+    Object.defineProperty(window,'location',{configurable:true,value:originalLocation});
+  }
 });
 it('polls while visible and removes its timer on unmount',async()=>{
   vi.useFakeTimers();vi.spyOn(document,'visibilityState','get').mockReturnValue('visible');

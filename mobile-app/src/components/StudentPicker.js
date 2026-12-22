@@ -6,9 +6,9 @@ import { Picker } from './common/Picker';
 const StudentPicker = ({ students, selectedStudent, onChange }) => (
   <View>
     <Text>Select Student</Text>
-    <Picker selectedValue={selectedStudent} onValueChange={onChange}>
-      <Picker.Item label="-- Select --" value={null} />
-      {students.map(s => <Picker.Item key={s.id} label={s.name} value={s.id} />)}
+    <Picker accessibilityLabel="Student" selectedValue={selectedStudent} onValueChange={onChange}>
+      <Picker.Item label="Choose student" value={null} />
+      {students.map(s => <Picker.Item key={s.id} label={[s.userName || s.name || 'Student', s.roll_number || s.registerNumber || s.id].join(' · ')} value={s.id} />)}
     </Picker>
   </View>
 );

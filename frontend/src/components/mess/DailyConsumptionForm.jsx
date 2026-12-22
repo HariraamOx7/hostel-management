@@ -12,9 +12,10 @@ const { Title } = Typography;
 
 const DailyConsumptionForm = ({ onSuccess }) => {
   const [form] = Form.useForm();
+  const entries = Form.useWatch('consumptions', form) || [];
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState([]);
-  const [students, setStudents] = useState([]); // New: Students state
+  const [students, setStudents] = useState([]);
   const [mealTypes] = useState(['breakfast', 'lunch', 'dinner', 'snacks']);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -23,7 +24,7 @@ const DailyConsumptionForm = ({ onSuccess }) => {
   useEffect(() => {
     fetchItems();
     fetchCategories();
-    fetchStudents(); // New: Fetch students
+    fetchStudents();
   }, []);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ const DailyConsumptionForm = ({ onSuccess }) => {
     }
   };
 
-  const fetchStudents = async () => { // New: Fetch students
+  const fetchStudents = async () => {
     try {
       // Assuming messAPI has getStudents; adjust if using a different API like userAPI
       const response = await messAPI.getStudents(); // Or replace with appropriate API call
@@ -72,7 +73,7 @@ const DailyConsumptionForm = ({ onSuccess }) => {
     try {
       const consumption_date = values.consumption_date.format('YYYY-MM-DD');
       const meal_type = values.meal_type;
-      const student_id = values.student_id; // New: Include student_id
+      const student_id = values.student_id;
 
       const consumptionsToSubmit = values.consumptions.map(consumption => {
         // compute total quantity using either explicit quantity or per-student * servings
@@ -85,7 +86,7 @@ const DailyConsumptionForm = ({ onSuccess }) => {
         return {
           item_id: consumption.item_id,
           quantity_consumed: totalQty,
-          unit: consumption.unit || getUnitForItem(consumption.item_id),
+          unit: getUnitForItem(consumption.item_id),
           consumption_date,
           meal_type,
           student_id,
@@ -95,7 +96,7 @@ const DailyConsumptionForm = ({ onSuccess }) => {
       });
 
       await messAPI.recordBulkConsumption({ 
-        student_id, // New: Pass student_id at top level if API expects it
+        student_id,
         consumptions: consumptionsToSubmit 
       });
       message.success('Consumption recorded successfully');
@@ -113,34 +114,10 @@ const DailyConsumptionForm = ({ onSuccess }) => {
     return item?.unit || item?.UOM?.abbreviation || 'unit';
   };
 
-  const handleItemSelect = (value, index) => {
-    const item = items.find(i => i.id === value);
-    if (item) {
-      // Set the unit for this item in the form
-      const consumptions = form.getFieldValue('consumptions');
-      consumptions[index].unit = item.UOM?.abbreviation || 'unit';
-      form.setFieldsValue({ consumptions });
-    }
-  };
-
-  // New: Filter students for search by roll_number or name
-  const handleStudentSearch = (input, option) => {
-    const student = students.find(s => s.id === option.key);
-    if (!student) return false;
-    const searchValue = input.toLowerCase();
-    return (
-      student.roll_number.toLowerCase().includes(searchValue) ||
-      student.userName.toLowerCase().includes(searchValue) ||
-      student.userName.toLowerCase().includes(searchValue) // Optional: include userName if available
-    );
-  };
-
-  // New: Display format for student option
-  const studentOptionRender = (option) => {
-    const student = students.find(s => s.id === option.key);
-    if (!student) return option.label;
-    return `${student.roll_number} - ${student.userName}`;
-  };
+  const studentOptions = students.filter(student => student.userId != null).map(student => ({
+    value: student.userId,
+    label: [student.roll_number, student.userName].filter(Boolean).join(' · ') || String(student.userId),
+  }));
 
   return (
     <Card>
@@ -152,31 +129,24 @@ const DailyConsumptionForm = ({ onSuccess }) => {
         initialValues={{
           consumption_date: moment(),
           meal_type: 'lunch',
-          student_id: undefined, // New: Initial student
+          student_id: undefined,
           consumptions: [{}]
         }}
       >
         <Row gutter={16}>
           <Col xs={24} md={8}>
             <Form.Item
-              name="student_id" // New: Student selection field
+              name="student_id"
               label="Student"
               rules={[{ required: true, message: 'Please select student' }]}
             >
               <Select
                 showSearch
                 placeholder="Search student by roll number or name"
-                optionFilterProp="label" // Use custom filter
-                filterOption={handleStudentSearch}
-                optionRender={studentOptionRender}
+                optionFilterProp="label"
+                options={studentOptions}
                 style={{ width: '100%' }}
-              >
-                {students.map(student => (
-                  <Option key={student.userId} value={student.userId}>
-                    {`${student.roll_number} - ${student.userName}`} // Fallback for display
-                  </Option>
-                ))}
-              </Select>
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
@@ -205,11 +175,12 @@ const DailyConsumptionForm = ({ onSuccess }) => {
           </Col>
         </Row>
 
-        <Divider orientation="left">Items Consumed</Divider>
+        <Divider titlePlacement="left">Items Consumed</Divider>
         
         <Row style={{ marginBottom: 16 }}>
           <Col span={24}>
             <Select
+              aria-label="Filter items by category"
               placeholder="Filter by category"
               allowClear
               style={{ width: 200 }}
@@ -223,7 +194,7 @@ const DailyConsumptionForm = ({ onSuccess }) => {
         </Row>
 
         <Form.List name="consumptions">
-          {(fields, { add, remove }) => (
+          {(fields, { add, remove, move }) => (
             <>
               {fields.map(({ key, name, ...restField }, index) => (
                 <Row key={key} gutter={16} align="middle" style={{ marginBottom: 8 }}>
@@ -231,13 +202,13 @@ const DailyConsumptionForm = ({ onSuccess }) => {
                     <Form.Item
                       {...restField}
                       name={[name, 'item_id']}
+                      label={`Item ${index + 1}`}
                       rules={[{ required: true, message: 'Select item' }]}
                     >
                       <Select
                         placeholder="Select item"
                         showSearch
                         optionFilterProp="children"
-                        onChange={(value) => handleItemSelect(value, index)}
                       >
                         {filteredItems.map(item => (
                           <Option key={item.id} value={item.id}>
@@ -251,6 +222,7 @@ const DailyConsumptionForm = ({ onSuccess }) => {
                     <Form.Item
                       {...restField}
                       name={[name, 'qty_per_serving']}
+                      label={`Per student ${index + 1}`}
                       rules={[{ required: false }]}
                     >
                       <InputNumber
@@ -265,6 +237,7 @@ const DailyConsumptionForm = ({ onSuccess }) => {
                     <Form.Item
                       {...restField}
                       name={[name, 'servings']}
+                      label={`Servings ${index + 1}`}
                       rules={[{ required: false }]}
                     >
                       <InputNumber
@@ -279,7 +252,19 @@ const DailyConsumptionForm = ({ onSuccess }) => {
                     <Form.Item
                       {...restField}
                       name={[name, 'quantity']}
-                      rules={[{ required: true, message: 'Enter total quantity' }]}
+                      label={`Total quantity ${index + 1}${entries[index]?.item_id ? ' (' + getUnitForItem(entries[index].item_id) + ')' : ''}`}
+                      dependencies={[['consumptions', name, 'qty_per_serving'], ['consumptions', name, 'servings']]}
+                      rules={[{
+                        validator(_, value) {
+                          const row = form.getFieldValue(['consumptions', name]) || {};
+                          const explicit = Number(value);
+                          const computed = Number(row.qty_per_serving) * Number(row.servings);
+                          if ((Number.isFinite(explicit) && explicit > 0) || (Number.isFinite(computed) && computed > 0)) {
+                            return Promise.resolve();
+                          }
+                          return Promise.reject(new Error('Enter total quantity or both per-student and servings.'));
+                        },
+                      }]}
                     >
                       <InputNumber 
                         placeholder="Total qty" 
@@ -289,10 +274,13 @@ const DailyConsumptionForm = ({ onSuccess }) => {
                       />
                     </Form.Item>
                   </Col>
-                  <Col xs={8} sm={2}>
-                  </Col>
-                  <Col xs={24} sm={2} style={{ textAlign: 'right' }}>
-                    <MinusCircleOutlined onClick={() => remove(name)} style={{ color: 'red' }} />
+                  <Col xs={24} sm={4}>
+                    <div className="flex flex-wrap justify-end gap-1">
+                      {fields.length > 1 && <Button type="text" disabled={!index || loading}
+                        aria-label={`Move item ${index + 1} up`} onClick={() => move(name, name - 1)}>Up</Button>}
+                      <Button danger type="text" disabled={fields.length === 1 || loading}
+                        aria-label={`Remove item ${index + 1}`} onClick={() => remove(name)} icon={<MinusCircleOutlined />} />
+                    </div>
                   </Col>
                 </Row>
               ))}

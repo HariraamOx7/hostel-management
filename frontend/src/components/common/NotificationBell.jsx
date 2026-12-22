@@ -1,3 +1,4 @@
+import { Link, useNavigate } from 'react-router-dom';
 import { useWorkspaceFeedback } from './workspaceFeedback';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Button, Drawer, Empty, Modal, Segmented, Spin } from 'antd';
@@ -15,6 +16,7 @@ import {
 const icons={attendance:CalendarCheck,fee:Receipt,stock:Package,notice:Megaphone,complaint:MessageCircle};
 export default function NotificationBell() {
   const {user}=useAuth();
+  const navigate=useNavigate();
   const {message}=useWorkspaceFeedback();
   const userId=user?.userId||user?.id;
   const [open,setOpen]=useState(false),[filter,setFilter]=useState('all');
@@ -77,13 +79,13 @@ export default function NotificationBell() {
   return <>
     <Badge count={unread} overflowCount={99} size="small" offset={[-3,4]}>
       <button type="button" aria-label={`Notifications${unread?`, ${unread} unread`:''}`} aria-expanded={open} aria-haspopup="dialog"
-        onClick={()=>{setOpen(true);load();}} className="relative flex h-10 w-10 items-center justify-center rounded-control text-slate-500 hover:bg-blue-50 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-        <Bell size={21}/>
+        onClick={()=>{setOpen(true);load();}} className="relative flex h-10 w-10 items-center justify-center rounded-control text-slate-600 hover:bg-blue-50 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+        <Bell size={21} aria-hidden="true"/>
       </button>
     </Badge>
-    <Drawer title={<div className="flex items-center gap-2"><Bell size={20}/><span>Notifications</span><span className="text-xs font-normal text-slate-400">{unread} unread</span></div>}
+    <Drawer title={<div className="flex items-center gap-2"><Bell size={20} aria-hidden="true"/><span>Notifications</span><span className="text-xs font-normal text-slate-600">{unread} unread</span></div>}
       size="min(450px, 96vw)" open={open} onClose={()=>setOpen(false)}
-      extra={<Button size="small" href="/exit-notices">Open Notices</Button>}>
+      extra={<Link to="/exit-notices" onClick={() => setOpen(false)}>Open Notices</Link>}>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <Segmented aria-label="Notification filter" value={filter} onChange={setFilter} options={[{label:'All',value:'all'},{label:'Unread',value:'unread'}]}/>
         <div className="flex items-center gap-2"><Button size="small" aria-label="Refresh notifications" icon={<RefreshCw size={14}/>} onClick={()=>load()} disabled={loading}/>
@@ -96,21 +98,21 @@ export default function NotificationBell() {
         {items.map(item=>{const Icon=icons[item.type]||Bell;const isUnread=item.status==='unread';return <button type="button" key={item.id} disabled={working}
           onClick={()=>read(item)} aria-label={`${isUnread?'Read':'View'} notification: ${item.title}`}
           className={`w-full rounded-surface border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isUnread?'border-blue-100 bg-blue-50/60 hover:bg-blue-50':'border-slate-100 bg-white hover:bg-slate-50'}`}>
-          <div className="flex gap-3"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control ${isUnread?'bg-blue-100 text-blue-600':'bg-slate-100 text-slate-400'}`}><Icon size={17}/></span>
+          <div className="flex gap-3"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control ${isUnread?'bg-blue-100 text-blue-600':'bg-slate-100 text-slate-500'}`} aria-hidden="true"><Icon size={17} aria-hidden="true"/></span>
             <div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><span className={`text-sm ${isUnread?'font-semibold text-slate-800':'font-medium text-slate-600'}`}>{item.title}</span>
-              {isUnread?<span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-500"/>:<Check size={13} className="shrink-0 text-slate-400"/>}</div>
-              <p className="mt-1 mb-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-500 line-clamp-2">{item.message}</p>
-              <span className="text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</span>
+              {isUnread?<span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true"/>:<Check size={13} className="shrink-0 text-slate-500" aria-hidden="true"/>}</div>
+              <p className="mt-1 mb-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600 line-clamp-2">{item.message}</p>
+              <span className="text-xs text-slate-600">{new Date(item.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</span>
             </div></div>
         </button>;})}
       </div>
       {items.length<total&&<Button block className="mt-5" loading={loading} onClick={()=>load(true)}>Load more notifications</Button>}
-      {items.length>0&&<p className="mt-5 text-center text-xs text-slate-400">Select a notification to read it. Updates refresh every 30 seconds.</p>}
+      {items.length>0&&<p className="mt-5 text-center text-xs text-slate-600">Select a notification to read it. Updates refresh every 30 seconds.</p>}
     </Drawer>
     <Modal title={selected?.title} open={Boolean(selected)} onCancel={()=>setSelected(null)} footer={null}>
       <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-600">{selected?.message}</p>
-      {selected?.link_type==='procurement_event'&&<Button type="primary" onClick={async()=>{try{const response=await notificationAPI.procurementDestination(selected.id);window.location.assign(response.data.data.path);}catch(error){message.error(error.response?.data?.message||'Record unavailable.');}}}>Open record</Button>}
-      {selected&&<p className="mt-4 text-xs text-slate-400">{new Date(selected.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</p>}
+      {selected?.link_type==='procurement_event'&&<Button type="primary" onClick={async()=>{try{const response=await notificationAPI.procurementDestination(selected.id);const target=response.data.data.path;setSelected(null);setOpen(false);navigate(target);}catch(error){message.error(error.response?.data?.message||'Record unavailable.');}}}>Open record</Button>}
+      {selected&&<p className="mt-4 text-xs text-slate-600">{new Date(selected.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</p>}
     </Modal>
   </>;
 }

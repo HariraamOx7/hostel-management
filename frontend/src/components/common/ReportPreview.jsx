@@ -18,6 +18,13 @@ export default function ReportPreview({ rows, title, metadata = [], label = key 
   const keys = useMemo(() => reportKeys(rows), [rows]);
   const rowKeys = useMemo(() => new Map(rows.map((row, index) => [row, String(index)])), [rows]);
   const visible = useMemo(() => reportView(rows, { search, filters, sort }), [rows, search, filters, sort]);
+  const rangeErrorId = React.useId();
+  const invalidRange = keys.find(key => {
+    const { min, max, from, to } = filters[key] || {};
+    return (from && to && from > to) ||
+      (min != null && max != null && min !== '' && max !== '' && Number(min) > Number(max));
+  });
+  const blocked = disabled || !visible.length || invalidRange !== undefined;
   const activeCount = Object.values(filters).filter(filter => filter.values?.length || ['min', 'max', 'from', 'to'].some(key => filter[key] != null && filter[key] !== '')).length + (sort.field && sort.order ? 1 : 0);
   const updateFilter = (key, changes) => { setFilters(current => ({ ...current, [key]: { ...current[key], ...changes } })); setPage(1); };
   const scope = [...metadata, ...reportViewDescription({ search, filters, sort }, label), ['Matching rows', visible.length]];
@@ -47,13 +54,13 @@ export default function ReportPreview({ rows, title, metadata = [], label = key 
         <span className="report-entry-count">{visible.length} <span>of {rows.length} entries</span></span>
         {downloadReport ? (canDownload && <Dropdown trigger={['click']} menu={{
           items: managementFormats.map(([key, label]) => ({ key, label })),
-          onClick: ({ key }) => downloadReport(key, { search, filters, sort }),
+          onClick: ({ key }) => !blocked && downloadReport(key, { search, filters, sort }),
         }}>
-          <Button type="primary" loading={downloading} disabled={disabled || !visible.length}
+          <Button type="primary" loading={downloading} disabled={blocked}
             icon={<Download size={15} />}>Download <ChevronDown size={14} /></Button>
         </Dropdown>) : <>
-          <Button permissionAction="export" icon={<Printer size={15} />} disabled={disabled || !visible.length} onClick={() => printTables(tables(), title)}>Print</Button>
-          <Button permissionAction="export" type="primary" icon={<Download size={15} />} disabled={disabled || !visible.length} onClick={exportRows}>Export</Button>
+          <Button permissionAction="export" icon={<Printer size={15} />} disabled={blocked} onClick={() => printTables(tables(), title)}>Print</Button>
+          <Button permissionAction="export" type="primary" icon={<Download size={15} />} disabled={blocked} onClick={exportRows}>Export</Button>
         </>}
       </div>
     </div>
@@ -72,13 +79,16 @@ export default function ReportPreview({ rows, title, metadata = [], label = key 
               options={[...new Set(rows.map(row => reportText(row[key])))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(value => ({ value, label: value || '(Blank)' }))}
               onChange={values => updateFilter(key, { values })} /></div>
               : <div className="report-filter-range">{(type === 'date' ? ['from', 'to'] : ['min', 'max']).map(bound => <label key={bound}>
-                {({ from: 'From', to: 'To', min: 'Minimum', max: 'Maximum' })[bound]}<input aria-label={`${label(key)} ${bound}`} type={type === 'date' ? 'date' : 'number'} step="any" value={filter[bound] ?? ''}
+                {({ from: 'From', to: 'To', min: 'Minimum', max: 'Maximum' })[bound]}<input aria-label={`${label(key)} ${bound}`} type={type === 'date' ? 'date' : 'number'} step="any" aria-invalid={invalidRange === key} aria-describedby={invalidRange === key ? rangeErrorId : undefined} value={filter[bound] ?? ''}
                   onChange={event => updateFilter(key, { [bound]: event.target.value })} />
               </label>)}</div>}
           </div>;
         })}
       </div>
     </details>
+    {invalidRange !== undefined && <p id={rangeErrorId} role="alert">
+      {label(invalidRange)} · {filters[invalidRange].from ? 'End date must be on or after the start date.' : 'Maximum must be at least the minimum.'}
+    </p>}
     {!compact && <InfoNotice size="inline" className="mb-3" closeLabel="Dismiss report note">{`${visible.length} of ${rows.length} rows. ${downloadReport ? 'Downloads include' : 'Print and export include'} every matching row in the selected order, across all pages.`}</InfoNotice>}
     <Table size="middle" rowKey={row => rowKeys.get(row)} dataSource={visible} scroll={{ x: 'max-content' }}
       columns={keys.map(key => ({ title: label(key), key, dataIndex: key, align: compact && reportFieldType(rows, key) === 'number' ? 'right' : undefined, render: (value, row) => formatValue(value, key, row), sorter: true, sortOrder: sort.field === key ? sort.order : null }))}

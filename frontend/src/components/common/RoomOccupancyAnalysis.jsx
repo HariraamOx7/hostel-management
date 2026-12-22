@@ -214,7 +214,7 @@ const RoomOccupancyAnalysis = ({
 
   const barData = {
     labels: barSource.map((item) =>
-      chartView === 'hostel'
+      barSource === byHostel
         ? item.hostelName
         : (showHostelBreakdown && activeHostelFilter === 'all' && byHostel.length > 1
           ? `${item.hostelName} • ${item.roomTypeName}`
@@ -634,8 +634,8 @@ const RoomOccupancyAnalysis = ({
         <div className="lg:col-span-7 p-4 rounded-lg border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <Text strong className="inline-flex items-center gap-2">
-              <Layers size={15} />
-              
+              <Layers size={15} aria-hidden="true" />
+              {barSource === byHostel ? 'Room occupancy by hostel' : 'Room occupancy by room type'}
             </Text>
             {showHostelBreakdown && activeHostelFilter === 'all' && byHostel.length > 1 && (
               <Space size="small">
@@ -657,13 +657,26 @@ const RoomOccupancyAnalysis = ({
             )}
           </div>
           {barSource.length > 0 ? (
-            <div style={{ height: 220 }}>
-              <Bar
-               
-                data={barData}
-                options={stackedBarOptions}
-              />
-            </div>
+            <>
+              <div style={{ height: 220 }} aria-hidden="true">
+                <Bar data={barData} options={stackedBarOptions} />
+              </div>
+              <details>
+                <summary>Room counts</summary>
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="w-full text-left">
+                    <thead><tr><th scope="col">{barSource === byHostel ? 'Hostel' : 'Room type'}</th>
+                      {barData.datasets.map(series => <th key={series.label} scope="col">{series.label}</th>)}
+                    </tr></thead>
+                    <tbody>{barData.labels.map((label, index) => (
+                      <tr key={`${label}-${index}`}><th scope="row">{label}</th>
+                        {barData.datasets.map(series => <td key={series.label}>{series.data[index]}</td>)}
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </details>
+            </>
           ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No room breakdown available yet." />
           )}

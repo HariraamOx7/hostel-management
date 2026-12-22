@@ -27,7 +27,7 @@ const workspaceTheme = {
     Card: { bodyPadding: 24, headerFontSize: text.lg },
     Table: {
       headerBg: color.panel, headerColor: color.muted, headerSplitColor: 'transparent',
-      rowHoverBg: color.surface, bodySortBg: color.surface, borderColor: color.border,
+      rowHoverBg: color.panel, bodySortBg: color.surface, borderColor: color.border,
       cellPaddingBlock: 12, cellPaddingInline: 16,
     },
     Tabs: { horizontalItemGutter: 24, titleFontSize: text.base, itemSelectedColor: color.primary },

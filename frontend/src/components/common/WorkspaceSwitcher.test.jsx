@@ -15,6 +15,23 @@ describe('WorkspaceSwitcher', { timeout: 30000 }, () => {
     { id: 1, name: 'BOYS HOSTEL 1' },
     { id: 2, name: 'BOYS HOSTEL 2' },
   ];
+  it('moves selection by keyboard, refuses revoked choices and returns focus on Escape', async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<WorkspaceSwitcher selected="warden" hostelOptions={hostels} onChange={onChange} />);
+    const trigger = screen.getByRole('button', { name: 'Workspace' });
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Workspace options' });
+    const choices = await within(dialog).findAllByRole('radio');
+    fireEvent.keyDown(choices[0], { key: 'ArrowDown' });
+    expect(choices[1]).toHaveFocus();
+    expect(choices[1]).toHaveAttribute('aria-checked', 'true');
+    rerender(<WorkspaceSwitcher selected="warden" hostelOptions={[hostels[0]]} onChange={onChange} />);
+    expect(screen.getByRole('button', { name: 'Switch to Warden' })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('picks a hostel for Warden and an inventory for Mess', async () => {
     const onChange = vi.fn();
     render(
@@ -31,7 +48,7 @@ describe('WorkspaceSwitcher', { timeout: 30000 }, () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Warden/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Warden/ }));
 
     const wardenGroup = await screen.findByRole('radiogroup', { name: 'Warden hostels' });
     expect(within(wardenGroup).getByRole('radio', { name: 'BOYS HOSTEL 1' })).toHaveAttribute('aria-checked', 'false');
@@ -45,7 +62,7 @@ describe('WorkspaceSwitcher', { timeout: 30000 }, () => {
     expect(onChange).toHaveBeenCalledWith({ workspace: 'warden', hostelId: 1 });
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Mess/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Mess/ }));
 
     const messGroup = await screen.findByRole('radiogroup', { name: 'Mess inventories' });
     expect(within(messGroup).getAllByRole('radio')).toHaveLength(2);

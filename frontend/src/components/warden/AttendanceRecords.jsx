@@ -12,6 +12,7 @@ import { useWardenHostelName, wardenListPagination } from './WardenWorkspace';
 import { wardenAPI } from '../../services/api';
 import { initialBillingDate } from '../../utils/billingDate';
 import { categoryInfo } from '../../utils/reductionOptions';
+import { StaffWorkspaceGuardContext } from '../../context/StaffWorkspaceContext';
 import { ScopeAnchor, useScopeDraft, useWorkspaceScope } from '../common/WorkspaceScope';
 
 const attendanceOptions = [
@@ -21,7 +22,7 @@ const attendanceOptions = [
 ];
 
 export default function AttendanceRecords() {
-  const { message } = useWorkspaceFeedback();
+  const { message, modal } = useWorkspaceFeedback();
   const [date, setDate] = useState(() => initialBillingDate().format('YYYY-MM-DD'));
   const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('view') === 'monthly' ? 'monthly' : 'daily');
   const [students, setStudents] = useState([]), [rows, setRows] = useState([]), [legacy, setLegacy] = useState([]);
@@ -33,15 +34,43 @@ export default function AttendanceRecords() {
   const hostelName = useWardenHostelName();
   const needsHostel = scope?.kind === 'hostel' && scope.allHostels;
   useScopeDraft(Object.keys(changes).length > 0, saving);
+  const request = useRef(0);
+  const hasDraft = Object.keys(changes).length > 0;
+  useEffect(() => {
+    if (!hasDraft) return;
+    const warn = event => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasDraft]);
+  function changeContext(proceed) {
+    if (savingRef.current) return;
+    if (!hasDraft) return proceed();
+    modal.confirm({
+      title: 'Discard unsaved attendance?',
+      okText: 'Discard', cancelText: 'Stay', autoFocusButton: 'cancel',
+      okButtonProps: { danger: true }, onOk: proceed,
+    });
+  }
+  const navigationGuard = React.useContext(StaffWorkspaceGuardContext);
+  useEffect(() => {
+    if (scope || !navigationGuard || !hasDraft) return;
+    navigationGuard.current = changeContext;
+    return () => { if (navigationGuard.current === changeContext) navigationGuard.current = null; };
+  }, [navigationGuard, scope, hasDraft, modal]);
   const load = useCallback(async () => {
+    const id = ++request.current;
     setLoading(true); setChanges({}); setLoadError('');
     try {
       const [people, records] = await Promise.all([wardenAPI.getAttendanceRoster(), wardenAPI.getAttendance(view === 'daily' ? { date } : {view:'monthly',month:Number(date.slice(5,7)),year:Number(date.slice(0,4))})]);
+      if (id !== request.current) return;
       setStudents(people.data.data || []); setRows(records.data.data || []); setLegacy(records.data.legacyMonthlySummaries || []);
-    } catch (error) { setLoadError(error.message); message.error(error.message); }
-    finally { setLoading(false); }
+    } catch (error) {
+      if (id !== request.current) return;
+      setRows([]); setStudents([]); setLegacy([]);
+      setLoadError(error.message || 'Try again.');
+    } finally { if (id === request.current) setLoading(false); }
   }, [date, view]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); return () => { request.current++; }; }, [load]);
   const roster = useMemo(() => {
     const data = view === 'monthly' ? rows.map(row => ({...row,key:`${row.student_id}:${row.date}`,person:row.Student}))
       : students.map(student => {
@@ -57,12 +86,28 @@ export default function AttendanceRecords() {
     if (needsHostel || savingRef.current || loading || loadError || !entries.length) return;
     savingRef.current = true;
     setSaving(true);
+    let confirmed = 0;
     try {
       for (let offset = 0; offset < entries.length; offset += 1000) {
-        await wardenAPI.bulkMarkAttendance({ date, attendanceData: entries.slice(offset, offset + 1000) });
+        const batch = entries.slice(offset, offset + 1000);
+        await wardenAPI.bulkMarkAttendance({ date, attendanceData: batch });
+        confirmed += batch.length;
       }
       message.success(successMessage); await load();
-    } catch (error) { message.error(error.message); await load(); }
+    } catch (error) {
+      if (confirmed) {
+        const saved = new Map(entries.slice(0, confirmed).map(row => [Number(row.student_id), row]));
+        setRows(previous => {
+          const unchanged = previous.filter(row => !saved.has(Number(row.student_id)));
+          const existing = new Map(previous.map(row => [Number(row.student_id), row]));
+          return [...unchanged, ...Array.from(saved, ([id, entry]) => ({
+            ...existing.get(id), ...entry, date, source: 'Manual',
+          }))];
+        });
+      }
+      setChanges(Object.fromEntries(entries.slice(confirmed).map(row => [row.student_id, row.status])));
+      message.error(error.message || 'Could not save attendance.');
+    }
     finally { savingRef.current = false; setSaving(false); }
   };
   const markAll = status => {
@@ -88,39 +133,37 @@ export default function AttendanceRecords() {
     }] : [])
   ];
   return <div className="module-page warden-page">
-    <WorkspaceContextHeader title="Attendance" headingAs="h1" scope={hostelName}
-      description={hostelName ? `Record daily attendance for ${hostelName}.` : 'Record daily hostel attendance.'} />
+    <WorkspaceContextHeader title="Attendance" headingAs="h1" scope={hostelName} />
     <div className="warden-page-stack">
     <ScopeAnchor />
     {needsHostel && <Alert persistent type="info" showIcon title="Choose a hostel above to mark attendance. You can still browse all attendance records." />}
-    <Alert persistent type="info" showIcon closable title="Attendance records presence; it does not grant reduction"
-      description="Absent or OD entries alone do not reduce food charges. Approved reduction requests mark their dates automatically. To correct an approval-linked entry, use Mess Reductions." />
-    {loadError && <Alert type="error" showIcon message="Unable to load attendance" description={loadError} />}
+    <Alert persistent type="info" showIcon closable title="Only approved mess reductions affect food charges." />
+    {loadError && <Alert persistent type="error" showIcon title="Unable to load attendance" action={<Button onClick={load}>Retry</Button>} description={loadError} />}
     <section className="workspace-data-panel warden-table-panel" aria-label="Attendance roster">
       <div className="workspace-data-toolbar" aria-label="Attendance filters and actions">
       <div className="warden-attendance-filters">
-        <label className="flex flex-col gap-2"><span>View</span><Select aria-label="Attendance view" disabled={saving} value={view} onChange={setView} style={{width:'100%'}} options={[{value:'daily',label:'Daily attendance'},{value:'monthly',label:'Monthly attendance'}]} /></label>
+        <label className="flex flex-col gap-2"><span>View</span><Select aria-label="Attendance view" disabled={saving} value={view} onChange={next => changeContext(() => setView(next))} style={{width:'100%'}} options={[{value:'daily',label:'Daily attendance'},{value:'monthly',label:'Monthly attendance'}]} /></label>
         <div className="flex flex-col gap-2">
           <label htmlFor="attendance-period">{view === 'monthly' ? 'Month' : 'Date'}</label>
           {view === 'monthly' ? <MonthStringSelector id="attendance-period" aria-label="Attendance month" disabled={saving}
-            value={date.slice(0, 7)} onChange={month => setDate(`${month}-01`)} />
+            value={date.slice(0, 7)} onChange={month => changeContext(() => setDate(`${month}-01`))} />
             : <input id="attendance-period" aria-label="Attendance date" disabled={saving} type="date" value={date}
-              onChange={event => { if (event.target.value) setDate(event.target.value); }} className="border border-slate-300 px-3 rounded-control h-10 w-full bg-white" />}
+              onChange={event => { const next = event.target.value; if (next && next !== date) changeContext(() => setDate(next)); }} className="border border-slate-300 px-3 rounded-control h-10 w-full bg-white" />}
         </div>
         <label className="flex flex-col gap-2"><span>Student</span><Input aria-label="Search attendance" placeholder="Search name or roll number" prefix={<Search size={16} aria-hidden="true" />} allowClear value={search} onChange={e=>setSearch(e.target.value)} /></label>
-        <Button onClick={load} disabled={saving} loading={loading}>Refresh</Button>
+        <Button onClick={() => changeContext(load)} disabled={saving} loading={loading}>Refresh</Button>
       </div>
       {view==='daily'&&<div className="mt-5 pt-5 border-t border-slate-200 space-y-4">
-        <Typography.Text strong>{[hostelName, date].filter(Boolean).join(' · ')}</Typography.Text>
+        <Typography.Text strong>Daily attendance</Typography.Text>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Space wrap size={12}><Button permissionAction="edit" disabled={needsHostel||saving||loading||!!loadError||!editable.length} onClick={()=>markAll('P')}>Present all</Button>
             <Button permissionAction="edit" danger disabled={needsHostel||saving||loading||!!loadError||!editable.length} onClick={()=>markAll('A')}>Absent all</Button></Space>
           <Button permissionAction="edit" type="primary" loading={saving} disabled={saving||loading||!!loadError||!Object.keys(changes).length} onClick={()=>save(Object.entries(changes).map(([student_id,status])=>({student_id:Number(student_id),status})))}>Save attendance ({Object.keys(changes).length})</Button>
         </div>
-        <InfoNotice size="inline" closeLabel="Dismiss bulk action help">Present all and Absent all select the entire roster, including students hidden by search or pagination. Adjust individual students, then click Save attendance to confirm. Approved reduction entries stay locked.</InfoNotice>
+        <InfoNotice size="inline" closeLabel="Dismiss bulk action help">Bulk changes include students outside this page and search. Approved reductions stay locked.</InfoNotice>
       </div>}
       </div>
-      <div className="workspace-data-note">{students.length} enrolled students · {rows.length} recorded student-days</div>
+      <div className="workspace-data-note">{students.length} enrolled students, {rows.length} recorded student-days</div>
       <Table key={`${view}:${date}:${search}`} rowKey="key" columns={columns} dataSource={source} loading={loading} scroll={{x:800}}
         pagination={wardenListPagination(view === 'daily' ? 5 : 10, view === 'daily' ? 'students' : 'student-days')} />
     </section>

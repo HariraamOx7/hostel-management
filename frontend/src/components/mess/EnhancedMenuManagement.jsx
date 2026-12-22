@@ -1,5 +1,5 @@
 import { cornerRadius } from '../../theme/cornerRadius';
-import { PermissionNativeButton } from '../common/PermissionControls';
+import { PermissionButton, PermissionNativeButton, PermissionPopconfirm } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Card, Table, Button, Tag, Space, Modal,
@@ -103,6 +103,7 @@ const SectionHeading = ({ icon: Icon, children }) => (
 const EnhancedMenuManagement = () => {
   const [menus, setMenus] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [drawerLoading, setDrawerLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [editingMenu, setEditingMenu] = useState(null);
@@ -138,10 +139,6 @@ const EnhancedMenuManagement = () => {
   // Initial setup
   useEffect(() => {
     fetchItems();
-    const link = document.createElement('link');
-    link.href = 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap';
-    link.rel = 'stylesheet';
-    document.head.appendChild(link);
   }, []);
 
   // Trigger fetch whenever meal type changes (Fixes the "one step behind" issue)
@@ -186,7 +183,7 @@ const EnhancedMenuManagement = () => {
   };
 
   const handleViewMenu = async (menu) => {
-    setLoading(true);
+    setDrawerLoading(true);
     try {
       const response = await messAPI.getMenuWithItems(menu.id);
       setCurrentMenu(response.data.data);
@@ -194,27 +191,18 @@ const EnhancedMenuManagement = () => {
     } catch {
       message.error('Failed to load menu details');
     } finally {
-      setLoading(false);
+      setDrawerLoading(false);
     }
   };
 
-  const handleDelete = (id) => {
-    Modal.confirm({
-      title: 'Delete this menu?',
-      content: 'This will permanently remove the menu and all associated items.',
-      okText: 'Delete',
-      okType: 'danger',
-      cancelText: 'Cancel',
-      onOk: async () => {
-        try {
-          await messAPI.deleteMenu(id);
-          message.success('Menu removed');
-          fetchMenus();
-        } catch (error) {
-          message.error(error.response?.data?.message || 'Failed to delete menu');
-        }
-      },
-    });
+  const handleDelete = async (id) => {
+    try {
+      await messAPI.deleteMenu(id);
+      message.success('Menu removed');
+      fetchMenus();
+    } catch (error) {
+      message.error(error.response?.data?.message || 'Failed to delete menu');
+    }
   };
 
   const handleApplyClick = (menu) => {
@@ -290,7 +278,9 @@ const EnhancedMenuManagement = () => {
             onClick={() => handleApplyClick(record)}
             variant="primary"
           >Apply</ActionBtn>
-          <ActionBtn icon={<Trash2 size={13}/>} onClick={() => handleDelete(record.id)} variant="danger" />
+          <PermissionPopconfirm permissionAction="delete" title={`Delete menu “${record.name}”?`} description="This permanently removes the menu and its components." okText="Delete" okButtonProps={{ danger: true }} onConfirm={() => handleDelete(record.id)}>
+            <ActionBtn icon={<Trash2 size={13} aria-hidden="true" />} ariaLabel={`Delete ${record.name}`} variant="danger" />
+          </PermissionPopconfirm>
         </div>
       ),
     },
@@ -317,8 +307,7 @@ const EnhancedMenuManagement = () => {
       }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
-        .pm-table .ant-table { background: transparent; font-family: 'DM Sans', sans-serif; }
+        .pm-table .ant-table { background: transparent; }
         .pm-table .ant-table-thead > tr > th {
           background: #F7F8FA !important;
           border-bottom: 1px solid ${T.border} !important;
@@ -401,18 +390,19 @@ const EnhancedMenuManagement = () => {
           <div style={{
             background: T.surface, border: `1px solid ${T.border}`,
             borderRadius: cornerRadius.surface, padding: '14px 20px',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between',
             marginBottom: 16, boxShadow: T.shadow,
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Filter size={14} color={T.inkSoft} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <Filter size={14} color={T.inkSoft} aria-hidden="true" />
               <span style={{ fontSize: 12, fontWeight: 600, color: T.inkSoft, marginRight: 4, letterSpacing: '0.04em' }}>
                 FILTER
               </span>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {['all', ...Object.keys(mealConfig)].map(type => (
                   <button
                     key={type}
+                    type="button"
                     onClick={() => setSelectedMealType(type)}
                     style={{
                       padding: '4px 12px', borderRadius: cornerRadius.tag, border: `1px solid`,
@@ -420,8 +410,7 @@ const EnhancedMenuManagement = () => {
                       background: selectedMealType === type ? T.accentBg : 'transparent',
                       color: selectedMealType === type ? T.accent : T.inkMid,
                       fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                      fontFamily: "'DM Sans', sans-serif",
-                      transition: 'all 0.15s',
+                      transition: 'background 0.15s, border-color 0.15s, color 0.15s',
                     }}
                   >
                     {type === 'all' ? 'All' : mealConfig[type].label}
@@ -430,24 +419,16 @@ const EnhancedMenuManagement = () => {
               </div>
             </div>
 
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              background: T.bg, border: `1px solid ${T.border}`,
-              borderRadius: cornerRadius.control, padding: '7px 12px', width: 260,
-            }}>
-              <Search size={14} color={T.inkSoft} />
-              <input
-                placeholder="Search menus…"
-                value={searchText}
-                onChange={e => setSearchText(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && fetchMenus()}
-                style={{
-                  border: 'none', outline: 'none', background: 'transparent',
-                  fontSize: 13, color: T.ink, fontFamily: "'DM Sans', sans-serif",
-                  flex: 1,
-                }}
-              />
-            </div>
+            <Input
+              aria-label="Search menus"
+              placeholder="Search menus…"
+              prefix={<Search size={14} color={T.inkSoft} aria-hidden="true" />}
+              value={searchText}
+              onChange={e => setSearchText(e.target.value)}
+              onPressEnter={fetchMenus}
+              allowClear
+              style={{ width: 'min(100%, 260px)' }}
+            />
           </div>
 
           {/* ── Table ── */}
@@ -461,6 +442,7 @@ const EnhancedMenuManagement = () => {
               dataSource={menus}
               rowKey="id"
               loading={loading}
+              scroll={{ x: 700 }}
               pagination={{
                 pageSize: 8,
                 style: { padding: '12px 16px' },
@@ -599,28 +581,33 @@ const EnhancedMenuManagement = () => {
                           {item.quantity} {item.unit}
                         </div>
                       </div>
-                      <PermissionNativeButton permissionAction="delete"
-                        onClick={async () => {
+                      <PermissionPopconfirm
+                        permissionAction="delete"
+                        title={`Remove ${item.tbl_Item?.name || 'this component'}?`}
+                        okText="Remove"
+                        okButtonProps={{ danger: true }}
+                        onConfirm={async () => {
                           try {
-                            // ✅ CORRECT: Pass the menu ID and the specific ITEM ID
                             await messAPI.removeItemFromMenu(currentMenu.menu.id, item.item_id);
                             message.success('Item removed from menu');
                             handleViewMenu(currentMenu.menu);
-                          } catch (err) {
+                          } catch {
                             message.error('Could not remove item');
                           }
                         }}
-                        style={{
-                          background: 'none', border: 'none', cursor: 'pointer',
-                          color: T.inkSoft, padding: 4, borderRadius: cornerRadius.control,
-                          display: 'flex', alignItems: 'center',
-                          transition: 'color 0.15s',
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.color = T.danger}
-                        onMouseLeave={e => e.currentTarget.style.color = T.inkSoft}
                       >
-                        <Trash2 size={14} />
-                      </PermissionNativeButton>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.tbl_Item?.name || 'component'}`}
+                          style={{
+                            background: 'none', border: 'none', cursor: 'pointer',
+                            color: T.inkMid, padding: 6, borderRadius: cornerRadius.control,
+                            display: 'flex', alignItems: 'center',
+                          }}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </PermissionPopconfirm>
                     </div>
                   ))}
                 </div>
@@ -675,19 +662,17 @@ const EnhancedMenuManagement = () => {
                     </Form.Item>
                   </Col>
                 </Row>
-                <PermissionNativeButton permissionAction={editingMenu ? 'edit' : 'create'}
+                <PermissionNativeButton permissionAction="edit"
                   type="submit"
+                  disabled={drawerLoading}
                   style={{
                     width: '100%', padding: '9px 0', borderRadius: cornerRadius.control, border: 'none',
                     background: T.accentBg, color: T.accent, fontWeight: 700, fontSize: 13,
-                    cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+                    cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-                    transition: 'background 0.15s',
                   }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#D4E6FF'}
-                  onMouseLeave={e => e.currentTarget.style.background = T.accentBg}
                 >
-                  <Plus size={15} /> Add to Menu
+                  <Plus size={15} aria-hidden="true" /> Add to Menu
                 </PermissionNativeButton>
               </Form>
             </div>
@@ -711,7 +696,10 @@ const EnhancedMenuManagement = () => {
             </div>
           }
           open={applyModalVisible}
-          onCancel={() => setApplyModalVisible(false)}
+          closable={!applyLoading}
+          mask={{ closable: !applyLoading }}
+          keyboard={!applyLoading}
+          onCancel={() => { if (!applyLoading) setApplyModalVisible(false); }}
           footer={null}
           width={500}
         >
@@ -723,7 +711,21 @@ const EnhancedMenuManagement = () => {
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item name="endDate" label={<FieldLabel>End Date</FieldLabel>} rules={[{ required: true }]}>
+                <Form.Item
+                  name="endDate"
+                  label={<FieldLabel>End Date</FieldLabel>}
+                  dependencies={['startDate']}
+                  rules={[
+                    { required: true },
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        const start = getFieldValue('startDate');
+                        if (!value || !start || !dayjs(value).isBefore(dayjs(start), 'day')) return Promise.resolve();
+                        return Promise.reject(new Error('End date must be on or after the start date.'));
+                      },
+                    }),
+                  ]}
+                >
                   <DatePicker style={{ width: '100%', borderRadius: cornerRadius.control }} placeholder="YYYY-MM-DD" format="YYYY-MM-DD" />
                 </Form.Item>
               </Col>
@@ -746,29 +748,10 @@ const EnhancedMenuManagement = () => {
             </div>
 
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                onClick={() => setApplyModalVisible(false)}
-                style={{
-                  padding: '8px 16px', borderRadius: cornerRadius.control, border: `1px solid ${T.border}`,
-                  background: T.surface, color: T.inkMid, fontSize: 13, fontWeight: 600,
-                  cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
-                }}
-              >Cancel</button>
-              <PermissionNativeButton permissionAction={editingMenu ? 'edit' : 'create'}
-                type="submit"
-                disabled={applyLoading}
-                style={{
-                  padding: '8px 20px', borderRadius: cornerRadius.control, border: 'none',
-                  background: T.success, color: '#fff', fontSize: 13, fontWeight: 600,
-                  cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
-                  display: 'flex', alignItems: 'center', gap: 7,
-                  opacity: applyLoading ? 0.7 : 1,
-                }}
-              >
-                <Calendar size={14} />
+              <Button disabled={applyLoading} onClick={() => setApplyModalVisible(false)}>Cancel</Button>
+              <PermissionButton permissionAction="create" type="primary" htmlType="submit" loading={applyLoading} icon={<Calendar size={14} aria-hidden="true" />}>
                 Apply Menu
-              </PermissionNativeButton>
+              </PermissionButton>
             </div>
           </Form>
         </Modal>
@@ -778,7 +761,7 @@ const EnhancedMenuManagement = () => {
 };
 
 /* ── Shared Action Button ── */
-const ActionBtn = ({ icon, children, onClick, variant }) => {
+const ActionBtn = ({ icon, children, onClick, variant, ariaLabel }) => {
   const styles = {
     primary: { bg: T.accent, color: '#fff', border: 'transparent', hover: '#1447BD' },
     danger:  { bg: T.dangerBg, color: T.danger, border: 'transparent', hover: '#FEE2E2' },
@@ -788,6 +771,8 @@ const ActionBtn = ({ icon, children, onClick, variant }) => {
 
   return (
     <button
+      type="button"
+      aria-label={ariaLabel}
       className="pm-action-btn module-action"
       onClick={onClick}
       style={{
@@ -796,7 +781,6 @@ const ActionBtn = ({ icon, children, onClick, variant }) => {
         borderRadius: cornerRadius.tag, border: `1px solid ${s.border}`,
         background: s.bg, color: s.color,
         fontSize: 12, fontWeight: 600, cursor: 'pointer',
-        fontFamily: "'DM Sans', sans-serif",
         transition: 'background 0.12s, transform 0.12s',
       }}
       onMouseEnter={e => e.currentTarget.style.background = s.hover}

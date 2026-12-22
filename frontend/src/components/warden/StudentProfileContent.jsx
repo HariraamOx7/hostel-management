@@ -9,7 +9,10 @@ import './StudentProfileContent.css';
 import { imsProfileSections } from '../../../../shared/imsProfile.js';
 
 const hasValue = value => typeof value === 'number' || (typeof value === 'string' && Boolean(value.trim()) && !/^(N\/?A|Not Set|Unknown|—|-)$/i.test(value.trim()));
-const formatDate = value => value && moment(value).isValid() ? moment(value).format('DD MMM YYYY') : null;
+const inHostelTime = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  ? moment.parseZone(`${value}T00:00:00+05:30`, moment.ISO_8601, true)
+  : moment(value).utcOffset(330);
+const formatDate = value => value && inHostelTime(value).isValid() ? inHostelTime(value).format('DD MMM YYYY') : null;
 const dateRange = (start, end) => [formatDate(start), formatDate(end)].filter(Boolean).join(' – ');
 const labelWord = value => value?.replaceAll('_', ' ').replace(/^./, character => character.toUpperCase());
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
@@ -21,14 +24,14 @@ const activityCounts = [
 
 function daysSince(value) {
   if (!formatDate(value)) return null;
-  const days = moment().utcOffset(330).startOf('day').diff(moment(value).utcOffset(330).startOf('day'), 'days');
+  const days = moment().utcOffset(330).startOf('day').diff(inHostelTime(value).startOf('day'), 'days');
   return days >= 0 ? days : null;
 }
 
 const recordGroups = [
   ['outpasses', 'Recent gate passes', row => [row.purpose?.trim() ? `Purpose of visit · ${row.purpose}` : null, row.destination, dateRange(row.from_date, row.to_date),
-    row.return_time ? `Returned ${moment(row.return_time).format('DD MMM, h:mm A')}`
-      : row.exit_time ? `Exited ${moment(row.exit_time).format('DD MMM, h:mm A')}` : null]],
+    row.return_time ? `Returned ${inHostelTime(row.return_time).format('DD MMM, h:mm A')}`
+      : row.exit_time ? `Exited ${inHostelTime(row.exit_time).format('DD MMM, h:mm A')}` : null]],
   ['suspensions', 'Recent suspensions', row => [dateRange(row.start_date, row.end_date)]],
   ['complaints', 'Recent complaints', row => [row.subject, formatDate(row.createdAt)]],
   ['roomRequests', 'Recent room requests', row => [formatDate(row.requested_at)]],
@@ -79,7 +82,10 @@ function Roommates({ roomId, studentId, profileAPI }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (roomId == null) return;
     let active = true;
+    setRoommates(null);
+    setFailed(false);
     profileAPI.getRoomOccupants(roomId, studentId)
       .then(({ data }) => {
         if (active) setRoommates((data.data || []).filter(mate => String(mate.userId ?? mate.id) !== String(studentId)));
@@ -104,16 +110,24 @@ function Roommates({ roomId, studentId, profileAPI }) {
 export default function StudentProfileContent({ student, hostelName, profileAPI = wardenAPI, readOnly = false }) {
   const studentId = student.userId ?? student.id;
   const attendanceState = useStudentAttendance(studentId, profileAPI);
-  const [activity, setActivity] = useState(null);
-  const [activityError, setActivityError] = useState(false);
+  const [activityState, setActivityState] = useState({ studentId: null, data: null, error: false });
+  const activity = activityState.studentId === studentId ? activityState.data : null;
+  const activityError = activityState.studentId === studentId ? activityState.error : false;
+  const setActivity = updater => setActivityState(current => {
+    const base = current.studentId === studentId ? current.data : null;
+    const next = typeof updater === 'function' ? updater(base) : updater;
+    return { studentId, data: next, error: false };
+  });
   const [savingGuardian, setSavingGuardian] = useState(null);
   const [guardianError, setGuardianError] = useState('');
   useEffect(() => {
+    setSavingGuardian(null);
+    setGuardianError('');
     if (studentId == null) return;
     const controller = new AbortController();
     profileAPI.getStudentProfileRecords(studentId, { signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setActivity(data.data); })
-      .catch(() => { if (!controller.signal.aborted) setActivityError(true); });
+      .then(({ data }) => { if (!controller.signal.aborted) setActivityState({ studentId, data: data.data, error: false }); })
+      .catch(() => { if (!controller.signal.aborted) setActivityState({ studentId, data: null, error: true }); });
     return () => controller.abort();
   }, [studentId, profileAPI]);
   const name = student.userName || student.username;
@@ -240,7 +254,7 @@ export default function StudentProfileContent({ student, hostelName, profileAPI 
           {currentSuspension && <Tag color="error">Active suspension</Tag>}
         </div>
         {outside?.purpose?.trim() && <p className="warden-record-meta">Purpose of visit · {outside.purpose}</p>}
-        {outside?.to_date && <p className="warden-record-meta">Expected return {moment(outside.to_date).format('DD MMM YYYY, h:mm A')}</p>}
+        {outside?.to_date && <p className="warden-record-meta">Expected return {inHostelTime(outside.to_date).format('DD MMM YYYY, h:mm A')}</p>}
         {currentSuspension?.end_date && <p className="warden-record-meta">Suspension through {formatDate(currentSuspension.end_date)}</p>}
       </section>}
       <ProfileFacts title="Activity at a glance" entries={activityCounts.map(([label, key]) => [label, metrics?.[key]])} />
