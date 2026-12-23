@@ -3,9 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ConfigProvider, Input, Tag } from 'antd';
 import { RefreshCw } from 'lucide-react';
 import moment from 'moment';
-import { RequestPanel } from '../common/RequestQueue';
-import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
-import RequestActions from '../common/RequestActions';
+import RequestDesk, { RequestPerson, Waiting } from '../common/RequestDesk';
 import RequestReviewDialog from '../common/RequestReviewDialog';
 import ComplaintPhotos from '../common/ComplaintPhotos';
 import { useScopeDraft, useWorkspaceScope } from '../common/WorkspaceScope';
@@ -15,11 +13,9 @@ import TableFilters from '../common/table/TableFilters';
 import useTableView from '../common/table/useTableView';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
-import StatusTabs from '../ui/StatusTabs';
 import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../context/PermissionContext';
 import { wardenAPI } from '../../services/api';
-import StudentNameLink from './StudentNameLink';
 import './ComplaintManagement.css';
 
 const STATUS = {
@@ -52,6 +48,7 @@ const age = row => {
   const days = moment().startOf('day').diff(moment(row.createdAt).startOf('day'), 'days');
   return days < 1 ? 'Raised today' : `${days} ${days === 1 ? 'day' : 'days'} open`;
 };
+const priorityTag = value => <Tag color={value === 'urgent' ? 'error' : value === 'high' ? 'warning' : 'default'}>{PRIORITY[value] || '—'}</Tag>;
 const statusTag = status => <Tag color={STATUS[status]?.color} className={status === 'submitted' ? 'request-pending-tag' : undefined}>
   {STATUS[status]?.label || status}
 </Tag>;
@@ -167,19 +164,19 @@ const ComplaintManagement = () => {
   ], { searchText: row => [nameOf(row), row.Student?.roll_number, row.subject, `CMP-${row.id}`, row.Room && `Room ${row.Room.room_number}`].join(' ') });
 
   const columns = [
-    { title: 'Resident', key: 'resident', render: (_, row) => <>
-      <strong><StudentNameLink studentId={row.student_id}>{nameOf(row)}</StudentNameLink></strong>
-      {row.Student?.roll_number && <div className="complaint-meta">{row.Student.roll_number}</div>}
+    { title: 'Complaint', dataIndex: 'subject', width: 340, render: (subject, row) => <>
+      <span className="request-title">{subject}</span>
+      <span className="request-sub">{[CATEGORY[row.category] || row.category, row.Room && `Room ${row.Room.room_number}`, `#CMP-${row.id}`].filter(Boolean).join(' · ')}</span>
     </> },
-    { title: 'Complaint', dataIndex: 'subject', render: (subject, row) => <>
-      <strong>{subject}</strong>
-      <div className="complaint-meta">#CMP-{row.id}{row.Room ? `, Room ${row.Room.room_number}` : ''}, {isOpen(row) ? age(row) : moment(row.createdAt).format('DD MMM YYYY')}</div>
-    </> },
-    { title: 'Category', dataIndex: 'category', render: value => CATEGORY[value] || value || '—' },
-    { title: 'Priority', dataIndex: 'priority', render: value => <Tag color={value === 'urgent' ? 'error' : value === 'high' ? 'warning' : 'default'}>{PRIORITY[value] || '—'}</Tag> },
-    { title: 'Status', dataIndex: 'status', render: statusTag },
-    { title: 'Actions', key: 'actions', width: 120, align: 'right',
-      render: (_, row) => <RequestActions reviewLabel={`Review complaint #${row.id}`} onReview={() => review(row)} /> },
+    { title: 'Resident', key: 'resident', width: 230,
+      render: (_, row) => <RequestPerson studentId={row.student_id} name={nameOf(row)} meta={row.Student?.roll_number} /> },
+    { title: 'Priority', dataIndex: 'priority', width: 100, render: value => RANK[value] >= 2 ? priorityTag(value) : <span className="request-quiet">{PRIORITY[value] || '—'}</span> },
+    { title: 'Waiting', key: 'waiting', width: 110,
+      render: (_, row) => isOpen(row) ? <Waiting since={row.createdAt} /> : moment(row.createdAt).format('D MMM YYYY') },
+    { title: 'Status', dataIndex: 'status', width: 120, render: statusTag },
+    { title: 'Actions', key: 'actions', width: 100, align: 'right',
+      render: (_, row) => <Button size="small"
+        aria-label={`Review complaint #${row.id}`} onClick={() => review(row)}>{canEdit && isOpen(row) ? 'Review' : 'View'}</Button> },
   ];
 
   const open = selected && isOpen(selected);
@@ -194,23 +191,19 @@ const ComplaintManagement = () => {
 
   return (
     <ConfigProvider>
-      <div className="module-page">
-        <section className="request-queue">
-          <WorkspaceContextHeader title="Student Complaints" description="Review, track, and resolve hostel complaints." scope={hostel} headingAs="h1" />
-          <StatusTabs label="Complaint status" value={group.key} onChange={setGroup}
-            tabs={GROUPS.map(entry => ({ key: entry.key, label: entry.label, urgent: entry.urgent,
-              count: ready ? complaints.filter(entry.has).length : undefined }))} />
-          <RequestPanel title={group.key === 'all' ? 'All complaints' : `${group.label} complaints`} count={ready ? view.rows.length : undefined} padded>
-            {error && <Alert type="error" showIcon title={error} />}
-            <TableFilters view={view} searchLabel="Search complaints" searchPlaceholder="Name, roll number, room or subject"
-              actions={<Button icon={<RefreshCw size={16} />} onClick={fetchComplaints} loading={loading}>Refresh</Button>} />
-            <RegisterTable rowKey="id" columns={columns} dataSource={ready ? view.rows : []} loading={loading}
-              onRowClick={review} scroll={{ x: 760 }} filtering={view.filtering}
-              pagination={{ pageSize: 10, showSizeChanger: false, hideOnSinglePage: true }}
-              emptyText={error ? 'Complaints unavailable' : group.key === 'open' ? 'Nothing is waiting on you.' : 'No complaints in this group.'}
-              noMatchText="No complaints match these filters." />
-          </RequestPanel>
-        </section>
+      <RequestDesk title="Complaints" description="What residents have reported, most urgent first." scope={hostel}
+        tabsLabel="Complaint status" tab={group.key} onTab={setGroup}
+        tabs={GROUPS.map(entry => ({ key: entry.key, label: entry.label, urgent: entry.urgent,
+          count: ready ? complaints.filter(entry.has).length : undefined }))}>
+        {error && <Alert type="error" showIcon title={error} />}
+        <TableFilters view={view} searchLabel="Search complaints" searchPlaceholder="Name, roll number, room or subject"
+          actions={<Button icon={<RefreshCw size={16} />} onClick={fetchComplaints} loading={loading}>Refresh</Button>} />
+        <RegisterTable rowKey="id" columns={columns} dataSource={ready ? view.rows : []} loading={loading}
+          onRowClick={review} scroll={{ x: 950 }} filtering={view.filtering}
+          pagination={{ pageSize: 10, showSizeChanger: false, hideOnSinglePage: true }}
+          emptyText={error ? 'Complaints unavailable' : group.key === 'open' ? 'Nothing is waiting on you.' : 'No complaints in this group.'}
+          noMatchText="No complaints match these filters." />
+      </RequestDesk>
 
         <RequestReviewDialog
           title={selected ? selected.subject : 'Review complaint'}
@@ -220,22 +213,21 @@ const ComplaintManagement = () => {
             <Tag color={selected.priority === 'urgent' ? 'error' : selected.priority === 'high' ? 'warning' : 'default'}>{PRIORITY[selected.priority] || selected.priority} priority</Tag>
             <span>#CMP-{selected.id}{open ? `, ${age(selected).toLowerCase()}` : ''}</span>
           </div>}
+          person={selected && <RequestPerson studentId={selected.student_id} name={nameOf(selected)} meta={selected.Student?.roll_number} />}
+          hostel={hostel}
           actions={actions || undefined}>
           {selected && (
             <div className="complaint-review">
               {saveError && <Alert type="error" showIcon title={saveError} />}
-              <dl className="complaint-facts">
-                <div><dt>Resident</dt><dd><StudentNameLink studentId={selected.student_id}>{nameOf(selected)}</StudentNameLink>
-                  {selected.Student?.roll_number && <small>{selected.Student.roll_number}</small>}</dd></div>
-                <div><dt>Hostel</dt><dd>{hostel || '—'}</dd></div>
-                {selected.Room && <div><dt>Room</dt><dd>{selected.Room.room_number}</dd></div>}
-                <div><dt>Category</dt><dd>{CATEGORY[selected.category] || selected.category}</dd></div>
-                <div><dt>Raised</dt><dd>{moment(selected.createdAt).format('DD MMM YYYY')}<small>{moment(selected.createdAt).format('h:mm A')}</small></dd></div>
-              </dl>
               <section>
                 <h3>What the resident reported</h3>
                 <p className="complaint-description">{selected.description}</p>
               </section>
+              <dl className="complaint-facts">
+                {selected.Room && <div><dt>Room</dt><dd>{selected.Room.room_number}</dd></div>}
+                <div><dt>Category</dt><dd>{CATEGORY[selected.category] || selected.category}</dd></div>
+                <div><dt>Raised</dt><dd>{moment(selected.createdAt).format('DD MMM YYYY')}<small>{moment(selected.createdAt).format('h:mm A')}</small></dd></div>
+              </dl>
               {Array.isArray(selected.photos) && selected.photos.length > 0 && (
                 <section>
                   <h3>Attached photos</h3>
@@ -265,7 +257,6 @@ const ComplaintManagement = () => {
             </div>
           )}
         </RequestReviewDialog>
-      </div>
     </ConfigProvider>
   );
 };

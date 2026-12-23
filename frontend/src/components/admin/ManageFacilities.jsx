@@ -2,6 +2,8 @@ import WorkspaceAlert from '../common/WorkspaceAlert';
 import React, { useState, useEffect } from 'react';
 import { adminAPI } from '../../services/api';
 import { Wifi, Plus, Building } from 'lucide-react';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const ManageFacilities = () => {
   const [facilities, setFacilities] = useState([]);
@@ -203,12 +205,8 @@ const ManageFacilities = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <button className="text-blue-600 hover:text-blue-900 mr-3">
-                        Edit
-                      </button>
-                      <button className="text-red-600 hover:text-red-900">
-                        Delete
-                      </button>
+                      <EditButton />
+                      <DeleteButton />
                     </td>
                   </tr>
                 ))}

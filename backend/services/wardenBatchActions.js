@@ -9,6 +9,7 @@ import {
   RoomRequest
 } from '../models/index.js';
 import { lockBatchConfiguration } from './batchAllocation.js';
+import { settleTrips } from './exitSettle.js';
 import { bulkAutoAllocateRooms, loadHostelRoomPool, planAutoAllocations } from './autoRoomAllocation.js';
 import { normalizeAllocationPolicy, normalizeDepartment } from '../../shared/roomAllocationRules.js';
 
@@ -242,6 +243,10 @@ export async function vacateStudents({
     );
   }
 
+  if (vacateScope === 'hostel') {
+    await settleTrips({ studentIds: targetStudentIds, kind: 'vacate', actor: { name: 'Warden' }, transaction });
+  }
+
   return {
     mode,
     vacateScope,
@@ -401,6 +406,8 @@ export async function transferBatchToHostel({
       { hostel_id: parsedTarget },
       { where: { id: { [Op.in]: enrollmentIds }, hostel_id: parsedFrom }, transaction }
     );
+    await settleTrips({ studentIds, kind: 'transfer', targetHostelId: parsedTarget,
+      actor: { id: actorId, name: 'Warden' }, transaction });
   }
 
   await batch.update({ hostel_id: parsedTarget }, { transaction });

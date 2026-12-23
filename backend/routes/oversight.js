@@ -1,5 +1,5 @@
 import { ExitRequest } from '../models/exitRequest.js';
-import { activeCampus, campusSummary } from '../services/campusPresence.js';
+import { campusSummary } from '../services/campusPresence.js';
 import { expectedReturn, lastHostelEvent, movementStatus } from '../services/exitMovement.js';
 import { access } from '../services/exitApprovals.js';
 import { Router } from 'express';
@@ -529,7 +529,7 @@ router.get('/hostel', read(async (req, res, scope) => {
   const now = new Date();
   const trips=await ExitRequest.findAll({where:{...studentFilter,...hostelFilter,college:within(scope.colleges),
     status:['Currently outside','Overdue']}});
-  const campusTrips=trips.filter(row=>inResidentHostel(row)&&activeCampus(row)&&
+  const campusTrips=trips.filter(row=>inResidentHostel(row)&&
     ['View','Notify','Approve'].includes(access(row.snapshot,'Checkout',ROLE_LABELS[req.user.role])))
     .map(row=>({...entry(row,'checkout','Hostel checkout'),campus:campusSummary(row),
       exit:lastHostelEvent(row).at,due:new Date(expectedReturn(row)),status:movementStatus(row,+now)}));

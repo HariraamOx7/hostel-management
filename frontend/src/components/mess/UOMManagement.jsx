@@ -8,6 +8,8 @@ import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { PermissionButton, PermissionModal } from '../common/PermissionControls';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const types = [
   { value: 'weight', label: 'Weight' },
@@ -93,9 +95,9 @@ export default function UOMManagement() {
     { title: 'Abbreviation', dataIndex: 'abbreviation', width: 132, render: value => <Tag variant="filled">{value}</Tag> },
     { title: 'Measurement type', dataIndex: 'type', width: 160, render: value => types.find(option => option.value === value)?.label || value },
     { title: 'Actions', key: 'actions', align: 'right', width: 182, render: (_, unit) => <div className="configuration-table-actions">
-      <PermissionButton permissionAction="edit" size="small" type="text" icon={<Pencil size={15} />} aria-label={`Edit ${unit.name}`} disabled={loading || Boolean(error)} onClick={() => open(unit)}>Edit</PermissionButton>
-      <PermissionButton permissionAction="delete" size="small" type="text" danger icon={<Trash2 size={15} />} aria-label={`Delete ${unit.name}`}
-        disabled={loading || Boolean(error)} onClick={() => { setDeleteError(''); setUnitToDelete(unit); }}>Delete</PermissionButton>
+      <EditButton permissionAction="edit" aria-label={`Edit ${unit.name}`} disabled={loading || Boolean(error)} onClick={() => open(unit)} />
+      <DeleteButton permissionAction="delete" aria-label={`Delete ${unit.name}`}
+        disabled={loading || Boolean(error)} onClick={() => { setDeleteError(''); setUnitToDelete(unit); }} />
     </div> },
   ];
 

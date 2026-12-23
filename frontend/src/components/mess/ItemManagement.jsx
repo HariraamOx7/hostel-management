@@ -11,6 +11,7 @@ import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import * as XLSX from 'xlsx';
 import { downloadItemBulkImportTemplate, validateItemExcelImportHeaders, mapExcelRowToItem } from '../../utils/bulkImportUtils';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
 
 /* ─── Design Tokens (Synced with Enhanced Styles) ────────────────── */
 const T = {
@@ -237,7 +238,7 @@ const ItemManagement = () => {
       align: 'right',
       render: (_, record) => (
         <Space>
-          <Button permissionAction="edit" onClick={() => { setEditingItem(record); form.setFieldsValue(record); setModalVisible(true); }}>Edit</Button>
+          <EditButton permissionAction="edit" onClick={() => { setEditingItem(record); form.setFieldsValue(record); setModalVisible(true); }} />
         </Space>
       ),
     },
@@ -251,7 +252,7 @@ const ItemManagement = () => {
         align: 'right',
         render: (_, record) => (
           <Space>
-            <Button permissionAction="edit" onClick={() => { setEditingCategory(record); categoryForm.setFieldsValue(record); setCategoryModalVisible(true); }}>Edit</Button>
+            <EditButton permissionAction="edit" onClick={() => { setEditingCategory(record); categoryForm.setFieldsValue(record); setCategoryModalVisible(true); }} />
           </Space>
         ),
       },

@@ -8,6 +8,8 @@ import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { messAPI } from '../../services/api';
 import * as XLSX from 'xlsx';
 import { downloadStoreBulkImportTemplate, validateStoreExcelImportHeaders, mapExcelRowToStore } from '../../utils/bulkImportUtils';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const StoreManagement = () => {
   const [stores, setStores] = useState([]);
@@ -179,11 +181,11 @@ const StoreManagement = () => {
       title: 'Management', key: 'actions', align: 'right',
       render: (_, record) => (
         <AntSpace wrap>
-          <AntButton permissionAction="edit" onClick={() => handleEdit(record)}>Edit</AntButton>
+          <EditButton permissionAction="edit" onClick={() => handleEdit(record)} />
           <AntPopconfirm permissionAction="delete" title="Remove store?"
             description="Linked inventory data may be affected."
             onConfirm={() => messAPI.deleteStore(record.id).then(fetchStores)}>
-            <AntButton danger>Delete</AntButton>
+            <DeleteButton />
           </AntPopconfirm>
         </AntSpace>
       ),

@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -273,14 +275,14 @@ const EnhancedMenuManagement = () => {
       render: (_, record) => (
         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
           <ActionBtn icon={<Eye size={13}/>} onClick={() => handleViewMenu(record)}>View</ActionBtn>
-          <ActionBtn icon={<Edit2 size={13}/>} onClick={() => { setEditingMenu(record); form.setFieldsValue(record); setModalVisible(true); }}>Edit</ActionBtn>
+          <EditButton onClick={() => { setEditingMenu(record); form.setFieldsValue(record); setModalVisible(true); }} />
           <ActionBtn
             icon={<Calendar size={13}/>}
             onClick={() => handleApplyClick(record)}
             variant="primary"
           >Apply</ActionBtn>
           <PermissionPopconfirm permissionAction="delete" title={`Delete menu “${record.name}”?`} description="This permanently removes the menu and its components." okText="Delete" okButtonProps={{ danger: true }} onConfirm={() => handleDelete(record.id)}>
-            <ActionBtn icon={<Trash2 size={13} aria-hidden="true" />} ariaLabel={`Delete ${record.name}`} variant="danger" />
+            <DeleteButton aria-label={`Delete ${record.name}`} />
           </PermissionPopconfirm>
         </div>
       ),

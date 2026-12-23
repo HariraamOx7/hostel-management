@@ -13,6 +13,8 @@ import { resolveAssignedStudents, verifyTutorOwnsStudent } from '../controllers/
 import { ROLE_LABELS, can } from '../../shared/permissions.js';
 import { OVERSIGHT_COLLEGES } from '../../shared/roles.js';
 import { wardenLast } from '../../shared/exitEvaluation.js';
+import { availableActions, recordAction } from '../services/exitActions.js';
+import { missingApprovers, recordStandIn, standInChain, waitingItems } from '../services/exitOverride.js';
 
 const router=express.Router();
 router.use(auth);
@@ -117,6 +119,7 @@ router.get('/',handle(async(req,res,actor,where)=>{
     actor.role === 'Warden' && actor.approve ? ExitRequest.findAll({where:{student_id:ids,status:{[Op.ne]:'Draft'}}}) : [],
     actor.role === 'Warden' && actor.approve ? Outpass.findAll({where:{student_id:ids,status:['outside','late_return']},attributes:['student_id','status','return_time']}) : [],
   ]);
+  const missing=actor.role==='Warden'&&actor.approve?await missingApprovers(rows):new Map();
   const data=rows.map(row=>{
     const student=users.find(u=>u.userId===row.student_id);
     const name=student?.userName||'Unavailable';
@@ -137,15 +140,19 @@ router.get('/',handle(async(req,res,actor,where)=>{
     const events=[{title:'Submitted',actor:name,at:submitted},...(row.history||[])
       .filter(e=>(!e.campus||showCampus)&&(!e.noticeId||['Admin','Warden','Associate Warden'].includes(actor.role))&&
         (!e.item||list.some(i=>i.name===e.item)))
-      .map(e=>({title:e.action,actor:[e.actorName,e.actorRole,e.channel==='email'?'Email':''].filter(Boolean).join(' · ')||'Student',
+      .map(e=>({title:e.onBehalfOf?e.action+' for '+e.onBehalfOf:e.action,actor:[e.actorName,e.actorRole,e.channel==='email'?'Email':''].filter(Boolean).join(' · ')||'Student',
         at:Date.parse(e.at),items:e.item?[e.item]:[],note:e.note,due:e.due,
         documents:e.documentVersion?['Document v'+e.documentVersion]:[]}))];
-    if(row.cancelledAt)events.push({title:'Cancelled',actor:name,at:+row.cancelledAt});
+    if(row.cancelledAt&&!row.history?.some(e=>['Closed','Checkout undone'].includes(e.action)))events.push({title:'Cancelled',actor:name,at:+row.cancelledAt});
     const tutorMail=actor.approve && ['Admin','Warden','Associate Warden'].includes(actor.role)
       && list.some(i=>i.name==='Checkout') && activeCheckout(row) ? mailStatus(row) : undefined;
     const quickApprove = files.some(file => file.request_id === row.id && file.item === 'Gate pass')
       ? [] : quickApprovalItems(row, actor, riskTrips, legacyPasses);
-    return {tutorMail,quickApprove,id:row.id,studentId:row.student_id,college:row.college?.toUpperCase(),name,roll:student?.roll_number||'—',dept:row.snapshot.student.dept||'—',
+    const roles=missing.get(row.id);
+    const standIn=roles&&{chain:standInChain(row,roles),
+      roles:roles.map(role=>({role,items:waitingItems(row,role).map(item=>item.name)}))};
+    const actions=actor.approve?availableActions(row,actor.role):[];
+    return {actions,standIn,tutorMail,quickApprove,id:row.id,studentId:row.student_id,college:row.college?.toUpperCase(),name,roll:student?.roll_number||'—',dept:row.snapshot.student.dept||'—',
       batch:row.snapshot.student.batch||'—',hostel:hostels.find(h=>h.id===row.hostel_id)?.name,
       room:rooms.find(a=>a.student_id===row.student_id&&a.HostelRoom?.hostel_id===row.hostel_id)?.HostelRoom.room_number||'—',
       submitted,start:Date.parse(row.trip.depart+'+05:30'),trip:row.trip,items,events,revision:row.history?.length||0,
@@ -197,6 +204,24 @@ router.post('/:id/quick-approve',handle(async(req,res,actor,where)=>{
       throw Object.assign(Error(detail),{status:409});
     }
     await recordDecision(row,actor,{action:'Approved',selected,revision:req.body.revision},transaction);
+  });
+  res.json({success:true});
+}));
+router.post('/:id/action',handle(async(req,res,actor,where)=>{
+  if(!actor.approve||!['Warden','Parent'].includes(actor.role))return res.sendStatus(403);
+  await sequelize.transaction(async transaction=>{
+    const row=await ExitRequest.findOne({where,transaction,lock:transaction.LOCK.UPDATE});
+    if(!row||!visible(row,actor.role).length||!await hasCurrentAssignment(req,row,actor,transaction))throw Object.assign(Error('Request unavailable.'),{status:404});
+    await recordAction(row,actor,req.user,req.body,transaction);
+  });
+  res.json({success:true});
+}));
+router.post('/:id/override',handle(async(req,res,actor,where)=>{
+  if(actor.role!=='Warden'||!actor.approve)return res.sendStatus(403);
+  await sequelize.transaction(async transaction=>{
+    const row=await ExitRequest.findOne({where,transaction,lock:transaction.LOCK.UPDATE});
+    if(!row||!visible(row,actor.role).length)throw Object.assign(Error('Request unavailable.'),{status:404});
+    await recordStandIn(row,actor,req.body,transaction);
   });
   res.json({success:true});
 }));

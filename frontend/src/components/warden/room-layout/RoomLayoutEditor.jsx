@@ -26,7 +26,7 @@ import './RoomLayoutEditor.css';
 
 const errorText = (error, fallback) => error.response?.data?.message || error.message?.replace(/^API Error:\s*/, '') || fallback;
 
-export default function RoomLayoutEditor({ hostelName, backTo, extraActions }) {
+export default function RoomLayoutEditor({ hostelName, backTo, backLabel = 'Back to Manage Rooms', extraActions }) {
   const editor = useLayoutEditor();
   const { state, dirty, change, begin, preview, reset } = editor;
   const [rooms, setRooms] = useState([]);
@@ -82,7 +82,7 @@ export default function RoomLayoutEditor({ hostelName, backTo, extraActions }) {
   const roomsById = useMemo(() => new Map(rooms.map(room => [room.id, room])), [rooms]);
 
   const header = <WorkspaceContextHeader title="Room Layout Editor" headingAs="h1" scope={hostelName}
-    description="Shape each floor, then place your rooms on it." backTo={backTo} backLabel="Back to Manage Rooms"
+    description="Shape each floor, then place your rooms on it." backTo={backTo} backLabel={backLabel}
     actions={<>
       {extraActions}
       <Button icon={<Undo2 size={16} />} aria-label="Undo" disabled={!editor.canUndo} onClick={() => { editor.undo(); setSelection(null); setPicked(null); }} />

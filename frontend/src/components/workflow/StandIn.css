@@ -1,0 +1,21 @@
+.standin.ap-card { border-color:var(--c-border-strong); gap:18px; }
+.standin-head { display:grid; gap:4px; }
+.standin-head h3 { font-size:17px; font-weight:700; letter-spacing:-.2px; }
+.standin-chain { display:flex; margin:0; padding:0; list-style:none; }
+.standin-chain li { position:relative; flex:1 1 0; min-width:0; display:grid; justify-items:center; align-content:start; gap:2px; text-align:center; }
+/* The surrounding stack styles lists as a vertical timeline; this chain runs across. */
+.standin .standin-chain li { padding:0; }
+.standin .standin-chain li::after { content:none; }
+.standin .standin-chain li::before { content:none; }
+.standin .standin-chain li + li::before { content:''; position:absolute; top:19px; right:calc(50% + 26px); left:calc(-50% + 26px); width:auto; height:0; border-radius:0; background:none; border-top:2px solid var(--c-border-strong); }
+.standin .standin-chain li[data-state=missing]::before, .standin .standin-chain li[data-state=missing] + li::before { border-top-style:dashed; }
+.standin-chain span { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; border:2px solid var(--c-border-strong); color:var(--c-muted); background:var(--c-surface); }
+.standin-chain li[data-state=done] span { border-color:#15803d; background:#15803d; color:#fff; }
+.standin-chain li[data-state=missing] span { border:2px dashed #b45309; color:#b45309; background:#fffbeb; }
+.standin-chain li[data-state=you] span { border-color:var(--c-text); color:var(--c-text); }
+.standin-chain strong { font-size:13px; margin-top:6px; }
+.standin-chain small { font-size:12px; }
+.standin-chain li[data-state=missing] small { color:#92400e; font-weight:600; }
+.standin-choices { display:flex; flex-wrap:wrap; gap:8px; }
+.standin-form { display:grid; gap:10px; border-top:1px solid var(--c-border); padding-top:14px; }
+@media (max-width:480px) { .standin-choices .ant-btn { flex:1 1 100%; } }

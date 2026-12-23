@@ -18,6 +18,8 @@ import '../common/ReportPreview.css';
 import './MessExpenses.css';
 import FilterPanel from '../common/table/FilterPanel';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const { Text } = Typography;
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value) || 0);
@@ -147,10 +149,10 @@ export default function MessExpenses() {
     { title: 'Recorded by', key: 'recorded_by', width: 150, render: (_, row) => row.RecordedBy?.userName || '—',
       sorter: (a, b) => (a.RecordedBy?.userName || '').localeCompare(b.RecordedBy?.userName || ''), sortOrder: sorted('recorded_by') },
     { title: 'Actions', key: 'actions', width: 110, align: 'right', render: (_, row) => <Space size={4}>
-      <Button permissionAction="edit" type="text" aria-label={`Edit expense ${row.id}`} title="Edit expense" icon={<Edit3 size={16} />}
+      <EditButton permissionAction="edit" aria-label={`Edit expense ${row.id}`} title="Edit expense"
         disabled={submitting || Boolean(deletingId)} onClick={() => handleEditExpense(row)} />
       <Popconfirm permissionAction="delete" title="Delete this expense?" description="This entry will be removed from daily expenses." okText="Delete" okButtonProps={{ danger: true }} onConfirm={() => deleteExpense(row)}>
-        <Button type="text" danger aria-label={`Delete expense ${row.id}`} title="Delete expense" icon={<Trash2 size={16} />} loading={deletingId === row.id} disabled={submitting || Boolean(deletingId)} />
+        <DeleteButton aria-label={`Delete expense ${row.id}`} title="Delete expense" loading={deletingId === row.id} disabled={submitting || Boolean(deletingId)} />
       </Popconfirm>
     </Space> },
   ];
@@ -257,8 +259,8 @@ export default function MessExpenses() {
           {editingType && <Button onClick={() => { setEditingType(null); typeForm.resetFields(); }}>Cancel category edit</Button>}</Space>
       </Form>
       <List dataSource={expenseTypes} renderItem={type => <List.Item><div><Text strong>{type.name}</Text>{type.description && <div><Text type="secondary">{type.description}</Text></div>}</div>
-        <Space><Button type="text" aria-label={`Edit category ${type.name}`} icon={<Edit3 size={16} />} disabled={typeSubmitting} onClick={() => { setEditingType(type); typeForm.setFieldsValue(type); }} />
-          <Popconfirm permissionAction="delete" title="Delete this category?" okText="Delete" onConfirm={() => deleteType(type.id)}><Button type="text" danger aria-label={`Delete category ${type.name}`} icon={<Trash2 size={16} />} disabled={typeSubmitting} /></Popconfirm></Space>
+        <Space><EditButton aria-label={`Edit category ${type.name}`} disabled={typeSubmitting} onClick={() => { setEditingType(type); typeForm.setFieldsValue(type); }} />
+          <Popconfirm permissionAction="delete" title="Delete this category?" okText="Delete" onConfirm={() => deleteType(type.id)}><DeleteButton aria-label={`Delete category ${type.name}`} disabled={typeSubmitting} /></Popconfirm></Space>
       </List.Item>} />
     </SidePanel>
   </section>;

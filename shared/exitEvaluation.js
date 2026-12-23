@@ -122,8 +122,11 @@ function evaluatePolicy(config, input, student, now) {
   const weekly=weeklyRows(config).find(row=>row.on.includes(dayKey) &&
     time>=boundary(config,row.from) && time<boundary(config,row.to));
   const values={dept:student.dept,batch:student.batch,student:student.id ?? student.name,day:days[weekday],type,purpose:input.purpose};
-  const matches=config.rules.filter(rule=>rule.enabled && day>=rule.from && day<=rule.until &&
-    time>=(rule.start||'00:00') && time<(rule.end||'24:00') && hours>=(rule.minimumHours||0) &&
+  // A restriction covers the whole trip; other rules are chosen by the departure.
+  const backDay=input.returnAt.slice(0,10);
+  const inForce=rule=>rule.block&&backDay>day ? backDay>=rule.from && day<=rule.until :
+    day>=rule.from && day<=rule.until && time>=(rule.start||'00:00') && time<(rule.end||'24:00');
+  const matches=config.rules.filter(rule=>rule.enabled && inForce(rule) && hours>=(rule.minimumHours||0) &&
     (!rule.returnBy || input.returnAt<=rule.returnBy) &&
     Object.entries(values).every(([key,value])=>!rule[key] || rule[key]==='All'||rule[key]===value)
   ).sort((a,b)=>priority(a)-priority(b));

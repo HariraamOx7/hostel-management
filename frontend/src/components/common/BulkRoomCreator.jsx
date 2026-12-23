@@ -13,6 +13,7 @@ import RoomCategoryBar from './RoomCategoryBar';
 import RoomAvailabilityModal, { RoomStatusBadges } from './RoomAvailabilityModal';
 import './RoomDirectory.css';
 import RegisterTable from '../common/table/RegisterTable';
+import DeleteButton from './DeleteButton';
 
 function RoomOccupancy({ room }) {
   const used = Number(room.occupancy?.occupied ?? room.occupancy_count) || 0;
@@ -196,8 +197,8 @@ export default function BulkRoomCreator({ isAdmin = false, onCreated, showRooms 
           disabled={deleting || roomsLoading || Boolean(roomListError)} onClick={() => setAvailabilityRoom(room)}>
           {availabilityAction}
         </Button>}
-        <Button permissionAction="delete" danger type="text" icon={<Trash2 size={14} />}
-          disabled={deleting || roomHasOccupants(room) || (isAdmin && !deletionHostel)} onClick={() => confirmDelete([room.id])}>Delete</Button>
+        <DeleteButton permissionAction="delete"
+          disabled={deleting || roomHasOccupants(room) || (isAdmin && !deletionHostel)} onClick={() => confirmDelete([room.id])} />
       </Space>;
     } },
   ];
@@ -255,9 +256,9 @@ export default function BulkRoomCreator({ isAdmin = false, onCreated, showRooms 
         <div className="room-directory-selection">
           <Button disabled={(!canEditCategory && !canDeleteRooms) || roomsLoading || deleting || !selectableRooms.length || selectableRooms.length > 500}
             onClick={() => setSelected(selectableRooms.map(room => room.id))}>Select filtered rooms</Button>
-          <Button permissionAction="delete" danger icon={<Trash2 size={14} />} loading={deleting}
+          <DeleteButton permissionAction="delete" loading={deleting}
             disabled={!selectedDeletableIds.length || selectedDeletableIds.length > 500 || deleting}
-            onClick={() => confirmDelete(selectedDeletableIds)}>Delete Selected ({selectedDeletableIds.length})</Button>
+            onClick={() => confirmDelete(selectedDeletableIds)}>Delete Selected ({selectedDeletableIds.length})</DeleteButton>
           <span role="status">{selected.length} {selected.length === 1 ? 'room' : 'rooms'} selected</span>
         </div>
         {roomListError && <div className="room-directory-controls"><Alert type="error" showIcon title={roomListError}

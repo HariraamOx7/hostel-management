@@ -6,6 +6,7 @@ import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
 
 const { Text } = Typography;
 const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -120,8 +121,8 @@ export default function CategoryDirectory({ title, description, categoryLabel, i
               { title: 'Created', key: 'created', width: 128, className: 'configuration-table-date', render: (_, category) => Number.isFinite(Date.parse(category.createdAt))
                 ? <time dateTime={category.createdAt}>{dateFormat.format(new Date(category.createdAt))}</time> : '—' },
               { title: 'Actions', key: 'actions', align: 'right', width: 216, render: (_, category) => <div className="configuration-table-actions">
-                <Button permissionAction="edit" size="small" type="text" icon={<Pencil size={15} />} aria-label={`Edit ${category.name}`}
-                  onClick={() => open('edit', category)}>Edit</Button>
+                <EditButton permissionAction="edit" aria-label={`Edit ${category.name}`}
+                  onClick={() => open('edit', category)} />
                 <Button permissionAction="delete" size="small" type="text" danger icon={<Archive size={15} />} aria-label={`Deactivate ${category.name}`}
                   onClick={() => open('deactivate', category)}>Deactivate</Button>
               </div> },

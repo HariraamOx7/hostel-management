@@ -195,7 +195,7 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
         {client.action&&canCreate&&<FollowUp row={row} busy={busy} send={form=>run(async()=>{
           await client.action(row.id,form);await load();setNotice('Sent for review.');
         })}/>}
-        {canCancel&&row.status==='Pending'&&<Button danger disabled={busy} onClick={()=>{
+        {canCancel&&['Pending','Correction required','Ready for checkout'].includes(row.status)&&<Button danger disabled={busy} onClick={()=>{
           if(window.confirm('Cancel request '+row.id+' and its linked items?'))run(async()=>{await client.cancel(row.id);await load();});
         }}>Cancel request</Button>}
       </details>)}
@@ -347,14 +347,14 @@ export function VisitDetails({trip}) {
 const eventTime=new Intl.DateTimeFormat('en-IN',{
   timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,
 });
-const studentActions=['Document resubmitted','Extension requested','Missing verification reported'];
+const studentActions=['Details corrected','Document resubmitted','Extension requested','Missing verification reported'];
 
 export function RequestFlow({row,studentName}) {
   const student=studentName ? studentName+' (you)' : 'You';
   const events=[
     {action:'Request submitted',at:row.createdAt,actorRole:'Student'},
     ...(row.history||[]),
-    ...(row.cancelledAt?[{action:'Request cancelled',at:row.cancelledAt,actorRole:'Student'}]:[]),
+    ...(row.cancelledAt&&!row.history?.some(e=>['Closed','Checkout undone'].includes(e.action))?[{action:'Request cancelled',at:row.cancelledAt,actorRole:'Student'}]:[]),
   ].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
   const pending=new Map();
   if(['Pending','Correction required','Ready for checkout','Currently outside','Overdue','Completed'].includes(row.status)){
@@ -373,7 +373,7 @@ export function RequestFlow({row,studentName}) {
         const own=event.actorRole==='Student'||(!event.actorRole&&!event.actorName&&studentActions.includes(event.action));
         const actor=own?student:[event.actorName,event.actorRole].filter(Boolean).join(' · ');
         const date=new Date(event.at);
-        const negative=/cancel|reject|declin|correction required/i.test(event.action);
+        const negative=/cancel|reject|declin|correction required|expired|withdrawn|refused|undone|closed/i.test(event.action);
         return <li key={index} className={negative?'attention':''}>
           <span className="exit-node" aria-hidden="true">{negative?<CircleAlert size={15}/>:<Check size={16}/>}</span>
           <div><header><strong>{event.action}{event.item&&' · '+event.item}</strong>
@@ -415,19 +415,26 @@ function FollowUp({row,busy,send}) {
       actions.push({name:'Document resubmitted',label:'Correct '+item.name,item:item.name});
     }
   }
+  if(row.status==='Correction required'){
+    actions.push({name:'Details corrected',label:'Correct trip details',details:true});
+  }
   if(row.allowExtension&&['Currently outside','Overdue'].includes(row.status)){
     actions.push({name:'Extension requested',label:'Request return extension',extension:true});
   }
   if(['Approved','Ready for checkout','Currently outside','Overdue','Completed'].includes(row.status)){
     actions.push({name:'Missing verification reported',label:'Report missing verification'});
   }
-  return actions.filter(action=>action.item||!row.history?.some(e=>e.action===action.name&&!e.resolved))
-    .map(({name,label,item,extension})=><details key={label}>
+  return actions.filter(action=>action.item||action.details||!row.history?.some(e=>e.action===action.name&&!e.resolved))
+    .map(({name,label,item,extension,details})=><details key={label}>
       <summary>{label}</summary>
       <form onSubmit={e=>{e.preventDefault();send(new FormData(e.currentTarget));}}>
         <input type="hidden" name="action" value={name}/>
         {extension&&<label>New expected return (IST)<Input name="returnAt" required type="datetime-local"/></label>}
-        {item?<label>Corrected document<input type="hidden" name="item" value={item}/>
+        {details?<>
+          <p>Changing these sends the request for approval again. To change dates or purpose, cancel and apply again.</p>
+          {['destination','contact','reason'].map(key=><label key={key}>{labels[key]}
+            <Input name={key} required defaultValue={row.trip[key]} maxLength={key==='reason'?1000:key==='contact'?20:200}/></label>)}
+        </>:item?<label>Corrected document<input type="hidden" name="item" value={item}/>
           <input type="file" required accept=".pdf,.png,.jpg,.jpeg" name={item}/></label>:
           <label>Reason<Input.TextArea required maxLength={1000} name="note"/></label>}
         <Button loading={busy} htmlType="submit">Send for review</Button>

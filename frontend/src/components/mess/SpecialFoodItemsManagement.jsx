@@ -8,6 +8,8 @@ import { messAPI } from '../../services/api';
 import AdditionalFoodStudentReport from './AdditionalFoodStudentReport';
 import SelectionOptions from '../common/SelectionOptions';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const { Title, Text } = Typography;
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -75,8 +77,8 @@ export default function SpecialFoodItemsManagement() {
       onClick={() => changeAvailability(item)}
     >{item.is_available ? 'Available' : 'Not Available'}</Button> },
     { title: 'Actions', key: 'actions', render: (_, item) => <Space>
-      <Button permissionAction="edit" aria-label={`Edit ${item.name}`} disabled={availabilityUpdating === item.id} icon={<Edit3 size={14} />} onClick={() => edit(item)} />
-      <Popconfirm permissionAction="delete" title="Remove this additional food?" onConfirm={() => remove(item.id)}><Button danger aria-label={`Remove ${item.name}`} icon={<Trash2 size={14} />} /></Popconfirm>
+      <EditButton permissionAction="edit" aria-label={`Edit ${item.name}`} disabled={availabilityUpdating === item.id} onClick={() => edit(item)} />
+      <Popconfirm permissionAction="delete" title="Remove this additional food?" onConfirm={() => remove(item.id)}><DeleteButton aria-label={`Remove ${item.name}`}>Remove</DeleteButton></Popconfirm>
     </Space> },
   ];
   return <div className="module-page p-8 bg-slate-50 min-h-screen">

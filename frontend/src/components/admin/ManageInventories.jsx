@@ -4,8 +4,7 @@ import MonthSelector from '../common/MonthSelector';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Form, Input, Modal, Select, Space, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
-import { Plus, Search } from 'lucide-react';
-import RowActions from '../common/RowActions';
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import RefreshButton from '../common/RefreshButton';
 import Alert from '../common/WorkspaceAlert';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
@@ -15,6 +14,27 @@ import dayjs from 'dayjs';
 import { adminAPI, inventoryAPI } from '../../services/api';
 import RegisterTable from '../common/table/RegisterTable';
 import ExpandDetail, { ExpandSection } from '../common/table/ExpandDetail';
+import './ManageInventories.css';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
+
+const BILLING = {
+  shared: { label: 'Shared rate' },
+  hostel: { label: 'Hostel-wise' },
+};
+
+function Billing({ pool }) {
+  const mode = pool.billing_policy?.mode === 'shared' ? 'shared' : 'hostel';
+  const { label, hint } = BILLING[mode];
+  const upcoming = (pool.billing_policies || []).filter(policy => policy.effective_from > dayjs().startOf('month').format('YYYY-MM-DD'));
+  return <div className="inventory-billing">
+    <strong>{label}</strong>
+    <small>{hint}</small>
+    {upcoming.map(policy => <small key={policy.id} className="inventory-upcoming">
+      {BILLING[policy.mode === 'shared' ? 'shared' : 'hostel'].label} from {dayjs(policy.effective_from).format('MMM YYYY')}
+    </small>)}
+  </div>;
+}
 
 export default function ManageInventories() {
   const [inventories, setInventories] = useState([]);
@@ -95,24 +115,37 @@ export default function ManageInventories() {
         </div>
       </WorkspaceToolbar>
       {error && <Alert type="error" showIcon title={error} className="mb-4" />}
-      <RegisterTable canExpand={pool => Boolean(pool.description)} detail={pool => <ExpandDetail title={pool.name}><p>{pool.description}</p></ExpandDetail>}
-        rowKey="id" loading={loading} dataSource={visibleInventories} scroll={{ x: 760 }}
+      <RegisterTable detail={pool => <ExpandDetail title={pool.name}>
+          {pool.description && <p>{pool.description}</p>}
+          <ExpandSection title="Assigned hostels" count={pool.hostels.length}>
+            {pool.hostels.length
+              ? <Space size={[8, 8]} wrap>{pool.hostels.map(hostel => <Tag className="m-0" key={hostel.id}>{hostel.name}</Tag>)}</Space>
+              : <p>No hostels assigned. Use Edit to add one.</p>}
+          </ExpandSection>
+        </ExpandDetail>}
+        rowKey="id" loading={loading} dataSource={visibleInventories} scroll={{ x: 940 }}
         locale={{ emptyText: query ? 'No inventories match your search' : 'No inventories yet' }} columns={[
       { title: 'Inventory', dataIndex: 'name' },
-      { title: 'Billing', className: 'hide-phone', render: (_, pool) => <Space orientation="vertical" size={2}>
-        <Tag color={pool.billing_policy?.mode === 'shared' ? 'blue' : 'default'}>{pool.billing_policy?.mode === 'shared' ? 'Shared rate' : 'Hostel-wise'}</Tag>
-        {(pool.billing_policies || []).filter(policy => policy.effective_from > dayjs().startOf('month').format('YYYY-MM-DD')).map(policy => <Typography.Text key={policy.id} type="secondary">{policy.effective_from.slice(0, 7)}: {policy.mode === 'shared' ? 'Shared inventory' : 'Hostel-wise'}</Typography.Text>)}
-      </Space> },
-      { title: 'Assigned hostels', render: (_, pool) => pool.hostels.length ? <Space size={[4, 4]} wrap>{pool.hostels.map(hostel => <Tag className="m-0" key={hostel.id}>{hostel.name}</Tag>)}</Space> : 'No hostels assigned' },
-      { title: 'Procurement', key: 'procurement', width: 120, className: 'hide-phone', render: (_, pool) => <Tag color={pool.procurement_enabled ? 'green' : 'default'}>{pool.procurement_enabled ? 'On' : 'Off'}</Tag> },
-      { title: 'Actions', key: 'actions', align: 'right', width: 184, render: (_, pool) => <RowActions
-        label={`More actions for ${pool.name}`}
-        primary={{ label: 'Assign hostels', disabled: Boolean(deletingId), loading: deletingId === pool.id, onClick: () => open(pool) }}
-        items={[
-          { key: 'procurement', label: 'Set up procurement', onClick: () => setProcurement(pool) },
-          { key: 'delete', label: 'Delete', danger: true, disabled: Boolean(deletingId) || pool.hostels.length > 0,
-            hint: 'Reassign its hostels first', onClick: () => remove(pool) },
-        ]} /> },
+      { title: 'Billing', key: 'billing', width: 240, className: 'hide-phone', render: (_, pool) => <Billing pool={pool} /> },
+      { title: 'Hostels', key: 'hostels', width: 120, render: (_, pool) => pool.hostels.length
+        ? `${pool.hostels.length} ${pool.hostels.length === 1 ? 'hostel' : 'hostels'}` : 'None' },
+      { title: 'Procurement', key: 'procurement', width: 170, className: 'hide-phone', render: (_, pool) => <button type="button"
+        className={pool.procurement_enabled ? 'inventory-procurement is-on' : 'inventory-procurement'}
+        aria-label={`${pool.procurement_enabled ? 'Manage' : 'Set up'} procurement for ${pool.name}`} onClick={() => setProcurement(pool)}>
+        <i aria-hidden="true" />
+        <span>{pool.procurement_enabled ? 'On' : 'Off'}</span>
+        <b>{pool.procurement_enabled ? 'Manage' : 'Set up'}</b>
+      </button> },
+      { title: 'Actions', key: 'actions', align: 'right', width: 200, render: (_, pool) => {
+        const assigned = pool.hostels.length > 0;
+        return <div className="inventory-actions">
+          <EditButton disabled={Boolean(deletingId)} onClick={() => open(pool)} />
+          <span title={assigned ? 'Move its hostels to another inventory before deleting' : undefined}>
+            <DeleteButton loading={deletingId === pool.id}
+              disabled={Boolean(deletingId) || assigned} onClick={() => remove(pool)} />
+          </span>
+        </div>;
+      } },
       ]} />
     </Card>
     <SidePanel title={editing?.id ? 'Edit inventory and assignments' : 'Create inventory'} open={Boolean(editing)}

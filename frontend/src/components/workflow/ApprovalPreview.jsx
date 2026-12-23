@@ -1,12 +1,14 @@
 import { CampusStatus } from './CampusPresence';
 import { useEffect, useState } from 'react';
 import { Button, Checkbox, ConfigProvider, Drawer, Input, Modal, Tag } from 'antd';
-import { ArrowLeft, ArrowUpRight, Check, ClipboardCheck, FileText, MapPin, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, ClipboardCheck, FileText, MapPin, RefreshCw, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { TripSchedule, VisitDetails } from '../student/ExitRequests';
 import workspaceTheme from '../../theme/workspaceTheme';
 import api from '../../services/api';
 import WorkflowNotice from './WorkflowNotice';
 import './ApprovalPreview.css';
+import StandIn from './StandIn';
+import StaffActions from './StaffActions';
 import StudentNameLink from '../warden/StudentNameLink';
 
 const hour=3600000;
@@ -14,9 +16,14 @@ const dateAt=ms=>new Date(ms+5.5*hour).toISOString().slice(0,16);
 const stamp=ms=>new Date(ms).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});
 const storage='approval-demo-v1';
 const tabs=['Awaiting me','Departing today','Urgent','Corrections','Approved today','Rejected','All'];
+// Queues grouped by the question they answer; numbers index into tabs + campus tabs.
+const queueGroups=[['Needs action',[0,2,3]],['Today',[1,4]],['Records',[5,6]],['Return watch',[7,9,8]]];
+const queueLabels=[...tabs,'Overdue','GPS verified','Unverified overdue'];
+const queueTones={2:'warn',3:'warn',7:'danger',8:'good',9:'danger'};
 const colors={Pending:'gold',Approved:'green',Rejected:'red',Correction:'orange'};
 const reviewer='Meena · Associate Warden';
 const pending=row=>row.items.filter(item=>item.status==='Pending');
+const followUps=row=>(row.actions||[]).filter(action=>action.pending);
 function samples(){
   const now=Date.now();
   return [
@@ -78,6 +85,32 @@ export default function ApprovalPreview({live=false,dashboardRequestId=null,dash
     setContext([data.role,...scope,'IST'].join(' / '));
     tick(Date.now());
   }
+  async function standIn(role,note){
+    setBusy(true);
+    try{
+      await api.post('/exit-approvals/'+row.id+'/override',{role,note,revision:row.revision});
+      await refresh();
+      notify('Approved for the '+role.toLowerCase()+'.');
+      return true;
+    }catch(error){
+      notify(error.message);
+      await refresh().catch(()=>setRows([]));
+      return false;
+    }finally{setBusy(false);}
+  }
+  async function staffAction(body){
+    setBusy(true);
+    try{
+      await api.post('/exit-approvals/'+row.id+'/action',{...body,revision:row.revision});
+      await refresh();
+      notify('Saved to the request timeline.');
+      return true;
+    }catch(error){
+      notify(error.response?.data?.message||error.message);
+      await refresh().catch(()=>setRows([]));
+      return false;
+    }finally{setBusy(false);}
+  }
   async function download(item){
     try{
       const {data}=await api.get('/exit-approvals/'+row.id+'/document',{params:{item:item.title},responseType:'blob'});
@@ -132,13 +165,17 @@ export default function ApprovalPreview({live=false,dashboardRequestId=null,dash
   },[campusStaff,activeId,busy]);
   const today=dateAt(now).slice(0,10);
   const urgent=r=>pending(r).length>0&&r.start>=now&&r.start-now<=2*hour;
-  const matches=(r,i)=>[pending(r).length>0,r.trip.depart.startsWith(today),urgent(r),r.items.some(it=>it.status==='Correction required')||r.status==='Correction',
+  const matches=(r,i)=>[pending(r).length>0||Boolean(r.standIn)||followUps(r).length>0,r.trip.depart.startsWith(today),urgent(r),r.items.some(it=>it.status==='Correction required')||r.status==='Correction',
     r.events.some(e=>e.title==='Approved'&&dateAt(e.at).startsWith(today)),r.status==='Rejected'||r.items.some(it=>it.status==='Rejected'),true,r.status==='Overdue',r.campus?.expiresAt>now,r.status==='Overdue'&&!(r.campus?.expiresAt>now)&&r.campus?.state!=='gate'][i];
   const filtered=rows.filter(r=>Object.entries(filters).every(([key,value])=>!value||(
     key==='search'?[r.name,r.roll,''+r.id,r.trip.destination].join(' ').toLowerCase().includes(value.toLowerCase()):
     key==='date'?r.trip.depart.startsWith(value):key==='item'?r.items.some(it=>it.title===value):
     key==='wait'?pending(r).length>0&&now-r.submitted>=Number(value)*hour:String(r[key])===value)));
   const queue=filtered.filter(r=>matches(r,tab));
+  const countOf=i=>filtered.filter(r=>matches(r,i)).length;
+  const groups=queueGroups.filter(([,ids])=>campusStaff||ids[0]<tabs.length);
+  // Phones show the first group as tiles and the rest in this picker.
+  const otherGroups=groups.slice(1);
   function fullPage(id){
     if(dashboardRequestId){
       const query=new URLSearchParams(location.search);
@@ -213,9 +250,34 @@ export default function ApprovalPreview({live=false,dashboardRequestId=null,dash
     <option value="">All</option>{[...new Set(values)].map(v=><option key={v}>{v}</option>)}</select></label>;
   const flash=notice&&<WorkflowNotice type="info" title={notice} onDismiss={()=>notify('')}/>;
   const list=<>
-    <header className="ap-top"><div className="ap-person"><span className="ap-avatar"><ClipboardCheck/></span>
-      <div><h1>Exit approvals</h1><p>{live?context:'Associate Warden / Boys Hostel 1 & 2 / IST'}</p></div></div>
-      {live?<Button onClick={()=>refresh().catch(e=>notify(e.message))}>Refresh</Button>:<><Tag color="blue">Local prototype</Tag><Button icon={<RotateCcw size={15}/>} onClick={()=>ask('Reset')}>Reset demo</Button></>}</header>
+    <div className="ap-board">
+      <header>
+        <span className="ap-board-mark" aria-hidden="true"><ClipboardCheck size={28}/></span>
+        <div className="ap-board-title"><h1>Exit approvals</h1>
+          <ul aria-label="Viewing as">{(live?context:'Associate Warden / Boys Hostel 1 & 2 / IST').split(' / ').filter(part=>part&&part!=='IST').map(part=><li key={part}>{part}</li>)}</ul></div>
+        <div className="ap-board-side">
+          {live?<><span>Updated {new Date(now).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'})} IST</span>
+            <Button aria-label="Refresh" icon={<RefreshCw size={15}/>} onClick={()=>refresh().catch(e=>notify(e.message))}>Refresh</Button></>:
+            <><Tag color="blue">Local prototype</Tag><Button aria-label="Reset demo" icon={<RotateCcw size={15}/>} onClick={()=>ask('Reset')}>Reset demo</Button></>}
+        </div>
+      </header>
+      <nav aria-label="Approval queues">{groups.map(([group,ids])=>
+        <div className="ap-board-group" role="group" aria-label={group} key={group} style={{flexGrow:ids.length}}>
+          <span aria-hidden="true">{group}</span>
+          <div>{ids.map(i=>{
+            const count=countOf(i);
+            return <button key={i} aria-pressed={tab===i} data-tone={count?queueTones[i]:'none'} onClick={()=>setTab(i)}>
+              {queueLabels[i]} <b>{count}</b></button>;
+          })}</div>
+        </div>)}
+        <select className="ap-board-more" aria-label="More queues" data-active={!queueGroups[0][1].includes(tab)}
+          value={queueGroups[0][1].includes(tab)?'':tab} onChange={e=>setTab(Number(e.target.value))}>
+          <option value="" disabled>More queues</option>
+          {otherGroups.map(([group,ids])=><optgroup label={group} key={group}>
+            {ids.map(i=><option key={i} value={i}>{queueLabels[i]} ({countOf(i)})</option>)}
+          </optgroup>)}
+        </select></nav>
+    </div>
     {!row&&flash}
     <section className="ap-panel">
       {role==='Parent'&&students.length>0&&<div className="ap-filter ap-child-filter">
@@ -228,7 +290,6 @@ export default function ApprovalPreview({live=false,dashboardRequestId=null,dash
           </select>
         </label>
       </div>}
-      <nav aria-label="Approval queues">{(campusStaff?[...tabs,'Overdue','GPS verified','Unverified overdue']:tabs).map((label,i)=><button key={label} aria-pressed={tab===i} onClick={()=>setTab(i)}>{label} <b>{filtered.filter(r=>matches(r,i)).length}</b></button>)}</nav>
       <div className="ap-tools"><Input prefix={<Search size={17}/>} placeholder="Search student, roll number, request or place" aria-label="Search requests" allowClear value={filters.search||''} onChange={e=>set('search',e.target.value)}/>
         <Button icon={<SlidersHorizontal size={16}/>} onClick={()=>toggle(!advanced)} aria-expanded={advanced}>Filters</Button>
         {Object.values(filters).some(Boolean)&&<Button type="link" onClick={()=>setFilters({})}>Clear</Button>}</div>
@@ -254,6 +315,8 @@ export default function ApprovalPreview({live=false,dashboardRequestId=null,dash
   </div>;
   const body=row&&<div className={'ap-body exit-requests'+(page?' ap-wide':'')}>
     <div className="ap-stack">{flash}
+      {row.standIn&&<StandIn key={row.id} standIn={row.standIn} busy={busy} onSubmit={standIn}/>}
+      {row.actions?.length>0&&<StaffActions key={'actions-'+row.id+'-'+row.revision} actions={row.actions} busy={busy} onSubmit={staffAction}/>}
       <section className="ap-card"><header><Identity row={row} link/></header>
         <CampusStatus info={row.campus}/><TripSchedule trip={row.trip}/><VisitDetails trip={row.trip}/></section>
       {live&&row.tutorMail&&<section className="ap-card">
@@ -293,7 +356,7 @@ export default function ApprovalPreview({live=false,dashboardRequestId=null,dash
   </div>;
   const actionable=decisions.includes(action);
   const confirm=actionable||action==='Reset';
-  return <ConfigProvider theme={workspaceTheme}><main className={dashboardRequestId?"ap-dashboard-embedded":"ap-root"}>
+  return <ConfigProvider theme={workspaceTheme}><main className={dashboardRequestId?"ap-dashboard-embedded":live&&role==='Warden'?"ap-root ap-full":"ap-root"}>
     {dashboardRequestId?null:!page?list:<><header className="ap-top"><Button icon={<ArrowLeft size={16}/>} onClick={close}>Queue</Button><h1>Request {page}</h1>{!live&&<Tag color="blue">Local prototype</Tag>}</header>
       {body||<p>Sample request unavailable.</p>}{controls}</>}
     <Drawer open={!!drawer&&(!!row||!!dashboardRequestId)} onClose={busy?undefined:close} closable={!busy} size={row?.items.some(it=>it.file)?'min(100%, 720px)':'min(100%, 640px)'}
@@ -333,6 +396,8 @@ function QueueCard({row,now,urgent,review}) {
         </div>
       </div>
       <div className="ap-trip-state">
+        {row.standIn&&<Tag color="orange">No {row.standIn.roles.map(entry=>entry.role.toLowerCase()).join(' or ')} on record</Tag>}
+        {followUps(row).map(action=><Tag color="gold" key={action.kind}>{action.title}</Tag>)}
         {urgent&&<Tag color="red">Due within 2h</Tag>}
         <Tag color={colors[row.status]}>{row.status}</Tag>
       </div>
@@ -349,7 +414,7 @@ function QueueCard({row,now,urgent,review}) {
       {count>0?<><strong>{count} {count===1?'item':'items'} awaiting you</strong>
         <span>Waiting {Math.max(0,Math.floor((now-row.submitted)/hour))}h</span></>:
         <span>{row.items.length} applications</span>}
-      <Button type={count?'primary':'default'} onClick={()=>review(row.id)}>{count?'Review':'View details'}</Button>
+      <Button type={count||row.standIn||followUps(row).length?'primary':'default'} onClick={()=>review(row.id)}>{count||row.standIn||followUps(row).length?'Review':'View details'}</Button>
     </div>
   </section>;
 }

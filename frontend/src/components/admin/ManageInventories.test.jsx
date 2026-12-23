@@ -42,7 +42,7 @@ it('defaults new inventories to shared mode', async () => {
 it('preserves an existing hostel attribution mode when editing', async () => {
   inventoryAPI.list.mockResolvedValue({ data: { data: [{ id: 10, name: 'Existing', hostels: [], billing_policy: { mode: 'hostel' } }] } });
   render(<ManageInventories />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Assign hostels' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
   expect(mocks.setFieldsValue).toHaveBeenLastCalledWith(expect.objectContaining({ billing_mode: 'hostel' }));
 });
 

@@ -16,6 +16,7 @@ import moment from 'moment';
 import InventoryPageHeader, { inventoryTheme } from './InventoryPageHeader';
 import RegisterTable from '../common/table/RegisterTable';
 import StockBatches from './StockBatches';
+import EditButton from '../common/EditButton';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -374,15 +375,10 @@ const StockManagement = () => {
       key: 'actions', width: 100,
       align: 'right',
       render: (_, record) => (
-        <Button
+        <EditButton
           permissionAction="edit"
-          size="small"
-          icon={<Edit3 size={14} />}
           aria-label={`Edit ${record.item_name}`}
-          onClick={() => openEditModal(record)}
-        >
-          Edit
-        </Button>
+          onClick={() => openEditModal(record)} />
       ),
     },
   ];

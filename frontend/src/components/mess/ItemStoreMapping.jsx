@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import * as XLSX from 'xlsx';
+import DeleteButton from '../common/DeleteButton';
 
 const { Option } = Select;
 const { Text, Title } = Typography;
@@ -159,7 +160,7 @@ const ItemStoreMapping = () => {
       align: 'right',
       render: (_, record) => (
         <Popconfirm permissionAction="delete" title="Remove mapping?" onConfirm={() => messAPI.removeItemStoreMapping(record.id).then(fetchInitialData)}>
-          <Button type="text" danger icon={<Trash2 size={16} />} className="flex items-center justify-center hover:bg-rose-50 rounded-control" />
+          <DeleteButton />
         </Popconfirm>
       )
     }

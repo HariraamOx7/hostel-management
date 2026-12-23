@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Op } from 'sequelize';
 import { Enrollment, Hostel, RoomAllotment, RoomRequest, Session, User } from '../models/index.js';
+import { ExitRequest } from '../models/exitRequest.js';
 import { transferBatchToHostel, vacateStudents } from '../services/wardenBatchActions.js';
 
 const transaction = { LOCK: { UPDATE: 'UPDATE' } };
+test.beforeEach(t => t.mock.method(ExitRequest, 'findAll', async () => []));
 
 test('both individual vacate scopes reject a mixed-hostel selection before changing records', async t => {
   t.mock.method(Enrollment, 'findAll', async ({ where, include }) => {

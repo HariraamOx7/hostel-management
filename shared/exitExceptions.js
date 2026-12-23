@@ -92,7 +92,7 @@ export function resolveExceptions(p, slot, input, student) {
       (e) =>
         e.action !== 'gateWindow' &&
         e.enabled &&
-        e.from <= input.depart &&
+        e.from <= (e.action.startsWith('block') ? input.returnAt : input.depart) &&
         input.depart < e.until &&
         (!e.days?.length || e.days.includes(day)) &&
         (!e.students?.length || e.students.includes(String(student.id))) &&

@@ -1,6 +1,6 @@
 import {gateClock, offsetDay} from '../../shared/exitGateSchedule.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { awaitingOnlyWarden } from './exitApprovals.js';
+import { awaitingOnlyWarden, closesAt } from './exitApprovals.js';
 
 export const checkpoints = {
   checkout: 'Hostel checkout',
@@ -14,7 +14,7 @@ export const checkpointKind = checkpoint => ['checkout','checkin'].includes(chec
 const minute = 60000;
 const hour = 60 * minute;
 const atIst = value => Date.parse(value + '+05:30');
-export const movementHistory = row => (row.history || []).filter(event => event.checkpoint);
+export const movementHistory = row => (row.history || []).filter(event => event.checkpoint && !event.voided);
 export const lastHostelEvent = row => movementHistory(row).findLast(event =>
   event.checkpoint === 'checkout' || event.checkpoint === 'checkin');
 export const expectedReturn = row => atIst(row.trip.returnAt);
@@ -31,6 +31,9 @@ export function currentHostelCount(residents, rows) {
 }
 
 export function studentMovementCodes(row, status) {
+  // Back in the hostel but the college gate has not seen the return yet.
+  if (status==='Completed'&&row.snapshot?.resolved&&entitled(row)&&awaitingGateReturn(row))
+    return {gatePassCode:tripCode(row,'gate')};
   if (!['Pending','Correction required','Ready for checkout','Checkout expired','Currently outside','Overdue','Completed'].includes(status))
     return {};
   // No QR until every approver other than the warden has approved.
@@ -54,7 +57,7 @@ export function studentMovementCodes(row, status) {
 export function movementStatus(row, now = Date.now()) {
   const policy = row.snapshot?.policy;
   if (row.status === 'Currently outside' && now > expectedReturn(row) + (policy?.grace || 0) * minute) return 'Overdue';
-  if (row.status === 'Ready for checkout' && policy && now >= atIst(row.trip.depart) + policy.expiry * hour) return 'Checkout expired';
+  if (['Pending','Correction required','Ready for checkout'].includes(row.status) && now >= closesAt(row)) return 'Checkout expired';
   return row.status;
 }
 
@@ -85,7 +88,7 @@ export function checkoutWindowError(row, now = Date.now()) {
   const normalStart = atIst(row.trip.depart) - policy.early * minute;
   const opens = Math.min(normalStart, holidayEveCheckout(row) ?? normalStart);
   if (now < opens) return 'Checkout is too early for the published travel window.';
-  if (now >= atIst(row.trip.depart) + policy.expiry * hour) return 'The unused checkout window has expired.';
+  if (now >= closesAt(row)) return 'The unused checkout window has expired.';
 }
 
 export function tripCode(row, kind = 'hostel') {
@@ -122,6 +125,9 @@ export function checkpointPolicy(row,now=Date.now()) {
     entry: gatePass ? resolve('entry') : 'Disabled' };
 }
 
+const awaitingGateReturn = row => movementHistory(row).some(e=>e.checkpoint==='campusExit') &&
+  !movementHistory(row).some(e=>e.checkpoint==='campusReturn');
+
 export function mayVerify(row, actor, checkpoint) {
   const policy = ['checkout','checkin'].includes(checkpoint)?row.snapshot?.policy:checkpointPolicy(row);
   const hostel = checkpoint === 'checkout' || checkpoint === 'checkin';
@@ -131,7 +137,8 @@ export function mayVerify(row, actor, checkpoint) {
       (actor.role === 'security' && ['Hostel Security','Both'].includes(actor.assignment) &&
         ['Hostel Security','Either'].includes(setting));
   }
-  if((row.snapshot?.resolved||row.trip.requestType)&&(!['Currently outside','Overdue'].includes(row.status)||lastHostelEvent(row)?.checkpoint!=='checkout'))return false;
+  const lateGateReturn=checkpoint==='campusReturn'&&row.status==='Completed'&&awaitingGateReturn(row);
+  if(!lateGateReturn&&(row.snapshot?.resolved||row.trip.requestType)&&(!['Currently outside','Overdue'].includes(row.status)||lastHostelEvent(row)?.checkpoint!=='checkout'))return false;
   const setting = checkpoint === 'campusExit' ? policy.exit : policy.entry;
   return policy.gatePass?.status === 'Approved' && ['Mandatory','Optional'].includes(setting) && actor.role === 'security' &&
     ['College Gate Security','Both'].includes(actor.assignment);
@@ -178,16 +185,26 @@ export function recordMovement(row, actor, { checkpoint, method, kind }, now = D
     status = 'Completed';
   }
 
+  // Only a scan the gate schedule made mandatory needs review; optional ones are just noted.
   const recordUnverifiedCampus = v2 || Boolean(row.trip.requestType);
-  const missing = checkpoint === 'checkin' ? [['exit','campusExit'],['entry','campusReturn']]
-    .filter(([key, step]) => (recordUnverifiedCampus || policy[key] === 'Mandatory') && !events.some(event => event.checkpoint === step))
-    .map(([,step]) => checkpoints[step]) : [];
+  const gate = checkpoint === 'checkin' ? checkpointPolicy(row,now) : {};
+  const absent = row.trip.requestType === 'checkout_only' ? [] : [['exit','campusExit'],['entry','campusReturn']]
+    .filter(([key, step]) => checkpoint === 'checkin' && gate[key] !== 'Disabled' &&
+      (recordUnverifiedCampus || gate[key] === 'Mandatory') && !events.some(event => event.checkpoint === step));
+  const missing = absent.filter(([key]) => gate[key] === 'Mandatory').map(([,step]) => checkpoints[step]);
+  const unrecorded = absent.filter(([key]) => gate[key] !== 'Mandatory').map(([,step]) => checkpoints[step]);
+  const lateMinutes = checkpoint === 'checkin' ?
+    Math.max(0, Math.floor((now - expectedReturn(row) - (policy.grace || 0) * minute) / minute)) : 0;
+  const notes = [missing.length && 'Review needed · Missing ' + missing.join(' and '),
+    unrecorded.length && unrecorded.join(' and ') + ' · Not recorded · timing unknown',
+    lateMinutes && 'Returned ' + lateMinutes + ' minutes late'].filter(Boolean);
   const event = {
     action:checkpoints[checkpoint], at:new Date(now).toISOString(), checkpoint, method,
     actorId:actor.id, actorName:actor.name, actorRole:actor.role === 'warden' ? 'Warden' : 'Security',
     ...(v2&&!hostel&&{requirement:policy.clock[checkpoint==='campusExit'?'exit':'entry'].mode,
       source:policy.clock[checkpoint==='campusExit'?'exit':'entry'].source,revision:row.gateRevision??row.version}),
-    ...(recordUnverifiedCampus&&missing.length?{unrecorded:missing,note:missing.join(' and ')+' · Not recorded · timing unknown'}:missing.length ? { missing, note:'Review needed · Missing ' + missing.join(' and ') } : {}),
+    ...(missing.length&&{missing}),...(unrecorded.length&&{unrecorded}),...(lateMinutes&&{lateMinutes}),
+    ...(notes.length&&{note:notes.join(' · ')}),
   };
   return { status, event, history:[...(row.history || []), event] };
 }

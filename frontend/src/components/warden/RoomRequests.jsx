@@ -1,28 +1,48 @@
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
-import RequestQueue, { filterRequests, requestPagination, RequestSearch } from '../common/RequestQueue';
-import RequestActions, { requestActionsColumnWidth } from '../common/RequestActions';
+import RequestDesk, { RequestPerson, Waiting } from '../common/RequestDesk';
 import RequestReviewDialog from '../common/RequestReviewDialog';
 import { usePermissions } from '../../context/PermissionContext';
 import { PermissionButton as Button } from '../common/PermissionControls';
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from 'react';
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import { useWorkspaceScope } from '../common/WorkspaceScope';
 import { useAuth } from '../../context/AuthContext';
-import { Tag, Select, Space, Typography, Input, ConfigProvider } from 'antd';
-import { 
-  Home, User, Clock, CheckCircle2, XCircle, 
-  RefreshCw, ClipboardList
-} from "lucide-react";
-import dayjs from "dayjs";
-import relativeTime from "dayjs/plugin/relativeTime";
-import { wardenAPI } from "../../services/api";
-import StudentNameLink from './StudentNameLink';
+import { Tag, Input, ConfigProvider, Radio } from 'antd';
+import { RefreshCw } from 'lucide-react';
+import moment from 'moment';
+import { wardenAPI } from '../../services/api';
 import RegisterTable from '../common/table/RegisterTable';
+import TableFilters from '../common/table/TableFilters';
+import useTableView from '../common/table/useTableView';
 
-dayjs.extend(relativeTime);
+const STATUS = {
+  pending: { color: 'warning', label: 'Pending' },
+  approved: { color: 'success', label: 'Approved' },
+  rejected: { color: 'error', label: 'Rejected' },
+  cancelled: { color: 'default', label: 'Cancelled' },
+};
+const TABS = [
+  { key: 'pending', label: 'Awaiting review', urgent: true },
+  { key: 'approved', label: 'Approved' },
+  { key: 'rejected', label: 'Rejected' },
+  { key: 'cancelled', label: 'Cancelled' },
+  { key: 'all', label: 'All' },
+];
+const inTab = (row, key) => key === 'all' || row.status === key;
+const nameOf = row => row.Student?.userName || `Resident #${row.student_id}`;
+const statusTag = status => <Tag color={STATUS[status]?.color}>{STATUS[status]?.label || status}</Tag>;
 
-const { Text } = Typography;
-const { TextArea } = Input;
+function Beds({ room, asking }) {
+  const capacity = Number(room?.RoomType?.capacity) || 0;
+  const taken = Number(room?.occupancy_count) || 0;
+  if (!capacity) return <span className="request-sub">Capacity not set</span>;
+  const full = taken >= capacity;
+  return <span className="bed-strip">
+    {Array.from({ length: capacity }, (_, bed) => <i key={bed} aria-hidden="true"
+      className={bed < taken ? 'is-taken' : asking && bed === taken ? 'is-asked' : undefined} />)}
+    <span className={full ? 'is-full' : undefined}>{full ? 'Full' : `${capacity - taken} of ${capacity} free`}</span>
+  </span>;
+}
 
 const RoomRequests = () => {
   const scope = useWorkspaceScope();
@@ -30,18 +50,17 @@ const RoomRequests = () => {
   const { message } = useWorkspaceFeedback();
   const { can } = usePermissions();
   const canDecide = can('room-requests', 'approve');
+  const hostel = scope?.name || user?.hostel?.name;
   const [requests, setRequests] = useState([]);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState("pending");
+  const [tab, setTab] = useState('pending');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const request = useRef(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [processing, setProcessing] = useState(false);
-  const [decision, setDecision] = useState("approved");
-  const [intent, setIntent] = useState();
-  const [remarks, setRemarks] = useState("");
+  const [decision, setDecision] = useState('approved');
+  const [remarks, setRemarks] = useState('');
   const [saveError, setSaveError] = useState('');
 
   const fetchRequests = async () => {
@@ -49,9 +68,7 @@ const RoomRequests = () => {
     setLoading(true);
     setLoadError('');
     try {
-      const res = await wardenAPI.getRoomRequests(
-        statusFilter === "all" ? {} : { status: statusFilter }
-      );
+      const res = await wardenAPI.getRoomRequests({});
       if (revision === request.current) {
         const updated = res.data?.data || [];
         setRequests(updated);
@@ -70,16 +87,24 @@ const RoomRequests = () => {
   useEffect(() => {
     fetchRequests();
     return () => { request.current++; };
-  }, [statusFilter]);
+  }, []);
 
-  const openReview = (record, action) => {
+  const openReview = record => {
     setSelectedRequest(record);
-    setIntent(action);
-    setDecision(action || 'approved');
+    setDecision('approved');
     setRemarks('');
     setSaveError('');
     setDialogOpen(true);
   };
+
+  // Pending work: longest waiting first. Everything else: newest first.
+  const ordered = requests.filter(row => inTab(row, tab)).sort((a, b) =>
+    (tab === 'pending' ? 1 : -1) * (moment(a.requested_at) - moment(b.requested_at)));
+  const view = useTableView(ordered, [
+    { key: 'resident', label: 'Resident', type: 'text', get: nameOf },
+    { key: 'type', label: 'Room type', type: 'choice', get: row => row.Room?.RoomType?.name },
+    { key: 'requested', label: 'Requested date', type: 'date', get: row => row.requested_at },
+  ], { searchText: row => [nameOf(row), row.Student?.roll_number, row.Room?.room_number].join(' ') });
 
   const handleDecisionSubmit = async () => {
     if (selectedRequest?.status !== 'pending' || !canDecide || processing) return;
@@ -89,12 +114,12 @@ const RoomRequests = () => {
       await wardenAPI.updateRoomRequest(selectedRequest.id, { decision, remarks });
       message.success(`Request ${decision} successfully`);
       setDialogOpen(false);
-      setRemarks("");
+      setRemarks('');
       const updated = await fetchRequests();
       if (decision === 'approved' && Array.isArray(updated)) {
-        const next = filterRequests(updated, search, row => [row.Room?.room_number])
-          .find(row => row.id !== selectedRequest.id && row.status === 'pending');
-        if (next) openReview(next);
+        const waiting = new Set(updated.filter(row => row.status === 'pending' && row.id !== selectedRequest.id).map(row => row.id));
+        const next = view.rows.find(row => waiting.has(row.id));
+        if (next) openReview(updated.find(row => row.id === next.id));
       }
     } catch (err) {
       setSaveError(err.message || 'Could not save the room decision.');
@@ -103,153 +128,79 @@ const RoomRequests = () => {
     }
   };
 
-  const visible = filterRequests(requests, search, row => [row.Room?.room_number]);
-  const statusConfig = {
-    pending: { color: "warning", icon: <Clock size={12} />, label: "Pending" },
-    approved: { color: "success", icon: <CheckCircle2 size={12} />, label: "Approved" },
-    rejected: { color: "error", icon: <XCircle size={12} />, label: "Rejected" },
-    cancelled: { color: "default", icon: <XCircle size={12} />, label: "Cancelled" },
-  };
-
+  const ready = !loading && !loadError;
   const columns = [
-    {
-      title: "Student Details",
-      key: "student",
-      render: (_, record) => (
-        <Space gap={3}>
-           <div className="p-2 bg-blue-50 rounded-control text-blue-600"><User size={18} /></div>
-           <Space direction="vertical" size={0}>
-              <Text strong className="text-slate-700"><StudentNameLink studentId={record.student_id}>{record.Student?.userName}</StudentNameLink></Text>
-              <Text className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-                Roll No: {record.Student?.roll_number || "UNSET"}
-              </Text>
-           </Space>
-        </Space>
-      ),
-    },
-    {
-      title: "Requested Room",
-      key: "room",
-      render: (_, record) => (
-        <Space direction="vertical" size={0}>
-          <div className="flex items-center gap-2">
-            <Home size={14} className="text-blue-500" />
-            <Text strong>Room {record.Room?.room_number}</Text>
-          </div>
-          <Text className="text-xs text-slate-400">
-            {record.Room?.RoomType?.name} • {record.Room?.occupancy_count}/{record.Room?.RoomType?.capacity} Occupants
-          </Text>
-        </Space>
-      ),
-    },
-    {
-      title: "Progress",
-      key: "status",
-      render: (_, record) => (
-        <Space direction="vertical" size={4}>
-          <Tag 
-            icon={statusConfig[record.status]?.icon} 
-            color={statusConfig[record.status]?.color}
-            className="rounded-full border-none px-3 font-bold uppercase text-[9px]"
-          >
-            {statusConfig[record.status]?.label}
-          </Tag>
-          <Text className="text-[9px] text-slate-400 font-bold uppercase tracking-tighter">
-            {dayjs(record.requested_at).fromNow()}
-          </Text>
-        </Space>
-      ),
-    },
-    {
-      title: "Actions",
-      key: "action",
-      align: "right",
-      width: requestActionsColumnWidth,
-      render: (_, record) => {
-        const pending = canDecide && record.status === 'pending';
-        return <RequestActions reviewLabel={`Review room request for ${record.Student?.userName || 'resident'}`}
-          onReview={() => openReview(record)}
-          onAccept={pending ? () => openReview(record, 'approved') : undefined}
-          onReject={pending ? () => openReview(record, 'rejected') : undefined} />;
-      },
-    },
+    { title: 'Resident', key: 'student', width: 260,
+      render: (_, row) => <RequestPerson studentId={row.student_id} name={nameOf(row)} meta={row.Student?.roll_number || 'No roll number'} /> },
+    { title: 'Room asked for', key: 'room', width: 180,
+      render: (_, row) => <><strong>Room {row.Room?.room_number}</strong><span className="request-sub">{row.Room?.RoomType?.name}</span></> },
+    { title: 'Beds now', key: 'beds', width: 210, render: (_, row) => <Beds room={row.Room} asking={row.status === 'pending'} /> },
+    tab === 'pending'
+      ? { title: 'Waiting', key: 'waiting', width: 110, render: (_, row) => <Waiting since={row.requested_at} /> }
+      : { title: 'Requested', key: 'requested', width: 130, render: (_, row) => moment(row.requested_at).format('D MMM YYYY') },
+    ...(tab === 'all' ? [{ title: 'Status', key: 'status', width: 120, render: (_, row) => statusTag(row.status) }] : []),
+    { title: 'Actions', key: 'action', align: 'right', width: 110,
+      render: (_, row) => <Button size="small"
+        aria-label={`Review room request for ${nameOf(row)}`} onClick={() => openReview(row)}>
+        {row.status === 'pending' && canDecide ? 'Review' : 'View'}
+      </Button> },
   ];
+
+  const pending = canDecide && selectedRequest?.status === 'pending';
 
   return (
     <ConfigProvider>
-      <div className="module-page">
-        
-        {/* Header Section */}
-        <RequestQueue title="Room Requests" description="Review and approve student room applications." scope={scope?.name || user?.hostel?.name}
-          pending={!loading && !loadError ? visible.filter(row => row.status === 'pending').length : 0}
-          count={!loading && !loadError ? visible.length : undefined}
-          listTitle={statusFilter === 'all' ? 'All requests' : statusConfig[statusFilter]?.label}
-          filters={<>
-            <RequestSearch label="Search room requests" placeholder="Name, roll number, or room" value={search} onChange={setSearch} />
-            <Select aria-label="Room request status" value={statusFilter} onChange={setStatusFilter}
-              options={[
-                { value: 'all', label: 'All requests' },
-                { value: 'pending', label: 'Awaiting review' },
-                { value: 'approved', label: 'Approved' },
-                { value: 'rejected', label: 'Rejected' }
-              ]} />
-            <Button icon={<RefreshCw size={16} />} onClick={fetchRequests} loading={loading}>Refresh</Button>
-          </>}>
-          {loadError && <div className="request-queue-message"><WorkspaceAlert type="error" title={loadError} showIcon /></div>}
-          <RegisterTable rowKey="id" columns={columns} dataSource={loading || loadError ? [] : visible} loading={loading} scroll={{ x: 900 }}
-            pagination={requestPagination}
-            locale={{ emptyText: loadError ? 'Room requests could not be loaded' : 'No room requests match these filters.' }} />
-        </RequestQueue>
+      <RequestDesk title="Room Requests" description="Residents asking to be allotted a room." scope={hostel}
+        tabsLabel="Room request status" tab={tab} onTab={setTab}
+        tabs={TABS.map(entry => ({ ...entry, count: ready ? requests.filter(row => inTab(row, entry.key)).length : undefined }))}>
+        {loadError && <WorkspaceAlert type="error" title={loadError} showIcon />}
+        <TableFilters view={view} searchLabel="Search room requests" searchPlaceholder="Name, roll number or room"
+          actions={<Button icon={<RefreshCw size={16} />} onClick={fetchRequests} loading={loading}>Refresh</Button>} />
+        <RegisterTable rowKey="id" columns={columns} dataSource={ready ? view.rows : []} loading={loading}
+          onRowClick={openReview} scroll={{ x: 790 }} filtering={view.filtering}
+          pagination={{ pageSize: 10, showSizeChanger: false, hideOnSinglePage: true }}
+          emptyText={loadError ? 'Room requests could not be loaded' : tab === 'pending' ? 'Nothing is waiting on you.' : 'No room requests in this group.'}
+          noMatchText="No room requests match these filters." />
+      </RequestDesk>
 
-        <RequestReviewDialog
-          title={intent === 'approved' ? 'Accept room request' : intent === 'rejected' ? 'Reject room request' : 'Review room request'}
-          open={dialogOpen} busy={processing} onClose={() => setDialogOpen(false)}
-          resident={selectedRequest && <StudentNameLink studentId={selectedRequest.student_id}>{selectedRequest.Student?.userName}</StudentNameLink>} hostel={scope?.name || user?.hostel?.name}
-          status={selectedRequest && <Tag color={statusConfig[selectedRequest.status]?.color}
-            className={selectedRequest.status === 'pending' ? 'request-pending-tag' : undefined}>
-            {statusConfig[selectedRequest.status]?.label || selectedRequest.status}
-          </Tag>}
-          details={selectedRequest ? [['Room requested', selectedRequest.Room?.room_number], ['Room type', selectedRequest.Room?.RoomType?.name]] : []}
-          actions={canDecide && selectedRequest?.status === 'pending' && <Button
-              type={decision === 'rejected' ? 'default' : 'primary'}
-              danger={decision === 'rejected'}
-              loading={processing} 
-              onClick={handleDecisionSubmit}
-            >
-              {decision === 'approved' ? 'Approve & next' : intent === 'rejected' ? 'Confirm rejection' : 'Confirm decision'}
-            </Button>}>
-          {selectedRequest && (
-            <>
-              {selectedRequest.status !== 'pending' && <div><strong className="request-review-label">Warden remarks</strong>
-                <p className="request-review-note">{selectedRequest.remarks || 'No remarks recorded.'}</p>
-              </div>}
-              {canDecide && selectedRequest.status === 'pending' && <div className="space-y-4">
-                {!intent && <div>
-                  <label htmlFor="room-request-decision">Warden decision</label>
-                  <Select id="room-request-decision" className="w-full" value={decision} onChange={setDecision} disabled={processing}>
-                    <Select.Option value="approved">Approve & Allot Room</Select.Option>
-                    <Select.Option value="rejected">Reject Request</Select.Option>
-                    <Select.Option value="cancelled">Cancel Request</Select.Option>
-                  </Select>
-                </div>}
-                {intent === 'approved' && <p>Acceptance assigns the student to the requested room.</p>}
-
-                <div>
-                  <label htmlFor="room-request-remarks">Warden remarks</label>
-                  <TextArea id="room-request-remarks"
-                    rows={3}
-                    placeholder="Enter your remarks..."
-                    aria-label="Room request remarks" disabled={processing}
-                    value={remarks}
-                    onChange={(e) => setRemarks(e.target.value)}
-                  />
-                </div>
-                {saveError && <WorkspaceAlert type="error" showIcon title={saveError} />}
-              </div>}
-            </>
-          )}
-        </RequestReviewDialog>
-      </div>
+      <RequestReviewDialog
+        title="Room request"
+        open={dialogOpen} busy={processing} onClose={() => setDialogOpen(false)}
+        person={selectedRequest && <RequestPerson studentId={selectedRequest.student_id} name={nameOf(selectedRequest)} meta={selectedRequest.Student?.roll_number} />}
+        hostel={hostel}
+        status={selectedRequest && statusTag(selectedRequest.status)}
+        actions={pending && <Button type="primary" danger={decision !== 'approved'} loading={processing} onClick={handleDecisionSubmit}>
+          {decision === 'approved' ? 'Approve & next' : decision === 'rejected' ? 'Confirm rejection' : 'Cancel request'}
+        </Button>}>
+        {selectedRequest && <>
+          <div className="room-ask">
+            <div>
+              <small>Room asked for</small>
+              <strong>Room {selectedRequest.Room?.room_number}</strong>
+              <small>{selectedRequest.Room?.RoomType?.name}</small>
+            </div>
+            <Beds room={selectedRequest.Room} asking={selectedRequest.status === 'pending'} />
+          </div>
+          {selectedRequest.status !== 'pending' && <div><strong className="request-review-label">Warden remarks</strong>
+            <p className="request-review-note">{selectedRequest.remarks || 'No remarks recorded.'}</p>
+          </div>}
+          {pending && <div className="room-decision">
+            <div>
+              <strong className="request-review-label">Warden decision</strong>
+              <Radio.Group aria-label="Warden decision" optionType="button" value={decision} disabled={processing}
+                onChange={event => setDecision(event.target.value)}
+                options={[{ value: 'approved', label: 'Approve and allot' }, { value: 'rejected', label: 'Reject' }, { value: 'cancelled', label: 'Cancel request' }]} />
+              {decision === 'approved' && <p className="request-review-note">Approving assigns the resident to this room.</p>}
+            </div>
+            <div>
+              <label htmlFor="room-request-remarks">Warden remarks</label>
+              <Input.TextArea id="room-request-remarks" rows={3} disabled={processing} value={remarks}
+                onChange={event => setRemarks(event.target.value)} />
+            </div>
+            {saveError && <WorkspaceAlert type="error" showIcon title={saveError} />}
+          </div>}
+        </>}
+      </RequestReviewDialog>
     </ConfigProvider>
   );
 };

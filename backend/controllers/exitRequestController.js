@@ -73,12 +73,19 @@ async function evaluate(ctx,trip,transaction){
   const student_id=ctx.owner.student_id;
   const active=await ExitRequest.findAll({where:{student_id,status:{[Op.notIn]:['Draft','Cancelled','Rejected']}},attributes:['trip','status','snapshot'],transaction});
   const month=trip.depart.slice(0,7);
-  const used=active.filter(row=>row.trip.depart.startsWith(month)).length;
+  const used=active.filter(row=>row.trip.depart.startsWith(month)&&movementStatus(row)!=='Checkout expired').length;
   const range={student_id,from_date:{[Op.lt]:end},to_date:{[Op.gt]:start}};
   const overlap=active.some(row=>!['Completed','Checkout expired'].includes(movementStatus(row))&&row.trip.depart<trip.returnAt&&row.trip.returnAt>trip.depart) ||
     Boolean(await Outpass.count({where:{...range,status:['pending','approved','outside']},transaction}));
   const result=evaluateExit(ctx.policy,{...trip,used,overlap},ctx.student);
   if(result.error)fail(result.error);
+  // Limits never strand a medical or emergency trip; restrictions and overlaps still apply.
+  if(['Monthly limit reached','Maximum duration exceeded','Insufficient advance notice'].includes(result.blocked)&&
+    ['Medical','Emergency'].includes(trip.purpose)&&!overlap){
+    result.override=result.blocked;
+    result.blocked='';
+    result.reasons.push(result.override+'. This is a medical or emergency trip, so you can still submit; the warden decides.');
+  }
   return {...result,version:ctx.version};
 }
 const handle=action=>async(req,res)=>{
@@ -172,10 +179,12 @@ export const submitExit=handle(req=>sequelize.transaction(async transaction=>{
   if(result.blocked)fail(result.blocked,409);
   const selected=result.items.filter(item=>['Required','Automatic'].includes(item.status)||
     (item.status==='Optional'&&Array.isArray(payload.optional)&&payload.optional.includes(item.name)));
-  const snapshot={tutorDate:result.tutorDate,tutorRequired:!!result.tutorDate,...(result.resolved&&{resolved:result.resolved,liveGate:enabledFor('LIVE_GATE',ctx.owner.hostel_id)}),policy:ctx.policy,ruleId:result.ruleId,student:ctx.student};
-  const entries=prepare(snapshot,selected.map(item=>({...item,requirement:item.status,status:'Pending'})));
+  const snapshot={tutorDate:result.tutorDate,tutorRequired:!!result.tutorDate,...(result.resolved&&{resolved:result.resolved,liveGate:enabledFor('LIVE_GATE',ctx.owner.hostel_id)}),policy:ctx.policy,ruleId:result.ruleId,student:ctx.student,...(result.override&&{limitOverride:result.override})};
+  let entries=prepare(snapshot,selected.map(item=>({...item,requirement:item.status,status:'Pending'})));
+  if(result.override)entries=entries.map(item=>item.name!=='Checkout'||item.tasks.some(task=>task.role==='Warden')?item:
+    advance({...item,tasks:[...item.tasks,{role:'Warden',stage:99,done:false}]}));
   const request=await ExitRequest.create({...ctx.owner,college:ctx.college,status:state(entries),trip,version:ctx.version,
-    history:[],allowExtension:ctx.policy.extension,snapshot,items:entries},{transaction});
+    history:result.override?[{action:'Emergency past limit',at:new Date(),actorRole:'Student',actorId:ctx.owner.student_id,note:result.override}]:[],allowExtension:ctx.policy.extension,snapshot,items:entries},{transaction});
   await indexRequest(request,transaction);
   for(const item of selected){
     if(!item.document)continue;
@@ -191,8 +200,8 @@ export const submitExit=handle(req=>sequelize.transaction(async transaction=>{
   return {id:request.id};
 }));
 export const cancelExit=handle(req=>sequelize.transaction(async transaction=>{
-  const row=await ExitRequest.findOne({where:{id:req.params.id,student_id:req.user.userId,hostel_id:req.user.hostel_id,status:'Pending'},
-    transaction,lock:transaction.LOCK.UPDATE});
+  const row=await ExitRequest.findOne({where:{id:req.params.id,student_id:req.user.userId,hostel_id:req.user.hostel_id,
+    status:['Pending','Correction required','Ready for checkout']},transaction,lock:transaction.LOCK.UPDATE});
   if(!row)fail('This request is no longer available for cancellation.',409);
   await row.update({status:'Cancelled',cancelledAt:new Date(),items:prepare(row.snapshot,row.items)},{transaction});
   await indexRequest(row,transaction);
@@ -210,7 +219,17 @@ export const addExitAction=handle(req=>sequelize.transaction(async transaction=>
   const history=row.history||[];
   const event={action,at:new Date(),actorRole:'Student',actorId:req.user.userId};
   const changes={};
-  if(action==='Document resubmitted'){
+  // Anyone who approved before the change has to look again.
+  const reopen=entry=>advance({...entry,feedback:null,tasks:entry.tasks.map(task=>({...task,done:false}))});
+  if(action==='Details corrected'){
+    if(row.status!=='Correction required')fail('No correction is open.',409);
+    const trip={...row.trip};
+    for(const key of ['destination','reason','contact'])if(req.body[key]!==undefined)trip[key]=req.body[key];
+    changes.trip=cleanTrip(trip);
+    changes.items=row.items.map(entry=>entry.name==='Mess reduction'?entry:reopen(entry));
+    changes.status=state(changes.items);
+    event.note='Trip details updated';
+  }else if(action==='Document resubmitted'){
     const target=row.items.find(entry=>entry.name===item && entry.status==='Correction required');
     const file=req.files?.[item]?.[0];
     const moved=['Currently outside','Overdue','Completed'].includes(row.status);
@@ -221,7 +240,7 @@ export const addExitAction=handle(req=>sequelize.transaction(async transaction=>
     if(previous)await ExitArchive.create({request_id:row.id,item,version:target.documentVersion||1,name:previous.name,content:previous.content},{transaction});
     event.documentVersion=(target.documentVersion||0)+1;
     await ExitDocument.upsert({request_id:row.id,item,name:file.originalname.slice(0,255),content:file.buffer},{transaction});
-    changes.items=row.items.map(entry=>entry===target?advance({...entry,feedback:null,documentVersion:event.documentVersion}):entry);
+    changes.items=row.items.map(entry=>entry===target?reopen({...entry,documentVersion:event.documentVersion}):entry);
     changes.status=moved?row.status:state(changes.items);
     event.item=item;
   }else{
@@ -240,6 +259,6 @@ export const addExitAction=handle(req=>sequelize.transaction(async transaction=>
   const previous=row.items;
   await row.update({...changes,history:[...history,event]},{transaction});
   await indexRequest(row,transaction);
-  if(action==='Document resubmitted')await queueApproverAlerts(row,previous,transaction);
+  if(['Document resubmitted','Details corrected'].includes(action))await queueApproverAlerts(row,previous,transaction);
   return {saved:true};
 }));

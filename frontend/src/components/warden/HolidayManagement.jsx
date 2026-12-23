@@ -18,6 +18,8 @@ import { wardenAPI } from '../../services/api';
 import moment from 'moment';
 import { useScopeForm, useWorkspaceScope } from '../common/WorkspaceScope';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -185,15 +187,11 @@ const HolidayManagement = () => {
       width: 175,
       render: (_, r) => (
         <Space>
-          <Button permissionAction="edit"
-            icon={<Edit3 size={14}/>} 
-            onClick={() => handleOpenModal(r)} 
-          >Edit</Button>
-          <Button permissionAction="delete" 
-            icon={<Trash2 size={14}/>} 
-            danger 
-            onClick={() => handleDelete(r.id)} 
-          >Delete</Button>
+          <EditButton permissionAction="edit" 
+            onClick={() => handleOpenModal(r)} />
+          <DeleteButton permissionAction="delete" 
+            
+            onClick={() => handleDelete(r.id)} />
         </Space>
       )
     }

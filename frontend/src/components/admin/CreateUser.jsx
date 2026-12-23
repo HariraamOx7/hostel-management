@@ -12,6 +12,8 @@ import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import RegisterTable from '../common/table/RegisterTable';
 import ExpandDetail, { ExpandSection } from '../common/table/ExpandDetail';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const CREATE_ROLE = 'create-role';
 const requiresHostel = (role) => ['warden', 'mess', 'staff'].includes(normalizeRole(role));
@@ -267,13 +269,13 @@ export default function CreateUser() {
     } },
     { title: 'Actions', key: 'actions', align: 'center', width: 170, className: 'manage-user-actions', render: (_, account) => (
       <Space>
-        <Button icon={<Pencil size={14} />} aria-label={`Edit ${account.userName}`} disabled={saving || fieldsLoading || Boolean(fieldsError)} onClick={() => setEditing({
+        <EditButton aria-label={`Edit ${account.userName}`} disabled={saving || fieldsLoading || Boolean(fieldsError)} onClick={() => setEditing({
           ...account,
           studentRollNumbers: (account.ParentLinks || []).map((link) => link.Student?.roll_number).filter(Boolean).join(', ')
-        })}>Edit</Button>
-        <Button danger icon={<Trash2 size={14} />} aria-label={`Delete ${account.userName}`} disabled={isSelf(account)}
+        })} />
+        <DeleteButton aria-label={`Delete ${account.userName}`} disabled={isSelf(account)}
           title={isSelf(account) ? 'You cannot delete the account you are signed in with' : undefined}
-          onClick={() => setDeleting(account)}>Delete</Button>
+          onClick={() => setDeleting(account)} />
       </Space>
     ) }
   ];

@@ -13,6 +13,7 @@ import { approvedReduction, categoryInfo, reductionCategories, reductionStatus }
 import ReductionEvidence from '../common/ReductionEvidence';
 import { WorkflowStepsTags } from '../common/WorkflowStageBadge';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
 
 const empty = { category: '', from_date: '', to_date: '', reason: '', activity: '' };
 export default function MessReductionApplication() {
@@ -149,7 +150,7 @@ export default function MessReductionApplication() {
       { title: 'Evidence', key: 'evidence', render: (_, row) => <ReductionEvidence role="student" request={row} /> },
       { title: 'Actions / history', key: 'actions', render: (_, row) => <Space direction="vertical">
         <Button size="small" onClick={() => setSelectedId(row.id)}>View details</Button>
-        {['pending_admin', 'needs_correction', 'rejected_by_admin', 'rejected_by_warden'].includes(row.status) && <Button permissionAction="edit" size="small" disabled={saving} onClick={() => edit(row)}>Edit / resubmit</Button>}
+        {['pending_admin', 'needs_correction', 'rejected_by_admin', 'rejected_by_warden'].includes(row.status) && <EditButton permissionAction="edit" disabled={saving} onClick={() => edit(row)}>Edit / resubmit</EditButton>}
         {['pending_admin', 'needs_correction'].includes(row.status) && <Button permissionAction="delete" size="small" danger disabled={saving}
           onClick={() => { setCancelReason(''); setCancelling(row); }}>Cancel request</Button>}
         {(row.Decisions || []).slice().sort((a, b) => b.id - a.id).slice(0, 3).map(d => <small key={d.id}>{d.action} · {d.Actor?.userName || d.actor_role} · {new Date(d.createdAt).toLocaleDateString()} {d.remarks}</small>)}

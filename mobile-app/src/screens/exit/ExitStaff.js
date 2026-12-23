@@ -26,6 +26,8 @@ import Input from '../../components/common/Input';
 import { Text } from '../../components/common/ReferenceDesign';
 import { AppAlert, showNotice } from '../../utils/appAlert';
 import { usePermissions } from '../../auth/PermissionContext';
+import StandIn from './StandIn';
+import StaffActions from './StaffActions';
 import { CardTitle, downloadExitFile, errorMessage, heading, ist, label, Page, spacing, Timeline, Trip, useExitData } from './ExitUI';
 
 const approvalPath='/exit-approvals';
@@ -34,20 +36,22 @@ const movements=async signal=>(await api.get('/exit-movement',{signal})).data;
 const strength=async signal=>(await api.get('/mess/exit-strength',{signal})).data.data;
 
 const actionable=item=>item.canDecide??(item.status==='Pending');
-export const needsDecision=row=>row.items.some(actionable);
+const followUps=row=>(row.actions||[]).filter(action=>action.pending);
+export const needsDecision=row=>row.items.some(actionable)||Boolean(row.standIn)||followUps(row).length>0;
 const byDeparture=(a,b)=>a.start-b.start;
 const quickEligible=row=>row.items.length>0&&row.items.every(item=>actionable(item)&&!item.file);
 
 export function WardenExitCard({row,refresh,onReview}){
   const assigned=row.items.filter(actionable).map(item=>item.title);
+  const gap=row.standIn?.roles.map(entry=>entry.role.toLowerCase()).join(' or ');
   const soon=assigned.length>0 && row.start>Date.now() && row.start-Date.now()<86400000;
-  return <WardenRequestCard reference={'EX-'+row.id} status={assigned.length?'Awaiting you':row.status} domain="exit"
+  return <WardenRequestCard reference={'EX-'+row.id} status={assigned.length||gap||followUps(row).length?'Awaiting you':row.status} domain="exit"
     name={row.name} meta={[row.roll,row.room&&'Room '+row.room].filter(Boolean).join(' · ')}
-    title={row.trip.destination} summary={[row.trip.purpose,assigned.length?'Needs your decision: '+assigned.join(', '):null].filter(Boolean).join(' · ')}
+    title={row.trip.destination} summary={[row.trip.purpose,assigned.length?'Needs your decision: '+assigned.join(', '):null,gap?'No '+gap+' on record':null,...followUps(row).map(action=>action.title)].filter(Boolean).join(' · ')}
     trip={row.trip}
     facts={row.campus?[{label:'Campus',value:campusLabel(row.campus)}]:[]}
     attention={soon?'Departs within 24 hours':null} attachments={row.items.filter(item=>item.file).length}
-    onReview={onReview} reviewLabel={assigned.length?'Review':'View details'}
+    onReview={onReview} reviewLabel={assigned.length||gap||followUps(row).length?'Review':'View details'}
     action={quickEligible(row)?<QuickApprove row={row} refresh={refresh}/>:null}/>;
 }
 
@@ -151,6 +155,24 @@ export function ExitApprovalDetail({route,navigation}){
     }catch(error){setDecisionError(errorMessage(error));await state.refresh();}
     finally{setBusy(false);}
   }
+  async function standIn(role,note){
+    setBusy(true);
+    try{
+      await api.post(approvalPath+'/'+row.id+'/override',{role,note,revision:row.revision});
+      showNotice('Approved for the '+role.toLowerCase());
+      return true;
+    }catch(error){showNotice('Could not approve',errorMessage(error));return false;}
+    finally{await state.refresh();setBusy(false);}
+  }
+  async function staffAction(body){
+    setBusy(true);
+    try{
+      await api.post(approvalPath+'/'+row.id+'/action',{...body,revision:row.revision});
+      showNotice('Saved to the request timeline');
+      return true;
+    }catch(error){showNotice('Could not save',errorMessage(error));return false;}
+    finally{await state.refresh();setBusy(false);}
+  }
   const warden=state.data?.role==='Warden';
   return <Page {...state} footer={(targets.length>0||saved)? <>
     {saved&&!remaining.length&&!targets.length&&<Button variant="secondary" onPress={()=>navigation.goBack()}>{warden?'Back to requests':'Done'}</Button>}
@@ -163,6 +185,9 @@ export function ExitApprovalDetail({route,navigation}){
       <StudentRequestSummary student row={row} status={eligible.length?'Awaiting you':row.status}/>
       <DetailSchedule trip={row.trip}/>
       <TripContact trip={row.trip}/>
+      {row.standIn&&<StandIn key={row.id} standIn={row.standIn} busy={busy} onSubmit={standIn}/>}
+      {!!row.actions?.length&&<StaffActions key={row.id+'-'+row.revision} actions={row.actions} busy={busy} onSubmit={staffAction}
+        screen={state.data.role==='Parent'?'parent-portal':'exit-approvals'}/>}
       {!!row.tutorMail&&<Card>
         <Text style={heading}>Tutor email · Checkout</Text>
         <Text>{row.tutorMail.label}</Text>

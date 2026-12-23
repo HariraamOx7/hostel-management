@@ -1,5 +1,5 @@
 import { returnReminder } from './campusPresence.js';
-import { access, awaitingOnlyWarden } from './exitApprovals.js';
+import { access, awaitingOnlyWarden, closesAt, indexRequest } from './exitApprovals.js';
 import { tutorMailEnabled } from './exitMailConfig.js';
 import { Op } from 'sequelize';
 import sequelize from '../config/database.js';
@@ -12,7 +12,7 @@ import { normalizeRole } from '../../shared/roles.js';
 import { isFcmEnabled, sendPushToUsers } from './fcmService.js';
 import { sendWorkflowAlertEmail } from './workflowEmailService.js';
 import { resolveStudentTutor } from './workflowEngine.js';
-import { movementStatus } from './exitMovement.js';
+import { movementStatus, expectedReturn } from './exitMovement.js';
 
 const day = 86400000;
 const offset = 19800000;
@@ -109,6 +109,55 @@ export async function queueApproverAlerts(row, previous, transaction) {
     userIds:recipients,eventKey:'approval:'+row.history?.length},transaction);
 }
 
+// Staff who can act on this request's checkout.
+async function staffIds(row,wanted,transaction){
+  const roles=await Role.findAll({attributes:['roleId','roleName'],transaction});
+  const assigned=new Map(roles.map(r=>[r.roleId,normalizeRole(r.roleName)]).filter(([,role])=>wanted.includes(role)));
+  const users=await User.findAll({where:{status:true,roleId:[...assigned.keys()]},
+    attributes:['userId','roleId','hostel_id','oversight_scope'],transaction});
+  return users.filter(u=>assigned.get(u.roleId)==='warden'?u.hostel_id===row.hostel_id:
+    u.oversight_scope?.hostelIds?.includes(row.hostel_id)).map(u=>u.userId);
+}
+
+/** Who must hear about a late return by now: warden, then parent, then associate warden. */
+export function escalationStages(row,now=Date.now()){
+  const due=expectedReturn(row)+(row.snapshot?.policy?.grace||0)*60000;
+  const over=now-due;
+  const morning=Date.parse(new Date(due+offset).toISOString().slice(0,10)+'T09:00+05:30');
+  return [over>=3600000&&'warden',over>=3*3600000&&'parent',
+    over>0&&now>=(morning>due?morning:morning+day)&&'associate'].filter(Boolean).map(stage=>({stage,due}));
+}
+
+// Escalation does not depend on the policy's notification switches.
+async function escalate(row,transaction){
+  for(const {stage,due} of escalationStages(row)){
+    const event_key='exit:'+row.id+':overdue:'+due+':'+stage;
+    if(await ExitNotice.findOne({where:{event_key},attributes:['id'],transaction}))continue;
+    let ids;
+    if(stage==='parent')ids=(await ParentStudent.findAll({where:{student_id:row.student_id},attributes:['parent_id'],transaction})).map(p=>p.parent_id);
+    else ids=await staffIds(row,stage==='warden'?['warden']:['associate_warden'],transaction);
+    await queueExitNotice({request_id:row.id,event_key,category:'overdue',priority:'normal',scheduled_at:new Date(),
+      subject:'Student not back · EX-'+row.id,body:'The expected return time has passed with no hostel check-in.'},ids,transaction);
+  }
+}
+
+// Unused requests close themselves so they stop blocking new ones.
+export async function closeExpiredExits(now=Date.now()){
+  const open=['Pending','Correction required','Ready for checkout'];
+  for(const trip of await ExitRequest.findAll({where:{status:open}})){
+    if(now<closesAt(trip))continue;
+    await sequelize.transaction(async transaction=>{
+      const row=await ExitRequest.findByPk(trip.id,{transaction,lock:transaction.LOCK.UPDATE});
+      if(!row||!open.includes(row.status)||now<closesAt(row))return;
+      await row.update({status:'Checkout expired',
+        history:[...(row.history||[]),{action:'Request expired',at:new Date(now).toISOString(),actorRole:'System'}]},{transaction});
+      if(row.items?.every(item=>Array.isArray(item.tasks)))await indexRequest(row,transaction);
+      await queueTripAlert(row,{category:'decision',setting:'Expired',eventKey:'expired',
+        subject:'Request expired · '+row.id,body:'It was not used in time. Submit a new request if you still need to leave.'},transaction);
+    });
+  }
+}
+
 export async function queueCampusAlert(row,presence,transaction){
   const off=presence.state==='off';
   let recipients=[row.student_id];
@@ -138,17 +187,19 @@ export async function queueCampusAlert(row,presence,transaction){
 async function queueOverdueNotices() {
   const outside=await ExitRequest.findAll({where:{status:['Currently outside','Overdue']}});
   for(const trip of outside){
-    if(!returnReminder(trip)&&(movementStatus(trip)!=='Overdue'||!trip.snapshot?.policy?.events?.includes('Overdue')))continue;
+    if(!returnReminder(trip)&&movementStatus(trip)!=='Overdue')continue;
     await sequelize.transaction(async transaction=>{
       const row=await ExitRequest.findByPk(trip.id,{transaction,lock:transaction.LOCK.UPDATE});
       if(!row)return;
       const reminder=returnReminder(row);
       if(reminder)await queueTripAlert(row,reminder,transaction);
-      if(movementStatus(row)==='Overdue')await queueTripAlert(row,{
+      if(movementStatus(row)!=='Overdue')return;
+      await queueTripAlert(row,{
         category:'overdue',setting:'Overdue',subject:'Return overdue · '+row.id,
         body:'Your verified hostel return is overdue. Contact the hostel if your plans have changed.',
-        eventKey:'overdue',
+        eventKey:'overdue:'+expectedReturn(row),
       },transaction);
+      await escalate(row,transaction);
     });
   }
 }
@@ -158,6 +209,7 @@ export async function processExitNoticeDeliveries() {
   if(working)return;
   working=true;
   try{
+    await closeExpiredExits().catch(error=>console.error('Exit expiry:',error.name));
     await queueOverdueNotices().catch(error=>console.error('Exit overdue notice:',error.name));
     const now=new Date();
     await ExitNoticeDelivery.update({state:'unconfirmed'},{
@@ -186,7 +238,7 @@ async function deliver(entry) {
       ? {link_type:'exit_request',link_id:String(notice.request_id)}
       : {link_type:'exit_notice',link_id:String(notice.id)};
     const campus=/^exit:\d+:(return|campus):/.test(notice.event_key);
-    if(campus||/^exit:\d+:overdue$/.test(notice.event_key)){
+    if(campus||/^exit:\d+:overdue/.test(notice.event_key)){
       const trip=await ExitRequest.findByPk(notice.request_id,{transaction});
       if(!trip||!['Currently outside','Overdue'].includes(trip.status)||
         (notice.event_key.includes(':return:')&&!returnReminder(trip))||

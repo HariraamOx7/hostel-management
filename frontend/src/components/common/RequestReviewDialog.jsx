@@ -3,7 +3,7 @@ import { Button } from 'antd';
 import SidePanel from './SidePanel';
 import './RequestReviewDialog.css';
 
-export default function RequestReviewDialog({ title, status, open, onClose, busy, resident, hostel, details = [], actions, children }) {
+export default function RequestReviewDialog({ title, status, open, onClose, busy, resident, hostel, person, details = [], actions, children }) {
   const close = () => { if (!busy) onClose(); };
 
   return <SidePanel className="request-review" open={open} width={720}
@@ -13,7 +13,8 @@ export default function RequestReviewDialog({ title, status, open, onClose, busy
       <Button disabled={busy} onClick={close}>Close</Button>
       {actions}
     </div>}>
-    {(resident || hostel) && <dl className="request-review-identity">
+    {person && <div className="request-review-person">{person}{hostel && <span className="request-review-place">{hostel}</span>}</div>}
+    {!person && (resident || hostel) &&<dl className="request-review-identity">
       {resident && <div><dt>Resident</dt><dd><strong>{resident}</strong></dd></div>}
       {hostel && <div className="request-review-hostel"><dt>Hostel</dt><dd>{hostel}</dd></div>}
     </dl>}

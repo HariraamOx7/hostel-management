@@ -6,7 +6,7 @@ import { prepare } from '../services/exitApprovals.js';
 import { reductionEstimate } from '../controllers/exitMessController.js';
 import { canCallApi } from '../../shared/permissionRoutes.js';
 import { defaultPermissions } from '../../shared/permissions.js';
-import { User, sequelize } from '../models/index.js';
+import { User, sequelize, Enrollment } from '../models/index.js';
 import { ExitRequest, ExitItem, ExitEvent, ExitTask } from '../models/exitRequest.js';
 import router from '../routes/exitMovement.js';
 
@@ -78,7 +78,9 @@ test('new checkout-only requests cannot use the college gate and combined reques
   apply(checkoutOnly,warden,'checkout',start);
   assert.equal(mayVerify(checkoutOnly,officer,'campusExit'),false);
   const result=apply(checkoutOnly,warden,'checkin',start+hour);
-  assert.deepEqual(result.event.unrecorded,['Campus exit','Campus return']);
+  // No gate pass was asked for, so there is nothing for the college gate to miss.
+  assert.equal(result.event.unrecorded,undefined);
+  assert.equal(result.event.missing,undefined);
 });
 test('trip QR is bound to its request and movement is inaccessible to students',()=>{
   const saved=process.env.JWT_SECRET;
@@ -119,6 +121,8 @@ test('Warden can reject without movement or approve and check out atomically via
   t.mock.method(sequelize,'transaction',async fn=>fn({LOCK:{UPDATE:'UPDATE'}}));
   t.mock.method(User,'findByPk',async()=>({userId:row.student_id}));
   t.mock.method(ExitRequest,'findOne',async({where})=>where.student_id?null:row);
+  t.mock.method(Enrollment,'findAll',async()=>[{status:'active'}]);
+  t.mock.method(ExitRequest,'findAll',async()=>[]);
   t.mock.method(ExitItem,'upsert',async()=>{});
   t.mock.method(ExitTask,'upsert',async()=>{});
   t.mock.method(ExitEvent,'count',async()=>0);

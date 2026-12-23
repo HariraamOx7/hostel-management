@@ -10,6 +10,7 @@ import { adminAPI } from '../../services/api';
 import './AdminWorkspace.css';
 import RegisterTable from '../common/table/RegisterTable';
 import ExpandDetail from '../common/table/ExpandDetail';
+import DeleteButton from '../common/DeleteButton';
 
 const { Title, Text } = Typography;
 const statuses = {completed:'green',pending:'gold',partial:'orange',failed:'red',reverted:'default'};
@@ -186,7 +187,7 @@ export default function ActivityLogs() {
             {title:'Fields',dataIndex:'changed_fields',render:fields=><span className="text-xs">{fields.filter(field=>!['createdAt','updatedAt'].includes(field)).map(labels).join(', ')}</span>},
             {title:'Actions',key:'actions',render:(_,row)=>row.current_values&&<Space>
               <Button size="small" icon={<Pencil size={13}/>} disabled={!row.edit_fields.length} onClick={()=>startEdit(row,'correct')}>Correct</Button>
-              {row.can_delete&&<Button danger size="small" icon={<Trash2 size={13}/>} onClick={()=>startEdit(row,'delete')}>Delete record</Button>}
+              {row.can_delete&&<DeleteButton onClick={()=>startEdit(row,'delete')}>Delete record</DeleteButton>}
               {!row.edit_fields.length&&managementRoutes[row.model_name]&&<Button size="small" onClick={()=>navigate(managementRoutes[row.model_name])}>Open module</Button>}
             </Space>},
           ]}/>

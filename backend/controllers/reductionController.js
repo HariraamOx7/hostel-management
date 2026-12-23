@@ -51,7 +51,7 @@ async function readAllowed(user, request) {
   return false;
 }
 
-async function enforceReductionPolicy(request, settings, transaction) {
+export async function enforceReductionPolicy(request, settings, transaction) {
   const cfg = settings?.reduction || {};
   const dates = reductionDates(request.from_date, request.to_date);
   const minDays = Number(cfg.min_consecutive_days || 1);
@@ -114,13 +114,13 @@ function publicRequest(record) {
   if (row.Decisions) row.Decisions = row.Decisions.map(({ previous_values, ...decision }) => decision);
   return row;
 }
-async function studentLock(studentId, transaction) {
+export async function studentLock(studentId, transaction) {
   const student = await User.findByPk(studentId, { transaction, lock: transaction.LOCK.UPDATE });
   if (!student) throw errorWithStatus('Student not found.', 404);
   return student;
 }
 
-async function openPeriods(request, transaction) {
+export async function openPeriods(request, transaction) {
   const periods = new Set(reductionDates(request.from_date, request.to_date).map(d => d.slice(0, 7)));
   // Match billing's hostel lock so approval cannot race with bill generation.
   await Hostel.findByPk(request.hostel_id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -132,7 +132,7 @@ async function openPeriods(request, transaction) {
   }
   return periods;
 }
-async function noOverlap(request, transaction, pending = false) {
+export async function noOverlap(request, transaction, pending = false) {
   const statuses = [...APPROVED_REDUCTION_STATUSES, ...(pending ? ['pending_admin'] : [])];
   const existing = await DayReductionRequest.findOne({ where: {
     student_id: request.student_id, hostel_id: request.hostel_id, workflow_version: 2,
@@ -141,9 +141,28 @@ async function noOverlap(request, transaction, pending = false) {
   }, transaction });
   if (existing) throw errorWithStatus(`The dates overlap request #${existing.id}. Each date can receive reduction only once.`, 409);
 }
-async function decisionLog(request, user, action, remarks, transaction, previous = null) {
+export async function decisionLog(request, user, action, remarks, transaction, previous = null) {
   await ReductionDecision.create({ request_id: request.id, actor_id: user.userId, actor_role: user.role,
     action, remarks: remarks || null, previous_values: previous }, { transaction });
+}
+
+// Attendance and billable-day records for one approved reduction.
+export async function writeReductionDays(request, user, transaction) {
+  const status = REDUCTION_CATEGORIES[request.category].attendance;
+  for (const date of reductionDates(request.from_date, request.to_date)) {
+    const attendance = await Attendance.findAll({ where: { student_id: request.student_id, hostel_id: request.hostel_id, date,
+      [Op.or]: [{ is_monthly: false }, { is_monthly: null }] }, transaction, lock: transaction.LOCK.UPDATE });
+    const snapshots = attendance.map(row => JSON.parse(JSON.stringify(row.get({ plain: true }))));
+    const values = { student_id: request.student_id, hostel_id: request.hostel_id, date, status, is_monthly: false,
+      from_date: request.from_date, to_date: request.to_date, reason: request.category === 'internship' ? 'Internship' : 'Other',
+      remarks: `${REDUCTION_CATEGORIES[request.category].label}: reduction #${request.id} approved by ${user.role}`,
+      marked_by: user.userId, totalManDays: status === 'A' ? 0 : 1, reduction_request_id: request.id };
+    let createdId = null;
+    if (attendance.length) for (const row of attendance) await row.update(values, { transaction });
+    else createdId = (await Attendance.create(values, { transaction })).id;
+    await ReductionDay.create({ request_id: request.id, student_id: request.student_id, hostel_id: request.hostel_id,
+      date, attendance_status: status, before_attendance: snapshots, created_attendance_id: createdId, active: true }, { transaction });
+  }
 }
 
 export async function submitReduction(req, res) {
@@ -374,21 +393,7 @@ export async function decideReduction(req, res) {
         }
 
         await noOverlap(request, transaction);
-        const status = REDUCTION_CATEGORIES[request.category].attendance;
-        for (const date of reductionDates(request.from_date, request.to_date)) {
-          const attendance = await Attendance.findAll({ where: { student_id: request.student_id, hostel_id: request.hostel_id, date,
-            [Op.or]: [{ is_monthly: false }, { is_monthly: null }] }, transaction, lock: transaction.LOCK.UPDATE });
-          const snapshots = attendance.map(row => JSON.parse(JSON.stringify(row.get({ plain: true }))));
-          const values = { student_id: request.student_id, hostel_id: request.hostel_id, date, status, is_monthly: false,
-            from_date: request.from_date, to_date: request.to_date, reason: request.category === 'internship' ? 'Internship' : 'Other',
-            remarks: `${REDUCTION_CATEGORIES[request.category].label}: reduction #${request.id} approved by ${req.user.role}`,
-            marked_by: req.user.userId, totalManDays: status === 'A' ? 0 : 1, reduction_request_id: request.id };
-          let createdId = null;
-          if (attendance.length) for (const row of attendance) await row.update(values, { transaction });
-          else createdId = (await Attendance.create(values, { transaction })).id;
-          await ReductionDay.create({ request_id: request.id, student_id: request.student_id, hostel_id: request.hostel_id,
-            date, attendance_status: status, before_attendance: snapshots, created_attendance_id: createdId, active: true }, { transaction });
-        }
+        await writeReductionDays(request, req.user, transaction);
       } else if (action === 'cancel' && approved) {
         if (request.workflow_version !== 2) throw errorWithStatus('Legacy approvals require a separate historical correction.', 409);
         const days = await ReductionDay.findAll({ where: { request_id: request.id, active: true }, transaction });

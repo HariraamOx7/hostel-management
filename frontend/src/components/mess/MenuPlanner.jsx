@@ -12,6 +12,7 @@ import {
 import { messAPI } from '../../services/api';
 import { useStockContext } from '../../context/StockContext';
 import moment from 'moment';
+import DeleteButton from '../common/DeleteButton';
 
 const { Option } = Select;
 const { Text, Title } = Typography;
@@ -284,7 +285,7 @@ const MenuPlanner = () => {
                 actions={[
                   <Button icon={<Eye size={14}/>} onClick={() => { setSelectedSchedule(s); setMenuScheduleDetailsVisible(true); }}>Details</Button>,
                   <Popconfirm permissionScreen="menu-schedule" permissionAction="delete" title="Remove schedule?" disabled={updating || loading || !!failure} onConfirm={() => changeSchedule(s, false)}>
-                    <Button danger icon={<Trash2 size={14}/>} ghost />
+                    <DeleteButton />
                   </Popconfirm>
                 ]}
               >

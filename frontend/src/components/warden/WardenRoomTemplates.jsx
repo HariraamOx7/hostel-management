@@ -8,6 +8,8 @@ import { wardenAPI } from '../../services/api';
 import { Layers, Pencil, Trash2 } from 'lucide-react';
 import { useScopeForm } from '../common/WorkspaceScope';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 export default function WardenRoomTemplates() {
   const [form] = Form.useForm();
@@ -105,9 +107,9 @@ export default function WardenRoomTemplates() {
         { title: 'Capacity', dataIndex: 'capacity' },
         { title: 'Description', dataIndex: 'description' },
         { title: 'Actions', key: 'actions', width: 180, render: (_, template) => <div className="flex items-center gap-1">
-          <Button type="text" icon={<Pencil size={15} />} disabled={working || loading}
-            onClick={() => { setEditing(template); form.setFieldsValue({ name: template.name, capacity: template.capacity, description: template.description || '' }); }}>Edit</Button>
-          <Button permissionAction="delete" danger type="text" icon={<Trash2 size={15} />} loading={deleting === template.id} disabled={working || loading} onClick={() => deleteTemplate(template)}>Delete</Button>
+          <EditButton disabled={working || loading}
+            onClick={() => { setEditing(template); form.setFieldsValue({ name: template.name, capacity: template.capacity, description: template.description || '' }); }} />
+          <DeleteButton permissionAction="delete" loading={deleting === template.id} disabled={working || loading} onClick={() => deleteTemplate(template)} />
         </div> }
       ]} />
     </SidePanel>

@@ -16,6 +16,7 @@ import { currency, errorText, istDateTime } from './procurementFormat';
 import TableFilters from '../common/table/TableFilters';
 import useTableView from '../common/table/useTableView';
 import ExpandDetail from '../common/table/ExpandDetail';
+import EditButton from '../common/EditButton';
 
 const base='/procurement';
 const showDate=istDateTime;
@@ -314,7 +315,7 @@ function OrderDetails({order,role,refresh}){
         <p>{panel==='receive'&&<><strong>{accepted} {line.unit} accepted.</strong> </>}{line.current_stock!=null&&<>Stock goes from {line.current_stock} to {Number((line.current_stock+accepted).toFixed(2))} {line.unit}.</>}</p>
       </section>;})}
       {panel==='receive'?<><label>Delivery notes<Input.TextArea rows={3} value={reason} maxLength={2000} onChange={e=>setReason(e.target.value)}/><small>Optional</small></label>
-      <label>Delivery rating<Select aria-label="Delivery rating" allowClear placeholder="Not rated" value={rating} onChange={value=>setRating(value??null)} options={[1,2,3,4,5].map(value=>({value,label:value+' of 5'}))}/><small>Optional</small></label></>:<div><Button onClick={()=>setPanel('receive')}>Edit receipt</Button></div>}
+      <label>Delivery rating<Select aria-label="Delivery rating" allowClear placeholder="Not rated" value={rating} onChange={value=>setRating(value??null)} options={[1,2,3,4,5].map(value=>({value,label:value+' of 5'}))}/><small>Optional</small></label></>:<div><EditButton onClick={()=>setPanel('receive')}>Edit receipt</EditButton></div>}
     </div></ProcPanel>}
     {panel&&!receiving&&<ProcPanel open title={panel==='dispatch'?'Dispatch goods':'Cancel outstanding'} subtitle={order.code} onClose={()=>setPanel('')} confirmLoading={busy} cancelText={panel==='cancel'?'Keep order':undefined}
       onOk={save} okText={panel==='dispatch'?'Confirm dispatch':'Cancel outstanding'} okButtonProps={{danger:panel==='cancel',disabled:panel==='cancel'?!reason.trim():!reference.trim()||!arrival||!Object.values(counts).some(q=>q>0)}}><div className="proc-form">

@@ -97,3 +97,58 @@
   .ap-person p { font-size:13px; }
   .ap-card header .ap-person { width:100%; }
 }
+.ap-root.ap-full { padding-inline:0; }
+.ap-full .ap-panel nav { flex-wrap:wrap; gap:0 18px; overflow:visible; }
+
+/* Queue board: header and queue counts read as one duty register. */
+.ap-board { margin-bottom:16px; background:var(--c-surface); border:1px solid var(--c-border); border-radius:var(--ui-radius-surface); box-shadow:var(--shadow-raised); overflow:hidden; }
+.ap-board > header { display:flex; align-items:center; flex-wrap:wrap; gap:14px 16px; padding:20px 22px; }
+.ap-board-mark { flex:none; display:grid; place-items:center; width:58px; height:58px; border-radius:var(--ui-radius-surface); background:var(--c-primary); color:white; outline:5px solid var(--c-primary-tint); margin:5px; }
+.ap-board-title { flex:1 1 240px; min-width:0; }
+.ap-root .ap-board h1 { font-size:28px; line-height:1.15; }
+.ap-board-title ul { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0; padding:0; list-style:none; }
+.ap-board-title li { padding:2px 10px; border:1px solid var(--c-border-strong); border-radius:999px; font-size:13px; font-weight:550; }
+.ap-board-side { display:flex; align-items:center; flex-wrap:wrap; gap:12px; color:var(--c-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.ap-board nav { display:flex; flex-wrap:wrap; gap:1px; border-top:1px solid var(--c-border); background:var(--c-border); }
+.ap-board-group { display:flex; flex-direction:column; flex-basis:auto; min-width:0; background:var(--c-panel); }
+.ap-board-group > span { padding:10px 16px 4px; font-size:13px; font-weight:650; color:var(--c-muted); }
+.ap-board-group > div { display:flex; flex:1; flex-wrap:wrap; padding:0 6px 6px; gap:4px; }
+.ap-board nav button { flex:1 1 76px; display:flex; flex-direction:column-reverse; justify-content:flex-end; align-items:flex-start; gap:2px; padding:8px 10px; text-align:left; cursor:pointer; border:1px solid transparent; border-radius:var(--ui-radius-control); color:var(--c-muted); font-size:13px; font-weight:550; line-height:1.3; }
+.ap-board nav button:hover { background:var(--c-surface); border-color:var(--c-border-strong); }
+.ap-board nav button:focus-visible { outline:2px solid var(--c-primary); outline-offset:-2px; }
+.ap-board nav b { font-size:26px; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; color:var(--c-text); }
+.ap-board nav [data-tone=none] b { color:var(--c-muted); font-weight:500; }
+.ap-board nav [data-tone=warn] b { color:var(--c-warning); }
+.ap-board nav [data-tone=danger] b { color:var(--c-danger); }
+.ap-board nav [data-tone=good] b { color:var(--c-success); }
+.ap-board nav [aria-pressed=true] { background:var(--c-primary-tint); border-color:var(--c-primary); color:var(--c-primary-deep); }
+.ap-board + .ant-alert { margin-bottom:14px; }
+.ap-board ~ .ap-panel { padding-top:16px; }
+.ap-board ~ .ap-panel .ap-child-filter { padding-top:0; }
+.ap-board-more { display:none; }
+@media(max-width:900px) {
+  .ap-board > header { padding:14px; }
+  .ap-root .ap-board h1 { font-size:22px; }
+  .ap-board-mark { width:44px; height:44px; }
+  .ap-board nav b { font-size:21px; }
+}
+/* Phones: urgent work as three tiles, every other queue in one native picker. */
+@media(max-width:600px) {
+  .ap-board { margin-bottom:12px; }
+  .ap-board > header { flex-wrap:nowrap; align-items:flex-start; gap:10px; padding:14px; }
+  .ap-board-mark, .ap-board-side > span, .ap-board-side .ant-tag { display:none; }
+  .ap-board-title { flex-basis:0; }
+  .ap-board-title ul { gap:0; margin-top:4px; color:var(--c-muted); }
+  .ap-board-title li { padding:0; border:0; font-weight:500; }
+  .ap-board-title li + li::before { content:'\00b7'; padding:0 6px; }
+  .ap-root .ap-board-side .ant-btn { width:44px; min-height:44px; padding:0; }
+  .ap-root .ap-board-side .ant-btn > span:not(.ant-btn-icon) { display:none; }
+  .ap-board nav { display:block; background:var(--c-surface); padding:8px; }
+  .ap-board-group { display:none; }
+  .ap-board-group:first-child { display:block; background:none; }
+  .ap-board-group > span { display:none; }
+  .ap-board-group > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:0; }
+  .ap-board nav button { min-height:64px; align-items:center; text-align:center; padding:8px 4px; border-color:var(--c-border); }
+  .ap-board-more { display:block; width:100%; min-height:44px; margin-top:8px; padding:0 12px; border:1px solid var(--c-border-strong); border-radius:var(--ui-radius-control); background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:550; }
+  .ap-board-more[data-active=true] { border-color:var(--c-primary); background:var(--c-primary-tint); color:var(--c-primary-deep); }
+}

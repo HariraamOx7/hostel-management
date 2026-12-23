@@ -83,7 +83,7 @@ export async function attendanceReport(scope, students, query, roomsFor) {
       to_date: { [Op.gte]: new Date(iso(from) + 'T00:00:00.000+05:30') } },
       attributes: ['student_id', 'hostel_id', 'from_date', 'to_date'], raw: true }),
     ExitRequest.findAll({ where: { ...host, ...studentsWhere, status: { [Op.in]: ['Ready for checkout', 'Currently outside', 'Overdue', 'Completed'] } },
-      attributes: ['student_id', 'hostel_id', 'trip', 'items'], raw: true }),
+      attributes: ['student_id', 'hostel_id', 'trip', 'items', 'history'] }),
     roomsFor(ids, hostelIds),
   ]);
   const current = new Map(students.map(row => [row.id, row.hostelId]));
@@ -100,7 +100,13 @@ export async function attendanceReport(scope, students, query, roomsFor) {
     }
   }
   for (const row of trips) {
-    if (belongs(row, row.student_id) && row.items?.some(item => item.name === 'Leave letter' && item.status === 'Approved')) {
+    if (!belongs(row, row.student_id)) continue;
+    // Days a verified trip kept the student away count as leave, not absence.
+    const events = (row.history || []).filter(event => event.checkpoint && !event.voided);
+    const out = events.find(event => event.checkpoint === 'checkout');
+    const back = events.find(event => event.checkpoint === 'checkin');
+    if (out) markLeave(row.student_id, datePeriod(new Date(out.at)).date, datePeriod(new Date(back?.at || Date.now())).date);
+    else if (row.items?.some(item => item.name === 'Leave letter' && item.status === 'Approved')) {
       markLeave(row.student_id, row.trip?.depart?.slice(0, 10), row.trip?.returnAt?.slice(0, 10));
     }
   }

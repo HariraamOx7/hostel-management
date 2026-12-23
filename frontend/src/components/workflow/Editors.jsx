@@ -4,6 +4,8 @@ import WorkflowNotice from './WorkflowNotice';
 import { Button, Drawer, Checkbox, Select, Popconfirm } from 'antd';
 import { LockKeyhole, Clock3, CalendarDays, Gauge, Utensils, Bell, Plus } from 'lucide-react';
 import { purposes, roles, items, requestItems, checkoutMatrix, access, modes, sequence, weeklyRows, boundary, holiday, events, residents, days, date } from './simulation';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 export { purposes };
 const verifier=['Warden','Hostel Security','Either'];
@@ -128,7 +130,7 @@ export function Weekly({data,update}) {
           <td>
             <Popconfirm title={'Delete '+row.name+'?'} description="This removes the time range from your draft."
               okText="Delete rule" onConfirm={()=>update({weekly:rows.filter(v=>v.id!==row.id)})}>
-              <Button danger type="text">Delete</Button>
+              <DeleteButton />
             </Popconfirm></td>
         </tr>)}</tbody></table></div>
       {!rows.length && <WorkflowNotice type="warning" title="No weekly rules. Add a rule to cover regular departures."/>}
@@ -189,7 +191,7 @@ export function Movement({data,update,admin,security}) {
       {(security?.length ? security.map(user=>[String(user.userId), user.userName])
         : Object.keys(data.officers).map(key=>[key,key])).map(([id,name])=>
         <div className="wf-row" key={id}><strong>{name}</strong>{data.officers[id] || 'Unassigned'}
-          {admin && <Button onClick={()=>setOfficer(id)}>Edit</Button>}</div>)}
+          {admin && <EditButton onClick={()=>setOfficer(id)} />}</div>)}
     </Block>
     <Drawer open={!!officer} title={security?.find(user=>String(user.userId)===officer)?.userName || 'Security assignment'} onClose={()=>setOfficer('')}>
       {officer && <Field label="Assignment for this hostel" choices={['Hostel Security','College Gate Security','Both','Unassigned']}

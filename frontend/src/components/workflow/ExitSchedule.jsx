@@ -4,6 +4,7 @@ import { Field, Block } from './Editors';
 import { bound, dayKeys, scanModes } from '../../../../shared/exitGateSchedule';
 import { requestItems as items, roles, access } from './simulation';
 import { approvalFor } from '../../../../shared/exitWorkflowV2';
+import EditButton from '../common/EditButton';
 
 export function Approval({ value, onChange }) {
   const [item, setItem] = useState(items[0]);
@@ -250,7 +251,7 @@ export default function Schedule({ p, update, legacy = false }) {
                     {!legacy&&<small>Reduction {t.reduction === 'Inherit' ? p.reduction : t.reduction}</small>}
                   </div>
                   <div className="ex-tools">
-                    <Button onClick={() => setEdit({ slot: s, t, local: true, days })}>Edit template</Button>
+                    <EditButton onClick={() => setEdit({ slot: s, t, local: true, days })}>Edit template</EditButton>
                     <Button
                       disabled={middle <= minutes(start) || !Number.isFinite(middle)}
                       onClick={() =>

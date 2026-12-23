@@ -7,6 +7,8 @@ import { PlusOutlined, SyncOutlined, EditOutlined, DeleteOutlined } from '@ant-d
 import { messAPI } from '../../services/api';
 import moment from 'moment';
 import RegisterTable from '../common/table/RegisterTable';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -130,9 +132,9 @@ const CreditTokenManager = () => {
     { title: 'Recorded By', dataIndex: ['RecordedBy', 'userName'] },
     { title: 'Actions', key: 'actions', align: 'center', render: (_, record) => (
         <Space>
-            <Button icon={<EditOutlined />} onClick={() => openEntryModal(record)} size="small" />
+            <EditButton onClick={() => openEntryModal(record)} />
             <Popconfirm permissionAction="delete" title="Are you sure you want to delete this entry?" onConfirm={() => handleDeleteEntry(record.id)} okText="Yes" cancelText="No">
-                <Button icon={<DeleteOutlined />} danger size="small" />
+                <DeleteButton />
             </Popconfirm>
         </Space>
     )}
@@ -141,7 +143,7 @@ const CreditTokenManager = () => {
   const concernColumns = [
     { title: 'Name', dataIndex: 'name' },
     { title: 'Status', dataIndex: 'is_active', render: (active) => active ? 'Active' : 'Inactive' },
-    { title: 'Action', render: (_, record) => <Button icon={<EditOutlined />} onClick={() => openConcernModal(record)} size="small" /> }
+    { title: 'Action', render: (_, record) => <EditButton onClick={() => openConcernModal(record)} /> }
   ];
 
   return (

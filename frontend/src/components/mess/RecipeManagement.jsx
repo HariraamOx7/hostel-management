@@ -9,6 +9,8 @@ import { Plus, Edit2, Trash2, Search, Save } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import RegisterTable from '../common/table/RegisterTable';
 import ExpandDetail from '../common/table/ExpandDetail';
+import EditButton from '../common/EditButton';
+import DeleteButton from '../common/DeleteButton';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -137,9 +139,9 @@ const RecipeManagement = () => {
       align: 'right',
       render: (_, record) => (
         <Space size={6}>
-          <Button icon={<Edit2 size={13} />} onClick={() => handleEdit(record)}>Edit</Button>
+          <EditButton onClick={() => handleEdit(record)} />
           <Popconfirm permissionAction="delete" title="Delete recipe?" onConfirm={() => handleDelete(record.id)}>
-            <PermissionButton permissionAction="delete" danger type="text" aria-label={`Delete ${record.name}`} icon={<Trash2 size={15} />} />
+            <DeleteButton permissionAction="delete" aria-label={`Delete ${record.name}`} />
           </Popconfirm>
         </Space>
       ),

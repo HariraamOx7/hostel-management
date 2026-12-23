@@ -1,0 +1,15 @@
+.inventory-billing strong { display: block; color: var(--c-text); font-weight: 650; }
+.inventory-billing small { display: block; color: var(--c-muted); font-size: 12px; white-space: normal; }
+.inventory-billing .inventory-upcoming { color: var(--c-warning); font-weight: 600; }
+
+/* The state and the way to change it are one control. */
+.inventory-procurement { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 6px 0 12px; border: 1px solid var(--c-border-strong); border-radius: 999px; background: var(--c-surface); color: var(--c-muted); font: inherit; cursor: pointer; }
+.inventory-procurement i { width: 8px; height: 8px; border: 1.5px solid var(--c-muted); border-radius: 50%; }
+.inventory-procurement.is-on { border-color: var(--c-success-border); background: var(--c-success-bg); color: var(--c-success); font-weight: 600; }
+.inventory-procurement.is-on i { border-color: var(--c-success); background: var(--c-success); }
+.inventory-procurement b { padding: 2px 10px; border-radius: 999px; background: var(--c-canvas); color: var(--c-primary-deep); font-size: 12px; font-weight: 600; }
+.inventory-procurement.is-on b { background: var(--c-surface); }
+.inventory-procurement:hover { border-color: var(--c-primary); }
+.inventory-procurement:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+.inventory-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }

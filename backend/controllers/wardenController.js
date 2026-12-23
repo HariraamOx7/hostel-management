@@ -1,3 +1,4 @@
+import { settleTrips } from '../services/exitSettle.js';
 import { resolveStudentBatch, assertCanMove, listBatches } from '../services/batchAllocation.js';
 import {
   getBatchTransferPreview,
@@ -3460,7 +3461,9 @@ export const transferWardenStudentHostel = async (req, res) => {
   try {
     const hostelId = getHostelId(req.user);
     if (!hostelId) return res.status(400).json({ success: false, message: 'Hostel binding missing.' });
-    const result = await transferStudentHostel({
+    const result = await sequelize.transaction(async transaction => {
+      const moved = await transferStudentHostel({
+      transaction,
       studentId: req.params.id,
       fromHostelId: hostelId,
       targetHostelId: req.body?.target_hostel_id,
@@ -3477,6 +3480,10 @@ export const transferWardenStudentHostel = async (req, res) => {
       preferredFloor: req.body?.preferred_floor ?? null,
       strictFilter: Boolean(req.body?.strict_filter),
       actorId: req.user?.userId || null,
+      });
+      await settleTrips({ studentIds: [Number(req.params.id)], kind: 'transfer', targetHostelId: req.body?.target_hostel_id,
+        actor: { id: req.user?.userId, name: req.user?.userName }, transaction });
+      return moved;
     });
     res.json({
       success: true,

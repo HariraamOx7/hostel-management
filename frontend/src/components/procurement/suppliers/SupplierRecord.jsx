@@ -17,6 +17,8 @@ import SupplierForm from './SupplierForm';
 import { SignInDetails, SignInFields, temporaryPassword, usePrecheck, usernameFrom } from './SupplierSignIn';
 import './suppliers.css';
 import './SupplierRecord.css';
+import EditButton from '../../common/EditButton';
+import DeleteButton from '../../common/DeleteButton';
 
 const EVENT_LABELS = {
   created: 'Added by the college', profile_created: 'Profile created', edited: 'Details edited',
@@ -127,7 +129,7 @@ export default function SupplierRecord({ supplierId, inventories = [] }) {
     </section>
 
     <div className="sr-columns">
-      <Panel title="Business details" extra={<Button onClick={() => setPanel('edit')}>Edit</Button>}>
+      <Panel title="Business details" extra={<EditButton onClick={() => setPanel('edit')} />}>
         <div className="sr-ledger">
           <section>
             <h3>Tax and registration</h3>
@@ -196,7 +198,7 @@ export default function SupplierRecord({ supplierId, inventories = [] }) {
 
     <section className="sr-danger" aria-label="Remove access">
       {supplier.status === 'active' && <div className="proc-danger-row"><p><strong>Deactivate this supplier.</strong> It loses access straight away. Orders and history stay.</p><Button danger onClick={() => setPanel('deactivate')}>Deactivate</Button></div>}
-      <div className="proc-danger-row"><p><strong>Remove this supplier.</strong> Only possible while it has no orders, bills or accounts.</p><Button danger type="text" onClick={remove}>Remove supplier</Button></div>
+      <div className="proc-danger-row"><p><strong>Remove this supplier.</strong> Only possible while it has no orders, bills or accounts.</p><DeleteButton onClick={remove}>Remove supplier</DeleteButton></div>
     </section>
 
     <EditPanel open={panel === 'edit'} supplier={supplier} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); load(); }} id={supplierId} />

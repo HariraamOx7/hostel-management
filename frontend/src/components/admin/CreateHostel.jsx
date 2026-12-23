@@ -230,6 +230,10 @@ const ManageHostelsSection = ({ revision }) => {
       <RegisterTable rowKey="id" loading={loading} dataSource={error ? [] : hostels} scroll={{ x: 'max-content' }} pagination={{ pageSize: 10 }}
         locale={{ emptyText: error ? 'Hostels could not be loaded.' : search ? 'No hostels match your search.' : 'No hostels yet.' }}
         detail={hostel => <ExpandDetail title={hostel.name}>
+          <ExpandSection title={`Assigned batches (${hostel.batches?.length || 0})`}>{hostel.batches?.length
+            ? <Space size={[8, 8]} wrap>{hostel.batches.map(batch => <Tag key={batch.id} className="m-0">{(batch.college ?? 'nec').toUpperCase()} · {batch.name}
+              {batch.gender ? ` · ${batch.gender[0].toUpperCase()}${batch.gender.slice(1)}` : ' · Gender needs setup'}</Tag>)}</Space>
+            : <p>No batches assigned.</p>}</ExpandSection>
           <ExpandSection title="Contact"><p>{[hostel.contact_number, hostel.email].filter(Boolean).join(' · ') || 'No contact recorded.'}</p></ExpandSection>
           <ExpandSection title="Address"><p>{hostel.address || 'No address recorded.'}</p></ExpandSection>
         </ExpandDetail>}
@@ -243,9 +247,6 @@ const ManageHostelsSection = ({ revision }) => {
             ? <Text type="secondary">No rooms set up</Text>
             : <>{hostel.studentFreeBeds ?? 0} student · {hostel.staffFreeBeds ?? 0} staff
               {hostel.unavailableRooms > 0 && <div><Text type="secondary">{hostel.unavailableRooms} {hostel.unavailableRooms === 1 ? 'room' : 'rooms'} unavailable</Text></div>}</> },
-          { title: 'Batches', key: 'batches', className: 'hide-phone', render: (_, hostel) => hostel.batches?.length
-            ? <Space size={[4, 4]} wrap>{hostel.batches.map(batch => <Tag key={batch.id} className="m-0" title={batch.gender || 'Gender needs setup'}>{(batch.college ?? 'nec').toUpperCase()} · {batch.name}</Tag>)}</Space>
-            : <Text type="secondary">None</Text> },
           { title: 'Actions', key: 'actions', width: 176, align: 'right', render: (_, hostel) => <RowActions
             label={`More actions for ${hostel.name}`}
             primary={{ label: 'Assign batches', onClick: () => setBatchHostel(hostel), disabled: !hostel.is_active, loading: deletingId === hostel.id }}

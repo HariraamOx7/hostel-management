@@ -19,6 +19,7 @@ import { refreshDelay, statusOf, timeLeft, windowState } from './procurementStat
 import TableFilters from '../common/table/TableFilters';
 import useTableView from '../common/table/useTableView';
 import ExpandDetail from '../common/table/ExpandDetail';
+import EditButton from '../common/EditButton';
 
 const localTime = value => value ? new Date(+new Date(value) + 330 * 60000).toISOString().slice(0, 16) : '';
 const utcTime = value => new Date(value + ':00+05:30').toISOString();
@@ -178,7 +179,7 @@ export default function RequirementWorkspace({ inventoryId, role, onChanged }) {
     <Panel title="Requirement periods" extra={<Space wrap><Button onClick={retry}>Refresh</Button>{admin && <Button type="primary" onClick={() => setEditor({ type: 'period' })}>Create period</Button>}</Space>}>
       {!data && !error && <Skeleton active title={false}/>}
       {periodRows.length > 0 && <ul className="rq-windows">{windows.map(period => <WindowRow key={period.id} period={period} now={now} actions={<>
-        {admin && <Button onClick={() => setEditor({ type: 'period', period })}>Edit</Button>}
+        {admin && <EditButton onClick={() => setEditor({ type: 'period', period })} />}
         {canCreate && openPeriod(period, now) && <Button type="primary" onClick={() => openEditor(newRequirementPath, { period: period.id })}>New requirement</Button>}
       </>}/>)}</ul>}
       {data && !periodRows.length && <EmptyState title="No requirement periods yet" reason={admin ? 'Create a period to let mess staff ask for stock.' : 'An administrator opens a period when requirements are due.'}/>}

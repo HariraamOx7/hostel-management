@@ -10,7 +10,17 @@ export function policyFor(snapshot,name){
   if(!snapshot.ruleId||name==='Mess reduction')return policy;
   return policy.rules.find(r=>r.id===snapshot.ruleId)||fail('Missing saved rule.');
 }
+// A request can no longer be approved or used after this moment.
+export function closesAt(row){
+  const hours=row.snapshot?.policy?.expiry;
+  const depart=Date.parse(row.trip?.depart+'+05:30');
+  if(!Number.isFinite(hours)||!Number.isFinite(depart))return Infinity;
+  const back=Date.parse(row.trip.returnAt+'+05:30');
+  return Math.min(depart+hours*3600000,Number.isFinite(back)?back:Infinity);
+}
 export function access(snapshot,name,role){
+  // An emergency past a limit always ends with the warden, who decides the exception.
+  if(snapshot?.limitOverride&&name==='Checkout'&&role==='Warden')return 'Approve';
   if(snapshot?.resolved)return snapshot.resolved.plans[name]?.access[role]||"Hidden";
   let {matrix}=policyFor(snapshot,name);
   if(name==='Checkout' && role==='Tutor' && typeof snapshot.tutorRequired==='boolean')
@@ -40,10 +50,11 @@ export function prepare(snapshot,entries){
   });
 }
 export function state(entries){
+  // Optional items never hold up checkout, and a refused gate pass does not refuse the checkout.
   const mandatory=entries.filter(i=>i.name!=='Mess reduction'&&i.requirement!=='Optional');
-  if(mandatory.some(i=>i.status==='Rejected'))return 'Rejected';
-  if(entries.some(i=>i.name!=='Mess reduction'&&i.status==='Correction required'))return 'Correction required';
-  if(entries.some(i=>i.name!=='Mess reduction'&&i.status==='Pending'))return 'Pending';
+  if(mandatory.some(i=>i.name!=='Gate pass'&&i.status==='Rejected'))return 'Rejected';
+  if(mandatory.some(i=>i.status==='Correction required'))return 'Correction required';
+  if(mandatory.some(i=>i.status==='Pending'))return 'Pending';
   return 'Ready for checkout';
 }
 // True once nothing but warden approval stands between the request and checkout.
@@ -52,6 +63,7 @@ export function awaitingOnlyWarden(row){
     {...item,status:'Approved'}:item))==='Ready for checkout';
 }
 export function eligible(row,item,role){
+  if(['Pending','Correction required','Ready for checkout'].includes(row.status)&&Date.now()>=closesAt(row))return false;
   if(role==='Warden'&&(item.tasks?.some(t=>!t.done&&t.role!=='Warden')||
     item.name!=='Mess reduction'&&row.status!=='Ready for checkout'&&!awaitingOnlyWarden(row)))return false;
   const active=['Pending','Correction required','Ready for checkout'].includes(row.status) ||
@@ -96,7 +108,7 @@ export function checkoutDecision(row, actor, action, note, revision) {
 // The locked request is the aggregate. Update queue indexes and append audit records in the same transaction.
 export async function indexRequest(row,transaction){
   const options={transaction};
-  const closed=['Cancelled','Rejected'].includes(row.status);
+  const closed=['Cancelled','Rejected','Checkout expired'].includes(row.status);
   for(const item of row.items){
     const key={request_id:row.id,item:item.name};
     await ExitItem.upsert({...key,status:closed&&item.status==='Pending'?'Closed':item.status},options);

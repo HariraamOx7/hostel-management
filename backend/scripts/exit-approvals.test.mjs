@@ -7,6 +7,7 @@ import { ParentStudent, sequelize } from '../models/index.js';
 import { ExitRequest } from '../models/exitRequest.js';
 import router, { quickApprovalItems } from '../routes/exitApprovals.js';
 import { studentMovementCodes } from '../services/exitMovement.js';
+import { applyStandIn, standInChain } from '../services/exitOverride.js';
 
 function request(mode='Sequential'){
   const matrix=Array.from({length:6},()=>Array(4).fill('Hidden'));
@@ -148,4 +149,21 @@ test('warden waits for every other approver, and the QR appears only then',()=>{
   Object.assign(row,decide(row,warden,{selected:['Checkout','Gate pass'],revision:1,action:'Approved'}));
   assert.equal(row.status,'Ready for checkout');
   assert.deepEqual(Object.keys(studentMovementCodes(row,row.status)),['tripCode','gatePassCode']);
+});
+
+test('warden covers a missing parent with a reason, then takes the last step',()=>{
+  const matrix=Array.from({length:6},()=>Array(4).fill('Hidden'));
+  matrix[0][0]=matrix[3][0]='Approve';
+  const snapshot={policy:{mode:'Sequential',matrix}};
+  const items=prepare(snapshot,[{name:'Checkout',status:'Pending'}]);
+  const row={status:state(items),snapshot,items,history:[],student_id:2};
+  assert.deepEqual(standInChain(row,['Parent']).map(step=>step.role+':'+step.state),['Parent:missing','Warden:waiting']);
+  const body={role:'Parent',note:'Spoke to the father by phone.',revision:0};
+  assert.throws(()=>applyStandIn(row,warden,{...body,note:' '}),/reason/);
+  assert.throws(()=>applyStandIn(row,warden,{...body,role:'Admin'}),/parent or tutor/);
+  assert.throws(()=>applyStandIn(row,warden,{...body,revision:1}),/changed/);
+  const result=applyStandIn(row,warden,body);
+  assert.deepEqual(result.items[0].current,['Warden']);
+  assert.equal(result.status,'Pending');
+  assert.equal(result.history[0].onBehalfOf,'Parent');
 });

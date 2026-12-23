@@ -123,7 +123,8 @@ test('linked approval issues no early QR, requires checkout, permits late return
   assert.equal(row.event.requirement, 'Mandatory');
   assert.throws(() => scan('campusExit'));
   Object.assign(row, scan('checkin', 'hostel', '2027-01-06T00:05'));
-  assert.deepEqual(row.event.unrecorded, ['Campus exit']);
+  // A mandatory scan that never happened is flagged for review.
+  assert.deepEqual(row.event.missing, ['Campus exit']);
   assert.deepEqual(studentMovementCodes(row, row.status), {});
 });
 

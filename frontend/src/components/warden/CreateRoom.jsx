@@ -15,12 +15,15 @@ export default function CreateRoom() {
   const editingLayout = params.get('tab') === 'layout';
   const directoryParams = new URLSearchParams(params);
   directoryParams.delete('tab');
+  directoryParams.delete('from');
+  const fromLayout = params.get('from') === 'hostel-layout';
   const editorParams = new URLSearchParams(directoryParams);
   editorParams.set('tab', 'layout');
 
   useEffect(() => { window.scrollTo(0, 0); }, [editingLayout]);
 
-  if (editingLayout) return <RoomLayoutEditor hostelName={hostelName} backTo={{ pathname: '/create-room', search: directoryParams.toString() }}
+  if (editingLayout) return <RoomLayoutEditor hostelName={hostelName} backTo={{ pathname: fromLayout ? '/hostel-layout' : '/create-room', search: directoryParams.toString() }}
+    backLabel={fromLayout ? 'Back to Hostel Layout' : 'Back to Manage Rooms'}
     extraActions={user?.role !== 'admin' && <WardenRoomTemplates />} />;
 
   return <div className="module-page manage-rooms-page">

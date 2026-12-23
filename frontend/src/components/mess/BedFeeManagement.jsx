@@ -15,6 +15,7 @@ import moment from 'moment';
 import { messAPI } from '../../services/api';
 import { downloadStudentBulkImportTemplate, getRequiredImportColumns } from '../../utils/bulkImportUtils';
 import RegisterTable from '../common/table/RegisterTable';
+import DeleteButton from '../common/DeleteButton';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -231,7 +232,7 @@ const BedFeeManagement = () => {
       align: 'right',
       render: (_, r) => (
         <Popconfirm permissionAction="delete" title="Remove this record?" onConfirm={() => messAPI.deleteStudentFee(r.id).then(fetchInitialData)}>
-          <Button type="text" danger aria-label={`Remove bed fee for ${r.Student?.userName || r.userName || r.name || `student ${r.student_id}`}`} icon={<Trash2 size={16} />} />
+          <DeleteButton aria-label={`Remove bed fee for ${r.Student?.userName || r.userName || r.name || `student ${r.student_id}`}`}>Remove</DeleteButton>
         </Popconfirm>
       )
     }

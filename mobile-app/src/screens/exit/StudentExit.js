@@ -20,6 +20,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import api from '../../api/api';
 import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
+import Input from '../../components/common/Input';
 import { Text } from '../../components/common/ReferenceDesign';
 import { usePermissions } from '../../auth/PermissionContext';
 import { useAuth } from '../../hooks/useAuth';
@@ -131,8 +132,15 @@ export function StudentExitDetail({route,navigation}){
       await state.refresh();showNotice('Document resubmitted');
     }catch(error){showNotice('Could not upload document',errorMessage(error));}finally{setBusy(false);}
   }
+  async function correct(details){
+    try{
+      setBusy(true);
+      await api.post(path+'/'+row.id+'/actions',{action:'Details corrected',...details});
+      await state.refresh();showNotice('Sent for approval again');
+    }catch(error){showNotice('Could not save',errorMessage(error));}finally{setBusy(false);}
+  }
   function cancel(){
-    AppAlert.alert('Cancel EX-'+row.id+'?','This cancels the pending exit and its linked applications.',[
+    AppAlert.alert('Cancel EX-'+row.id+'?','This cancels the exit and its linked applications.',[
       {text:'Keep request',style:'cancel'},{text:'Cancel request',style:'destructive',onPress:async()=>{
         try{setBusy(true);await api.delete(path+'/'+row.id);navigation.goBack();showNotice('Request cancelled');}
         catch(error){showNotice('Could not cancel',errorMessage(error));}finally{setBusy(false);}
@@ -160,12 +168,28 @@ export function StudentExitDetail({route,navigation}){
         feedback:item.feedback,
         children:item.status==='Correction required'&&can('my-exit-requests','create')?
           <Button variant="secondary" loading={busy} onPress={()=>resubmit(item.name)}>Upload corrected document</Button>:null}))}/>
-      <Timeline events={[{action:'Request submitted',at:row.createdAt,actor:'You'},...(row.history||[]),...(row.cancelledAt?[{action:'Cancelled',at:row.cancelledAt,actor:'You'}]:[])]}/>
-      {row.status==='Pending'&&can('my-exit-requests','delete')&&<Button variant="ghost" loading={busy} onPress={cancel}>Cancel request</Button>}
+      {row.status==='Correction required'&&can('my-exit-requests','create')&&<CorrectDetails key={row.id} trip={row.trip} busy={busy} onSave={correct}/>}
+      <Timeline events={[{action:'Request submitted',at:row.createdAt,actor:'You'},...(row.history||[]),...(row.cancelledAt&&!row.history?.some(e=>['Closed','Checkout undone'].includes(e.action))?[{action:'Cancelled',at:row.cancelledAt,actor:'You'}]:[])]}/>
+      {['Pending','Correction required','Ready for checkout'].includes(row.status)&&can('my-exit-requests','delete')&&<Button variant="ghost" loading={busy} onPress={cancel}>Cancel request</Button>}
     </>}
   </Page>;
 }
 
+function CorrectDetails({trip,busy,onSave}){
+  const [details,setDetails]=useState({destination:trip.destination,contact:trip.contact,reason:trip.reason});
+  const [open,toggle]=useState(false);
+  if(!open)return <Button variant="secondary" onPress={()=>toggle(true)}>Correct trip details</Button>;
+  return <Card style={{padding:16,gap:12}}>
+    <Text style={{color:colors.mutedText,lineHeight:20}}>Changes go for approval again. To change dates or purpose, cancel and apply again.</Text>
+    {[['destination','Destination',200],['contact','Contact number',20],['reason','Reason',1000]].map(([key,title,max])=><View key={key} style={{gap:4}}>
+      <Text style={{fontSize:13,fontWeight:'700'}}>{title}</Text>
+      <Input accessibilityLabel={title} value={details[key]} maxLength={max} multiline={key==='reason'}
+        keyboardType={key==='contact'?'phone-pad':'default'} onChangeText={value=>setDetails({...details,[key]:value})}/>
+    </View>)}
+    <Button loading={busy} disabled={!Object.values(details).every(value=>value.trim())} onPress={()=>onSave(details)}>Send for approval</Button>
+    <Button variant="ghost" disabled={busy} onPress={()=>toggle(false)}>Close</Button>
+  </Card>;
+}
 function ApprovalGuide({trip,hours,open,onToggle}){
   const {depart,returnAt,purpose,requestType}=parts(trip);
   const valid=!!(depart&&returnAt&&returnAt>depart);

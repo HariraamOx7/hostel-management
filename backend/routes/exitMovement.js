@@ -5,6 +5,7 @@ import { auth } from '../middleware/auth.js';
 import { Enrollment, Hostel, HostelRoom, HostelWorkflowSettings, RoomAllotment, User, sequelize } from '../models/index.js';
 import { ExitRequest } from '../models/exitRequest.js';
 import { queueTripAlert } from '../services/exitNotices.js';
+import { assertResident, closeMissedCheckins } from '../services/exitSettle.js';
 import { access, advance, checkoutDecision, eligible, indexRequest, state } from '../services/exitApprovals.js';
 import { can } from '../../shared/permissions.js';
 import { checkpointPolicy, checkpointKind, checkpoints, mayVerify, movementHistory, lastHostelEvent, checkoutReviewStates,
@@ -225,10 +226,8 @@ router.post('/verify',handle(async (req,res,scope)=>{
     const result=recordMovement({...row.get({plain:true}),clock:row.clock,gateRevision:row.gateRevision,...changes},actor,{checkpoint,method:lookup.method,kind:lookup.kind},row.clock?.serverTime??Date.now());
     if (result.duplicate) return result;
     if (result.event.checkpoint==='checkout') {
-      const outside=await ExitRequest.findOne({
-        where:{student_id:row.student_id,status:['Currently outside','Overdue']},transaction,lock:transaction.LOCK.UPDATE,
-      });
-      if(outside)fail('This student already has a verified checkout.',409);
+      await assertResident(row,transaction);
+      await closeMissedCheckins(row,actor,transaction);
     }
     if(['campusExit','checkin'].includes(checkpoint))changes.campusPresence=null;
     await row.update({...changes,status:result.status,history:result.history},{transaction});

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, Dropdown } from 'antd';
 import { MoreHorizontal } from 'lucide-react';
+import EditButton from './EditButton';
 import './RowActions.css';
 
 /*
@@ -18,8 +19,9 @@ export default function RowActions({ primary, items = [], label = 'More actions'
     onClick: ({ key, domEvent }) => { domEvent?.stopPropagation(); entries.find(item => item.key === key)?.onClick(); },
   };
   const { label: primaryLabel, ariaLabel, ...primaryProps } = primary || {};
+  const Primary = primaryLabel === 'Edit' ? EditButton : Button;
   return <span className="row-actions">
-    {primary && <Button size="small" aria-label={ariaLabel} {...primaryProps}>{primaryLabel}</Button>}
+    {primary && <Primary size="small" aria-label={ariaLabel} {...primaryProps}>{primaryLabel}</Primary>}
     {entries.length > 0 && <Dropdown menu={menu} trigger={['click']} placement="bottomRight">
       <Button size="small" type="text" className="row-actions-more" aria-label={label} icon={<MoreHorizontal size={18} aria-hidden="true" />} />
     </Dropdown>}
