@@ -1,26 +1,27 @@
 import { withScreenPermission } from '../../auth/PermissionContext';
 import { SectionTitle, Text } from '../../components/common/ReferenceDesign';
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { wardenAPI } from '../../api/api';
-import { layoutUtils } from '../../utils/layoutUtils';
 import WardenPage, { ListState, StatTiles } from '../../components/warden/WardenPage';
 import { InfoNote } from '../../components/warden/WardenUI';
+import FloorPlan, { FloorTabs } from '../../components/rooms/FloorPlan';
 import colors from '../../theme/colors';
-
-const shapes = { single: 'Single block', l: 'L-shaped', u: 'U-shaped', square: 'Courtyard (square)' };
-const sides = { t: 'top', b: 'bottom', l: 'left', r: 'right' };
+import { floorSpaces, formatSlot, readLayout, roomsBySlot } from '../../../../shared/roomLayout.js';
 
 const ViewLayoutScreen = () => {
   const [layout, setLayout] = useState(null);
+  const [rooms, setRooms] = useState([]);
+  const [floorId, setFloorId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadLayout = async () => {
     setError('');
     try {
-      const res = await wardenAPI.getLayout();
-      setLayout(res.data.data || null);
+      const [layoutRes, roomsRes] = await Promise.all([wardenAPI.getLayout(), wardenAPI.getRooms()]);
+      setLayout(readLayout(layoutRes.data.data));
+      setRooms((roomsRes.data.data || []).filter(room => room.is_active !== false));
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load the hostel layout.');
     } finally {
@@ -29,33 +30,34 @@ const ViewLayoutScreen = () => {
   };
   useEffect(() => { loadLayout(); }, []);
 
-  const grid = useMemo(() => layout ? layoutUtils.generateGridShape({
-    buildingType: layout.building_type, topRooms: layout.top_rooms || 0, bottomRooms: layout.bottom_rooms || 0,
-    leftRooms: layout.left_rooms || 0, rightRooms: layout.right_rooms || 0, uOpenSide: layout.open_side, lOrientation: layout.orientation,
-  }) : [], [layout]);
-  const perFloor = grid.flat().filter(cell => cell !== 'EMPTY').length;
+  const slots = useMemo(() => roomsBySlot(rooms), [rooms]);
+  const floor = layout?.floors.find(item => item.id === floorId) || layout?.floors[0];
+  const spaces = floor ? floorSpaces(floor).filter(space => space.type === 'room') : [];
+  const placed = spaces.filter(space => slots[formatSlot(floor.id, space.id)]).length;
+
+  const describeRoom = space => {
+    const room = slots[formatSlot(floor.id, space.id)];
+    if (!room) return { text: '–', tone: 'unavailable', label: 'No room placed here' };
+    const used = Number(room.occupancy?.occupied ?? room.occupancy_count) || 0;
+    const capacity = Number(room.occupancy?.capacity ?? room.RoomType?.capacity) || 0;
+    const closed = room.availability === 'unavailable';
+    const full = capacity > 0 && used >= capacity;
+    const detail = closed ? 'Closed' : full ? 'Full' : `${used}/${capacity || '–'}`;
+    return { text: String(room.room_number), detail, tone: closed ? 'unavailable' : full ? 'full' : 'open', label: `Room ${room.room_number}, ${detail}` };
+  };
 
   return <WardenPage title="Hostel layout" refreshing={false} onRefresh={loadLayout}>
-    <ListState loading={loading} error={error} onRetry={loadLayout} empty={!layout}
+    <ListState loading={loading} error={error} onRetry={loadLayout} empty={!floor}
       emptyTitle="No layout saved yet" emptyBody="Create the hostel layout in the web app under Manage Rooms → Room Layout Editor.">
-      {layout && <>
-        <StatTiles items={[['Floors', layout.floors || 1], ['Room slots per floor', perFloor], ['Total slots', perFloor * (layout.floors || 1), 'primary']]} />
+      {floor && <>
+        <FloorTabs floors={layout.floors} value={floor.id} onChange={setFloorId} />
+        <StatTiles items={[['Floors', layout.floors.length], ['Room spaces', spaces.length], ['Rooms placed', placed, 'primary']]} />
+        <SectionTitle title={floor.name} />
         <View style={styles.card}>
-          {[['Shape', shapes[layout.building_type] || layout.building_type], ['Main entrance', sides[layout.entrance_side] ? `On the ${sides[layout.entrance_side]} side` : '—']]
-            .map(([label, value]) => <View key={label} style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>)}
+          <Text style={styles.key}>1/2 means one of two beds is taken. A dash means no room is placed there.</Text>
+          <FloorPlan floor={floor} describeRoom={describeRoom} />
         </View>
-        <SectionTitle title="Floor plan" />
-        <View style={styles.card}>
-          <Text style={styles.factLabel}>Every floor follows this plan. Blue squares are room slots.</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={`Floor plan with ${perFloor} room slots`}>
-            <View style={styles.plan}>
-              {grid.map((row, r) => <View key={r} style={styles.planRow}>
-                {row.map((cell, c) => <View key={`${r}-${c}`} style={[styles.cell, cell !== 'EMPTY' && styles.room]} />)}
-              </View>)}
-            </View>
-          </ScrollView>
-        </View>
-        <InfoNote>To change the shape or which room sits in each slot, use Manage Rooms → Room Layout Editor in the web app. Changes appear here after saving.</InfoNote>
+        <InfoNote>To change the shape or place rooms, use Manage Rooms → Room Layout Editor in the web app. Changes appear here after saving.</InfoNote>
       </>}
     </ListState>
   </WardenPage>;
@@ -63,13 +65,7 @@ const ViewLayoutScreen = () => {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 14, gap: 12 },
-  fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  factLabel: { fontSize: 13, color: colors.mutedText },
-  factValue: { fontSize: 14, fontWeight: '600', color: colors.text },
-  plan: { gap: 4, paddingVertical: 4 },
-  planRow: { flexDirection: 'row', gap: 4 },
-  cell: { width: 28, height: 28, borderRadius: 6 },
-  room: { backgroundColor: colors.primarySoft, borderWidth: 1.5, borderColor: colors.primary },
+  key: { fontSize: 13, color: colors.mutedText },
 });
 
 export default withScreenPermission(ViewLayoutScreen, 'warden-rooms');

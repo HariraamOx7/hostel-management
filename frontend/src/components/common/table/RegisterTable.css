@@ -1,0 +1,54 @@
+/*
+ * Shared record list style. Colours are the Register palette from DESIGN.md.
+ * Selectors repeat `.ant-table-*` to outrank page-level table rules.
+ */
+.ant-table-wrapper.register-table .ant-table-thead > tr > th.ant-table-cell {
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ant-table-wrapper.register-table .ant-table-thead > tr > th.ant-table-cell::before { display: none; }
+
+.ant-table-wrapper.register-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell {
+  border-bottom: 0.5px solid #edf2f7;
+  transition: background-color 120ms ease-out;
+}
+
+.ant-table-wrapper.register-table .ant-table-tbody > tr.register-row-clickable > td.ant-table-cell { cursor: pointer; }
+.ant-table-wrapper.register-table .ant-table-tbody > tr.register-row-clickable:hover > td.ant-table-cell { background: #eff6ff; }
+.ant-table-wrapper.register-table .ant-table-tbody > tr.ant-table-row:has([aria-expanded="true"].expand-detail-toggle) > td.ant-table-cell {
+  background: #f4f7fb;
+  border-bottom-color: transparent;
+}
+
+.register-empty { display: grid; place-items: center; min-height: 96px; padding: 16px; color: #1e293b; font-weight: 600; }
+
+.table-search { width: min(100%, 320px); }
+.table-summary { margin: 0 0 0 auto; color: #64748b; font-size: 13px; font-variant-numeric: tabular-nums; }
+.table-summary strong { color: #1e293b; }
+.table-summary strong + strong { margin-left: 16px; }
+.table-filter-label { color: #475569; font-size: 12px; line-height: 18px; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ant-table-wrapper.register-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { transition: none; }
+}
+
+/* Compact rows: one line of content should give a row of about 44px. */
+.ant-table-wrapper.register-table .ant-table .ant-table-thead > tr > th.ant-table-cell { padding-block: 8px; }
+.ant-table-wrapper.register-table .ant-table .ant-table-tbody > tr.ant-table-row > td.ant-table-cell {
+  height: auto;
+  padding-block: 6px;
+  vertical-align: middle;
+  font-size: 13px;
+}
+.ant-table-wrapper.register-table .ant-table-tbody > tr.ant-table-row > td :is(strong, .ant-typography) { font-size: 13px; }
+/* Phones keep the full-size touch targets. */
+@media (min-width: 769px) {
+  .ant-table-wrapper.register-table .ant-table-tbody > tr.ant-table-row > td .ant-btn { height: 30px; min-height: 30px; }
+  .ant-table-wrapper.register-table .ant-table-tbody > tr.ant-table-row > td .ant-btn.ant-btn-icon-only { width: 30px; min-width: 30px; }
+}
+
+.stock-level { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stock-level span:last-child { color: #64748b; font-size: 12px; }

@@ -1,0 +1,9 @@
+.status-tabs { display: flex; gap: var(--space-4); min-width: 0; max-width: 100%; padding: var(--space-4); overflow-x: auto; border-radius: var(--ui-radius-control); background: var(--c-canvas); }
+.status-tabs button { display: inline-flex; flex: none; align-items: center; gap: var(--space-8); min-height: 36px; padding: 0 var(--space-12); border: 0; border-radius: var(--ui-radius-compact); background: transparent; color: var(--c-text); font: inherit; font-weight: var(--weight-medium); white-space: nowrap; cursor: pointer; }
+.status-tabs button span { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--c-surface); color: var(--c-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-align: center; }
+.status-tabs button:hover { color: var(--c-primary-deep); }
+.status-tabs button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.status-tabs button.is-empty { color: var(--c-subtle); }
+.status-tabs button.needs-work span { background: var(--c-warning); color: var(--c-surface); font-weight: var(--weight-bold); }
+.status-tabs button[aria-selected='true'] { background: var(--c-surface); color: var(--c-primary-deep); font-weight: var(--weight-semibold); box-shadow: var(--shadow-raised); }
+.status-tabs button[aria-selected='true']:not(.needs-work) span { background: var(--c-canvas); }

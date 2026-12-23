@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import MyComplaints from './MyComplaints';
 
 const mocks = vi.hoisted(() => ({
@@ -85,7 +86,7 @@ afterEach(() => {
 });
 
 it('shows complaint history and submits attached photos from the shared request tabs', async () => {
-  render(<MyComplaints />);
+  render(<MemoryRouter><MyComplaints /></MemoryRouter>);
 
   expect(screen.getByRole('tab', { name: 'New request', selected: true })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Complaint subject'), { target: { value: 'Water leakage' } });

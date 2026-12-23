@@ -67,6 +67,7 @@ import SuspensionManagement from './components/warden/SuspensionManagement';
 import HolidayManagement from './components/warden/HolidayManagement';
 import MessBillManagement from './components/warden/MessBillManagement';
 import ViewLayout from './components/warden/ViewLayout';
+import HostelLayoutPage from './components/hostel-map/HostelLayoutPage';
 import RoomRequests from './components/warden/RoomRequests';
 import ManageRebates from './components/warden/ManageRebates';
 import DayReductionRequestsWarden from './components/warden/DayReductionRequests';
@@ -304,6 +305,9 @@ const DashboardRouter = () => {
     }
     if (informationView) return <HostelInformation key={currentView} screen={currentView} />;
     if (currentView === 'reports') return <ManagementReports />;
+    if (currentView === 'hostel-layout' && ['admin', 'warden', 'associate_warden', 'principal', 'parent'].includes(workspace)) {
+      return <HostelLayoutPage key={`${workspace}:${staff?.id ?? ''}`} role={workspace} hostelId={staff?.hostel?.id} />;
+    }
     if (currentView === 'room-occupancy') return <ManagementRoomOccupancy role={workspace} />;
     if (currentView === 'exit-notices') return <ExitNotices composer={['admin','warden','associate_warden'].includes(workspace)}/>;
     if (currentView === 'exit-strength' && workspace === 'mess') return <ExitMessStrength/>;
@@ -427,7 +431,7 @@ const DashboardRouter = () => {
           case 'approve-room-requests':
             return <RoomRequests hostelId={staff?.hostel?.id ?? user?.hostel_id} />;
           case 'view-layout':
-            return <ViewLayout hostelId={staff?.hostel?.id ?? user?.hostel_id} />;
+            return <ViewLayout role="warden" hostelId={staff?.hostel?.id ?? user?.hostel_id} />;
           case 'outpass-approval': {
             if (!useExitApprovals) return <OutpassApproval />;
             const params = new URLSearchParams(location.search);
@@ -447,7 +451,7 @@ const DashboardRouter = () => {
           case 'dashboard':
             return <StudentDashboard />;
           case 'view-rooms':
-            return <ViewRooms hostelId={user?.hostel_id} />;
+            return <ViewRooms />;
           case 'apply-leave':
             return <ApplyLeave />;
           case 'day-reduction':

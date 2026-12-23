@@ -50,7 +50,7 @@ const SHARED_CHART_OPTIONS = {
   }
 };
 
-const wardenRoomAssignment = {
+export const wardenRoomAssignment = {
   async loadResidents() {
     const response = await wardenAPI.getStudents({ include: 'staff' });
     return response.data?.data ?? [];

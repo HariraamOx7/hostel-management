@@ -154,7 +154,6 @@
 .student-request-file:disabled::file-selector-button { opacity: .65; cursor: not-allowed; }
 .student-request-tab-content { display: grid; gap: 14px; min-width: 0; }
 .student-request-page .request-queue-filters { flex-wrap: wrap; }
-.student-room-map { overflow: auto; padding: clamp(12px, 3vw, 40px); }
 
 .student-profile-fields { display: grid; gap: 0; margin: 0; }
 .student-profile-fields > div { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 6px 12px; padding-block: 9px; }

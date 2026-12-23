@@ -83,6 +83,11 @@ export const inventoryAPI = {
   setProcurement: (id, enabled) => api.put(`/inventories/${id}/procurement`, { enabled }),
 };
 
+export const hostelLayoutAPI = {
+  map: hostel => api.get('/hostel-layout', { params: hostel ? { hostel } : {} }),
+  room: id => api.get(`/hostel-layout/rooms/${id}`),
+};
+
 // Response interceptor to handle errors
 api.interceptors.response.use(
   (response) => response,

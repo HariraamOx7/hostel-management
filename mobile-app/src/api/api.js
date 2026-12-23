@@ -223,6 +223,7 @@ export const wardenAPI = {
   updateAllocationPolicy: (data) => api.put('/warden/allocation-policy', data),
   previewBulkAutoAllot: (data) => api.post('/warden/rooms/auto-allot/preview', data),
   applyBulkAutoAllot: (data) => api.post('/warden/rooms/auto-allot', data),
+  getRooms: () => api.get('/warden/rooms'),
   getLayout: () => api.get('/warden/layout'),
   saveLayout: (data) => api.post('/warden/layout', data),
 

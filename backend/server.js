@@ -54,6 +54,7 @@ import chatRoutes from './routes/chat.js';
 import notificationRoutes from './routes/notifications.js';
 import menuPlanningRoutes from './routes/menuPlanning.js';
 import hostelInformationRoutes from './routes/hostelInformation.js';
+import hostelLayoutRoutes from './routes/hostelLayout.js';
 import insightRoutes from './routes/insights.js';
 import { runAutoFeeReminders } from './services/feeDues.js';
 import inventoryRoutes from './routes/inventories.js';
@@ -69,6 +70,7 @@ const app = express();
 app.use(cors());
 app.use('/api/android-updates', androidUpdateRoutes);
 app.use('/api/admin/monthly-attendance', express.json({ limit: '1mb' }));
+app.use('/api/warden/layout', express.json({ limit: '1mb' }));
 app.use(express.json());
 
 /* =======================
@@ -115,6 +117,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/menu-planning', menuPlanningRoutes);
 app.use('/api/hostel-information', hostelInformationRoutes);
+app.use('/api/hostel-layout', hostelLayoutRoutes);
 app.use('/api/insights', insightRoutes);
 app.use('/api/inventories', inventoryRoutes);
 

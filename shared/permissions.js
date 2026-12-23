@@ -18,6 +18,7 @@ function insightScreens() {
     screen('pending-items', 'Pending Too Long', 'Oversight', ['associate_warden'], ['view', 'edit'], ['pending-too-long'], 'Edit allows reminders and complaint assignment.'),
     screen('warden-numbers', 'Today in Numbers', 'Students', ['warden'], ['view'], ['today-numbers']),
     screen('warden-maintenance', 'Maintenance Jobs', 'Rooms', ['warden'], ['view', 'edit'], ['warden-maintenance']),
+    screen('hostel-layout', 'Hostel Layout', 'Rooms', ['warden', 'associate_warden', 'principal', 'parent'], ['view'], ['hostel-layout'], 'Students open it from Rooms & Requests. Parents only see their own child named.'),
     screen('room-history', 'Room History', 'Rooms', ['warden'], ['view'], ['room-history']),
     screen('system-health', 'System Health', 'Administration', [], ['view'], ['system-health']),
     screen('data-quality', 'Data Quality', 'Administration', [], ['view'], ['data-quality']),
@@ -34,7 +35,7 @@ function insightScreens() {
   ];
 }
 export const NEW_SCREEN_IDS = new Set(['fees-dues', 'fee-reminder-settings', 'pending-items', 'warden-numbers', 'warden-maintenance',
-  'room-history', 'system-health', 'data-quality', 'my-requests', 'fee-ledger', 'tutor-hostellers', 'tutor-history',
+  'hostel-layout', 'room-history', 'system-health', 'data-quality', 'my-requests', 'fee-ledger', 'tutor-hostellers', 'tutor-history',
   'security-movement', 'guest-register', 'mess-plan-actual', 'mess-cost-trends', 'procurement-insights']);
 export const SCREENS = [
   screen('dashboard', 'Dashboard', 'General', ['warden', 'mess', ...students, 'parent', 'tutor', 'security'], ['view'], ['dashboard','exit-strength']),
@@ -147,7 +148,7 @@ export function screenForView(view, workspace) {
   if (Object.hasOwn(HOSTEL_INFORMATION, view)) {
     return HOSTEL_INFORMATION[view].roles.includes(workspace) ? view : null;
   }
-  if (workspace === 'parent') return 'parent-portal';
+  if (workspace === 'parent') return view === 'hostel-layout' ? view : 'parent-portal';
   return SCREENS.find(s => s.views.includes(view) && s.roles.includes(workspace))?.id || null;
 }
 export function permissionLevel(actions, screenId) {

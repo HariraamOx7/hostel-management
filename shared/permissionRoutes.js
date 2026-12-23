@@ -106,6 +106,7 @@ export function apiPermission(url, method = 'GET', role = '') {
     return read && !parts.length && Object.hasOwn(HOSTEL_INFORMATION, resource)
       ? request(resource, 'view') : { any: [] };
   }
+  if (area === 'hostel-layout') return read ? request(role === 'student' ? 'my-rooms' : 'hostel-layout', 'view', false) : { any: [] };
   if (area === 'exit-movement') {
     if (role === 'warden') return request('outpass-approvals', resource === 'verify' ? 'approve' : 'view');
     if (role === 'security') return request('gate-scan', resource === 'verify' ? 'create' : 'view');

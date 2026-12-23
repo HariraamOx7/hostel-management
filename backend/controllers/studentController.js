@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { complaintRoomId } from '../services/hostelMap.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
@@ -600,6 +601,8 @@ export const deleteLeave = async (req, res) => {
 
 /* ---------- COMPLAINT MANAGEMENT ---------- */
 
+const complaintRoom = { model: HostelRoom, as: 'Room', attributes: ['id', 'room_number'], required: false };
+
 export const createComplaint = async (req, res) => {
   let storedPhotos = [];
   try {
@@ -626,11 +629,12 @@ export const createComplaint = async (req, res) => {
       if (!await getActiveGuestStay(req.user.userId, req.user.hostel_id, transaction)) {
         throw errorWithStatus('Your guest stay is no longer active.', 401);
       }
+      values.room_id = await complaintRoomId({ category, studentId: req.user.userId, RoomAllotment, transaction });
       return Complaint.create(values, { transaction });
-    }) : await Complaint.create(values);
+    }) : await Complaint.create({ ...values, room_id: await complaintRoomId({ category, studentId: req.user.userId, RoomAllotment }) });
 
     const createdComplaint = await Complaint.findByPk(complaint.id, {
-      include: [{ model: User, as: 'Student', attributes: ['userId', 'userName', 'userMail'] }]
+      include: [{ model: User, as: 'Student', attributes: ['userId', 'userName', 'userMail'] }, complaintRoom]
     });
 
     res.status(201).json({ success: true, data: createdComplaint, message: 'Complaint submitted successfully' });
@@ -652,7 +656,7 @@ export const getMyComplaints = async (req, res) => {
 
     const complaints = await Complaint.findAll({
       where: whereClause,
-      include: [{ model: User, as: 'AssignedTo', attributes: ['userId', 'userName'], required: false }],
+      include: [{ model: User, as: 'AssignedTo', attributes: ['userId', 'userName'], required: false }, complaintRoom],
       order: [['createdAt', 'DESC']]
     });
 
@@ -668,7 +672,7 @@ export const getComplaintById = async (req, res) => {
     const { id } = req.params;
     const complaint = await Complaint.findOne({
       where: { id, student_id: req.user.userId },
-      include: [{ model: User, as: 'AssignedTo', attributes: ['userId', 'userName'], required: false }]
+      include: [{ model: User, as: 'AssignedTo', attributes: ['userId', 'userName'], required: false }, complaintRoom]
     });
     if (!complaint) return res.status(404).json({ success: false, message: 'Complaint not found' });
     const events = await ComplaintEvent.findAll({where:{complaint_id:id},attributes:['status','note','created_at'],order:[['id','ASC']]});
@@ -710,9 +714,12 @@ export const updateComplaint = async (req, res) => {
     if (!complaint) return res.status(404).json({ success: false, message: 'Complaint not found' });
     if (complaint.status !== 'submitted') return res.status(400).json({ success: false, message: 'Processing complaint cannot be updated' });
 
-    await complaint.update({ subject, description, category, priority });
+    // Keep the room it was raised for, unless the complaint stops (or starts) being about a room.
+    const room_id = category === undefined || category === complaint.category ? complaint.room_id
+      : await complaintRoomId({ category, studentId: req.user.userId, RoomAllotment });
+    await complaint.update({ subject, description, category, priority, room_id });
     const updatedComplaint = await Complaint.findByPk(id, {
-      include: [{ model: User, as: 'AssignedTo', attributes: ['userId', 'userName'], required: false }]
+      include: [{ model: User, as: 'AssignedTo', attributes: ['userId', 'userName'], required: false }, complaintRoom]
     });
 
     res.json({ success: true, data: updatedComplaint, message: 'Complaint updated' });
@@ -1102,7 +1109,7 @@ const ensureStudentHostel = (req) => {
 export const getStudentHostelLayout = async (req, res) => {
   try {
     const hostel_id = ensureStudentHostel(req);
-    const layout = await HostelLayout.findOne({ where: { hostel_id } });
+    const layout = await HostelLayout.findOne({ where: { hostel_id }, order: [['id', 'ASC']] });
     res.json({ success: true, data: layout });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });

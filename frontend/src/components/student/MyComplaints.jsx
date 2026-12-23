@@ -8,6 +8,7 @@ import StudentRequestPage from './StudentRequestPage';
 import { RequestPanel, RequestSearch, requestPagination } from '../common/RequestQueue';
 import ComplaintPhotos from '../common/ComplaintPhotos';
 import { studentAPI } from '../../services/api';
+import { useSearchParams } from 'react-router-dom';
 import moment from 'moment';
 
 const { Text, Paragraph } = Typography;
@@ -42,7 +43,8 @@ const empty = { subject: '', category: '', priority: 'medium', description: '' }
 
 export default function MyComplaints() {
   const { message } = useWorkspaceFeedback();
-  const [values, setValues] = useState(empty);
+  const [params] = useSearchParams();
+  const [values, setValues] = useState(() => (params.get('category') === 'room' ? { ...empty, category: 'room' } : empty));
   const [photos, setPhotos] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -238,7 +240,8 @@ export default function MyComplaints() {
           </div>
 
           {selectedCategory && (
-            <Alert type="info" message={`${selectedCategory.label}: ${selectedCategory.description}`} />
+            <Alert type="info" message={`${selectedCategory.label}: ${selectedCategory.description}`}
+              description={values.category === 'room' ? 'This will be recorded against the room you live in, so the warden sees it on that room.' : undefined} />
           )}
 
           <label className="flex flex-col gap-2">
@@ -367,7 +370,7 @@ export default function MyComplaints() {
               render: (_, row) => (
                 <>
                   <Text strong>{row.subject}</Text>
-                  <div className="text-xs text-slate-500">#CMP-{row.id}</div>
+                  <div className="text-xs text-slate-500">#CMP-{row.id}{row.Room ? `, Room ${row.Room.room_number}` : ''}</div>
                 </>
               ),
             },

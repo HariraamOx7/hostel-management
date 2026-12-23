@@ -1,0 +1,47 @@
+.floor-plan { position: relative; min-width: 0; }
+.floor-plan-scroller { display: flex; overflow: auto; min-height: 340px; max-height: 76vh; }
+.floor-plan-svg { flex: none; display: block; margin: auto; user-select: none; }
+.floor-plan-zoom { width: fit-content; margin: var(--space-8) var(--space-8) 0 auto; display: flex; border: 1px solid var(--c-border); border-radius: var(--ui-radius-control); background: var(--c-surface); }
+.floor-plan-svg text { fill: var(--c-text); font-family: var(--font-family); font-size: calc(13px * var(--plan-text, 1)); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; text-anchor: middle; pointer-events: none; }
+.floor-plan-svg .floor-plan-detail { font-size: calc(12px * var(--plan-text, 1)); font-weight: var(--weight-medium); }
+
+.floor-plan-corridor { fill: none; stroke: var(--c-border); stroke-linejoin: round; }
+.floor-plan-corridor.is-closed { fill: var(--c-panel); }
+
+.floor-plan-space polygon, .floor-plan-extra polygon { stroke-width: 1; stroke-linejoin: round; pointer-events: all; transition: fill var(--motion-fast) var(--motion-ease); }
+.floor-plan-space.is-empty polygon { fill: var(--c-surface); stroke: var(--c-subtle); stroke-dasharray: 4 3; }
+.floor-plan-space.is-empty text { fill: var(--c-muted); }
+.floor-plan-space.is-gap polygon { fill: transparent; stroke: var(--c-border-strong); stroke-dasharray: 2 4; }
+.floor-plan-space.is-placed polygon { fill: var(--c-primary-tint); stroke: var(--c-primary); }
+.floor-plan-space.is-open polygon { fill: var(--c-surface); stroke: var(--c-subtle); }
+.floor-plan-space.is-full polygon { fill: var(--c-high-bg); stroke: var(--c-high); }
+.floor-plan-space.is-full .floor-plan-detail { fill: var(--c-high); }
+.floor-plan-space.is-mine polygon { fill: var(--c-success-bg); stroke: var(--c-success); }
+.floor-plan-space.is-mine .floor-plan-detail { fill: var(--c-success); }
+.floor-plan-space.is-facility polygon { fill: var(--c-border); stroke: var(--c-border-strong); }
+.floor-plan-space.is-facility text { font-size: calc(12px * var(--plan-text, 1)); font-weight: var(--weight-medium); }
+.floor-plan-space.is-unavailable polygon { fill: var(--c-panel); stroke: var(--c-border-strong); }
+.floor-plan-space.is-unavailable text { fill: var(--c-muted); }
+.floor-plan-bed { fill: var(--c-surface); stroke: var(--c-muted); stroke-width: 1.4; pointer-events: none; }
+.floor-plan-bed.is-taken { fill: var(--c-muted); }
+.is-full .floor-plan-bed { stroke: var(--c-high); }
+.is-full .floor-plan-bed.is-taken { fill: var(--c-high); }
+.is-mine .floor-plan-bed { stroke: var(--c-success); }
+.is-mine .floor-plan-bed.is-taken { fill: var(--c-success); }
+.floor-plan-flag { pointer-events: none; }
+.floor-plan-flag circle { fill: var(--c-warning); stroke: var(--c-surface); stroke-width: 1.5; }
+.floor-plan-space .floor-plan-flag text { fill: var(--c-surface); font-size: calc(10px * var(--plan-text, 1)); font-weight: 700; }
+.floor-plan-space { transition: opacity var(--motion-fast) var(--motion-ease); }
+.floor-plan-space.is-dim { opacity: .28; }
+.floor-plan-extra polygon { fill: var(--c-surface); stroke: var(--c-muted); }
+.floor-plan-extra text { font-weight: var(--weight-medium); }
+
+.floor-plan-svg [role='button'] { cursor: pointer; outline: none; }
+.floor-plan-space.is-button:hover polygon { fill: var(--c-info-border); }
+.floor-plan-svg .has-problem polygon { fill: var(--c-danger-bg); stroke: var(--c-danger); stroke-width: 1.5; }
+.floor-plan-svg .is-selected polygon, .floor-plan-svg .is-drop polygon { stroke: var(--c-primary); stroke-width: 3; stroke-dasharray: none; }
+.floor-plan-svg [role='button']:focus-visible polygon, .floor-plan-svg [role='button']:focus-visible > circle:not(.floor-plan-bed), .floor-plan-svg [role='button']:focus-visible .is-focus { stroke: var(--c-primary-deep); stroke-width: 3; }
+
+.floor-plan-legend { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-16); margin: 0; padding: 0; color: var(--c-muted); font-size: var(--text-sm); list-style: none; }
+.floor-plan-legend strong { color: var(--c-text); font-weight: var(--weight-semibold); }
+@media (prefers-reduced-motion: reduce) { .floor-plan-space polygon, .floor-plan-extra polygon { transition: none; } }

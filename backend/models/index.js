@@ -213,7 +213,7 @@ export const RoomType = sequelize.define('RoomType', {
 
 export const HostelRoom = sequelize.define('HostelRoom', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-  layout_slot: { type: DataTypes.STRING, allowNull: true, comment: 'Grid slot (floorIdx-rowIdx-colIdx) used by layout builder' },
+  layout_slot: { type: DataTypes.STRING, allowNull: true, comment: 'Place on the hostel layout (floorId-spaceId), see shared/roomLayout.js' },
   hostel_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'tbl_hostel', key: 'id' } },
   room_type_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'tbl_roomtype', key: 'id' } },
   room_number: { type: DataTypes.STRING, allowNull: false },
@@ -280,7 +280,7 @@ export const RoomRequest = sequelize.define('RoomRequest', {
 export const HostelLayout = sequelize.define('HostelLayout', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   hostel_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'tbl_hostel', key: 'id' } },
-  building_type: { type: DataTypes.ENUM('single', 'l', 'u', 'square'), allowNull: false },
+  building_type: { type: DataTypes.ENUM('single', 'l', 'u', 'square', 'custom'), allowNull: false },
   entrance_side: { type: DataTypes.ENUM('t', 'b', 'l', 'r'), allowNull: false },
   floors: { type: DataTypes.INTEGER, allowNull: false },
   top_rooms: { type: DataTypes.INTEGER, allowNull: true },
@@ -289,7 +289,7 @@ export const HostelLayout = sequelize.define('HostelLayout', {
   right_rooms: { type: DataTypes.INTEGER, allowNull: true },
   orientation: { type: DataTypes.STRING, allowNull: true },
   open_side: { type: DataTypes.STRING, allowNull: true },
-  layout_json: { type: DataTypes.TEXT, allowNull: true }
+  layout_json: { type: DataTypes.TEXT('medium'), allowNull: true }
 }, { tableName: 'tbl_hostellayout', timestamps: true });
 
 // ==========================================
@@ -520,6 +520,7 @@ export const Complaint = sequelize.define('Complaint', {
   subject: { type: DataTypes.STRING, allowNull: false },
   description: { type: DataTypes.TEXT, allowNull: false },
   category: { type: DataTypes.ENUM('room', 'mess', 'facility', 'maintenance', 'discipline', 'other'), allowNull: false },
+  room_id: { type: DataTypes.INTEGER, allowNull: true, comment: 'Room the student lived in when raising a room complaint' },
   priority: { type: DataTypes.ENUM('low', 'medium', 'high', 'urgent'), defaultValue: 'medium' },
   status: { type: DataTypes.ENUM('submitted', 'in_progress', 'resolved', 'closed'), defaultValue: 'submitted' },
   assigned_to: { 
@@ -1365,6 +1366,7 @@ export const initAssociations = () => {
   User.hasMany(Leave, { foreignKey: 'approved_by', as: 'ApprovedLeaves', sourceKey: 'userId' });
 
   Complaint.belongsTo(User, { foreignKey: 'student_id', as: 'Student', targetKey: 'userId', constraints: false });
+  Complaint.belongsTo(HostelRoom, { foreignKey: 'room_id', as: 'Room', constraints: false });
   Complaint.belongsTo(User, { foreignKey: 'assigned_to', as: 'AssignedTo', targetKey: 'userId' });
   User.hasMany(Complaint, { foreignKey: 'student_id', as: 'StudentComplaints', sourceKey: 'userId', constraints: false });
   User.hasMany(Complaint, { foreignKey: 'assigned_to', as: 'AssignedComplaints', sourceKey: 'userId' });

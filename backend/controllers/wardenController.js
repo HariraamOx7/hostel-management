@@ -23,6 +23,7 @@ import { assertRoomOccupancy, assignStudentsToRoom, resolveRoomCategory } from '
 import { createStaffResident } from '../services/staffResidentEnrollment.js';
 
 const occupancyModels = { RoomAllotment, User };
+import { saveRoomLayout } from '../services/roomLayout.js';
 import { archiveRoomTemplate } from '../services/roomTemplates.js';
 import {
   computeHostelCapacity,
@@ -949,7 +950,7 @@ export const getLayout = async (req, res) => {
     }
 
     const layout = await HostelLayout.findOne({
-      where: { hostel_id }
+      where: { hostel_id }, order: [['id', 'ASC']]
     });
     res.json({ success: true, data: layout });
   } catch (err) {
@@ -965,19 +966,11 @@ export const saveLayout = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Hostel binding missing.' });
     }
 
-    const body = { ...req.body, hostel_id };
-
-    let row = await HostelLayout.findOne({ where: { hostel_id } });
-
-    if (row) {
-      await row.update(body);
-    } else {
-      row = await HostelLayout.create(body);
-    }
-
+    const row = await saveRoomLayout(req.body, hostel_id, { sequelize, Hostel, HostelLayout, HostelRoom });
     res.json({ success: true, data: row });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    if (!err.status) console.error('Room layout save error:', err);
+    res.status(err.status || 500).json({ success: false, message: err.status ? err.message : 'Could not save the layout.' });
   }
 };
 
@@ -1094,7 +1087,7 @@ export const createRoomWarden = async (req, res) => {
     
     if (layout_slot) {
       const conflict = await HostelRoom.findOne({
-        where: { hostel_id, layout_slot }
+        where: { hostel_id, layout_slot, is_active: true }
       });
       if (conflict) {
         return res.status(400).json({
@@ -1245,6 +1238,7 @@ export const updateRoomWarden = async (req, res) => {
         where: {
           hostel_id,
           layout_slot,
+          is_active: true,
           id: { [Op.ne]: id },
         },
       });
@@ -1939,7 +1933,8 @@ export const getComplaints = async (req, res) => {
                as: 'AssignedTo',
                attributes: ['userId', 'userName'],
                required: false
-            }
+            },
+            { model: HostelRoom, as: 'Room', attributes: ['id', 'room_number'], required: false }
          ],
          order: [
             ['priority', 'DESC'],

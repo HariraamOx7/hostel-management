@@ -19,6 +19,7 @@ const oversightReports = [
   { id: 'mess-overview', label: 'Mess Overview', icon: ChefHat },
   { id: 'students-and-reports', label: 'Students', icon: Users },
   { id: 'reports', label: 'Reports', icon: FileText },
+  { id: 'hostel-layout', label: 'Hostel Layout', icon: Building },
   { id: 'room-occupancy', label: 'Room Occupancy Overview', icon: Bed },
 ];
 const principalMenu = [{ title: 'Workspace', items: [
@@ -41,7 +42,7 @@ const MENU_STRUCTURE = {
   principal: principalMenu,
   associate_warden: associateWardenMenu,
   parent: [
-    { title: 'Workspace', items: [{ id: 'dashboard', label: 'Overview', icon: LayoutGrid }, { id: 'parent-attendance', label: 'Attendance', icon: ClipboardCheck }, { id: 'parent-fees', label: 'Fees and Payments', icon: DollarSign }, { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }, { id: 'parent-contacts', label: 'Contacts', icon: Users }] },
+    { title: 'Workspace', items: [{ id: 'dashboard', label: 'Overview', icon: LayoutGrid }, { id: 'parent-attendance', label: 'Attendance', icon: ClipboardCheck }, { id: 'parent-fees', label: 'Fees and Payments', icon: DollarSign }, { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }, { id: 'hostel-layout', label: 'Hostel Layout', icon: Building }, { id: 'parent-contacts', label: 'Contacts', icon: Users }] },
   ],
   tutor: [
     { title: 'Workspace', items: [{ id: 'dashboard', label: 'Tutor Approvals', icon: ClipboardCheck }, { id: 'exit-approvals', label: 'Exit Approvals', icon: DoorOpen }, { id: 'tutor-hostellers', label: 'My Hostellers', icon: Users }, { id: 'tutor-history', label: 'Decision History', icon: FileText }] },
@@ -58,6 +59,7 @@ const MENU_STRUCTURE = {
         { id: 'students', label: 'Manage Residents', icon: Users },
         { id: 'manage-inventories', label: 'Manage Inventories', icon: Database },
         { id: 'room-management', label: 'Manage Rooms', icon: Bed },
+        { id: 'hostel-layout', label: 'Hostel Layout', icon: Building },
         { id: 'room-occupancy', label: 'Room Occupancy Overview', icon: Bed },
         { id: 'sessions', label: 'Manage Batches', icon: Calendar },
         { id: 'monthly-attendance-import', label: 'Monthly Attendance Import', icon: ClipboardCheck },
@@ -123,11 +125,11 @@ const MENU_STRUCTURE = {
     {
       title: 'Rooms',
       items: [
+        { id: 'hostel-layout', label: 'Hostel Layout', icon: Building },
         { id: 'room-allotment', label: 'Room Allotment', icon: Bed },
         { id: 'create-room', label: 'Manage Rooms', icon: Bed },
         { id: 'room-history', label: 'Room History', icon: ClipboardList },
         { id: 'warden-maintenance', label: 'Maintenance', icon: Settings },
-      //  { id: 'view-layout', label: 'View Layout', icon: Building },
       ]
     },
     {
