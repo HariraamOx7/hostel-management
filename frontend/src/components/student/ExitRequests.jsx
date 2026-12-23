@@ -9,12 +9,12 @@ import './ExitRequests.css';
 
 const blank = {requestType:'checkout_only',depart:'',returnAt:'',purpose:'',destination:'',reason:'',contact:''};
 const labels = {destination:'Destination',reason:'Reason',contact:'Contact number'};
-const steps=['Trip details','Review and submit'];
+const steps=['Exit details','Review and submit'];
 const icons={'Checkout':DoorOpen,'Gate pass':Route,'Mess reduction':Utensils};
 const format = value => value && new Date(value+'+05:30').toLocaleString('en-IN',{
   timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,
 });
-const hints={reason:'Briefly explain why you need to leave',destination:'City or place you are visiting',contact:'Number to reach you during the trip'};
+const hints={reason:'Briefly explain why you need to leave',destination:'City or place you are visiting',contact:'Number to reach you while you are away'};
 const duration = trip => {
   const minutes=(Date.parse(trip.returnAt+'+05:30')-Date.parse(trip.depart+'+05:30'))/60000;
   return minutes>0 ? [Math.floor(minutes/1440),Math.floor(minutes%1440/60),minutes%60]
@@ -179,7 +179,7 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
     {!summary&&step<0&&data&&<div className="exit-panel exit-list">
       <header><h3>My requests <span className="exit-count">{visible.length+(showDraft?1:0)}</span></h3><Select size="large" aria-label="Filter requests" value={filter} onChange={setFilter}
         options={['All','Draft','Pending','Correction required','Approved','Ready for checkout','Currently outside','Overdue','Completed','Checkout expired','Rejected','Cancelled'].map(value=>({value,label:value==='All'?'All statuses':value}))}/></header>
-      {showDraft&&<p className="exit-draft">Draft · {data.draft.destination||'Trip details incomplete'}</p>}
+      {showDraft&&<p className="exit-draft">Draft · {data.draft.destination||'Exit details incomplete'}</p>}
       {visible.map(row=><details className="exit-record" key={row.id}>
         <TripSummary row={row}/>
         {row.campus&&canCreate&&client.campus&&<CampusCheck row={row} client={client} reload={load}/>}
@@ -201,8 +201,8 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
       </details>)}
       {!visible.length&&!showDraft&&<div className="exit-empty">
         <Route size={36} aria-hidden="true"/>
-        <h3>{filter==='All'?'No trips submitted yet':'No matching requests'}</h3>
-        <p>{filter==='All'?'Your trip dates, approval progress and return status will appear here.':'Choose a different status to see more requests.'}</p>
+        <h3>{filter==='All'?'No exits submitted yet':'No matching requests'}</h3>
+        <p>{filter==='All'?'Your exit dates, approval progress and return status will appear here.':'Choose a different status to see more requests.'}</p>
       </div>}
     </div>}
     {step>=0&&<form className="exit-panel" onSubmit={next}>
@@ -251,16 +251,16 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
           {evaluation.gateApproval&&<p>Expected campus scans · Exit {evaluation.details['Campus exit']} · Return {evaluation.details['Campus return']}.
              Security checks the actual time in IST.</p>}
           {evaluation.blocked&&<Alert type="warning" title={evaluation.blocked}/>}
-          <header className="exit-check-title"><h3 id="included-heading">Applications for this trip</h3></header>
+          <header className="exit-check-title"><h3 id="included-heading">Applications for this exit</h3></header>
           <div className="exit-checklist" role="region" aria-labelledby="included-heading">
           {applications.map(item=>{
             const Icon=icons[item.name]||FileText;
             const included=selected.includes(item);
             const available=included||item.status==='Optional';
             const explanation={
-              Disabled:'Not required for this trip.',
+              Disabled:'Not required for this exit.',
               Blocked:'Restricted by your hostel for these dates.',
-              Ineligible:evaluation.reasons.find(text=>text.startsWith('Reduction needs'))||'This trip does not meet the eligibility rules.',
+              Ineligible:evaluation.reasons.find(text=>text.startsWith('Reduction needs'))||'This exit does not meet the eligibility rules.',
             }[item.status];
             return <div key={item.name} className={'exit-check-row'+(available?'':' unavailable')}>
               <span className="exit-check-icon"><Icon size={20} aria-hidden="true"/></span>
@@ -289,7 +289,7 @@ export default function ExitRequests({client, demo=false,summary=false,canCreate
       </fieldset>
       <footer>
         <Button disabled={busy} icon={<ArrowLeft size={15}/>} onClick={()=>{setStep(step-1);setError('');}}>{step?'Back':'My requests'}</Button>
-        <Button disabled={busy} onClick={()=>run(async()=>{await client.save(trip);setData({...data,draft:trip});setNotice('Trip details saved. Attach documents again when resuming.');})}>Save draft</Button>
+        <Button disabled={busy} onClick={()=>run(async()=>{await client.save(trip);setData({...data,draft:trip});setNotice('Exit details saved. Attach documents again when resuming.');})}>Save draft</Button>
         <Button loading={busy} type="primary" htmlType="submit" disabled={busy||(step===1&&Boolean(missing||evaluation?.blocked))}>
           {step===1?'Submit request':'Continue'} <ArrowRight size={15}/>
         </Button>

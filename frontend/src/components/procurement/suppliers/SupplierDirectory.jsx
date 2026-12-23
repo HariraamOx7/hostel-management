@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Input } from 'antd';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Button } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../../services/api';
-import Panel from '../../ui/Panel';
+import StatusTabs from '../../ui/StatusTabs';
+import TableFilters from '../../common/table/TableFilters';
+import useTableView from '../../common/table/useTableView';
 import { errorText } from '../procurementFormat';
 import ProcurementPage, { LoadingPanel, LoadProblem, PagedTable } from '../ProcurementPage';
 import { SUPPLIER_TABS, supplierPath } from './supplierFields';
@@ -16,8 +18,6 @@ const nextStep = row => ({
 
 export default function SupplierDirectory({ inventories = [] }) {
   const navigate = useNavigate(), location = useLocation();
-  const [query, setQuery] = useState('');
-  const [applied, setApplied] = useState('');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState(null);
@@ -25,17 +25,25 @@ export default function SupplierDirectory({ inventories = [] }) {
 
   const load = useCallback(() => {
     setError('');
-    return api.get('/procurement/suppliers', { params: applied ? { q: applied } : {} })
+    return api.get('/procurement/suppliers')
       .then(response => setData(response.data.data))
       .catch(failure => setError(errorText(failure)));
-  }, [applied]);
+  }, []);
   useEffect(() => { load(); }, [load]);
 
+  const view = useTableView(data?.suppliers || [], [
+    { key: 'name', label: 'Business', type: 'text' },
+    { key: 'next', label: 'Next step', type: 'choice', get: row => nextStep(row) || 'No action' },
+    { key: 'gst', label: 'GST number', type: 'choice', sortable: false, get: row => row.gst ? 'Provided' : 'Missing' },
+    { key: 'inventories', label: 'Inventories', type: 'number' },
+  ], { searchText: row => [row.name, row.code, row.owner, row.gst, row.phone, row.email].join(' ') });
+  const inTab = key => view.rows.filter(row => row.status === key);
   const counts = data?.counts || {};
   // Open on To verify when it has work, otherwise on Active.
   const current = tab || (counts.to_verify ? 'to_verify' : 'active');
-  const rows = useMemo(() => (data?.suppliers || []).filter(row => row.status === current), [data, current]);
-  const total = Object.values(counts).reduce((sum, count) => sum + Number(count || 0), 0);
+  // By name until the reader picks their own sorting.
+  const rows = view.sort.field ? inTab(current) : inTab(current).sort((a, b) => a.name.localeCompare(b.name));
+  const total = (data?.suppliers || []).length;
   const columns = [
     { key: 'name', label: 'Business', render: row => <><strong>{row.name}</strong><br/><small>{row.code}</small></> },
     { key: 'contact', label: 'Contact', render: row => <>{row.owner || '—'}<br/><small className="proc-wrap">{row.phone || row.email || ''}</small></> },
@@ -44,23 +52,18 @@ export default function SupplierDirectory({ inventories = [] }) {
     { key: 'next', label: 'Next step', render: row => nextStep(row) || <span className="proc-muted">No action</span> },
   ];
 
-  return <ProcurementPage title="Suppliers" description={data ? `Add suppliers, check their details and choose who can quote. ${total} ${applied ? 'matching' : 'in total'}.` : 'Add suppliers, check their details and choose who can quote.'}
+  return <ProcurementPage title="Suppliers" description={data ? `Add suppliers, check their details and choose who can quote. ${total} in total.` : 'Add suppliers, check their details and choose who can quote.'}
     actions={<Button type="primary" onClick={() => setAdding(true)}>Add supplier</Button>}>
     {error && <LoadProblem error={error} onRetry={load}/>}
     {!data && !error && <LoadingPanel label="Suppliers"/>}
-    {data && <Panel title={SUPPLIER_TABS.find(([key]) => key === current)[1]} count={rows.length}>
-      <div className="supplier-tools">
-        <div className="supplier-tabs" role="tablist" aria-label="Supplier status">
-          {SUPPLIER_TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={key === current} onClick={() => setTab(key)}
-            className={!counts[key] ? 'is-empty' : key === 'to_verify' ? 'needs-work' : undefined}>{label} ({counts[key] || 0})</button>)}
-        </div>
-        <Input.Search aria-label="Search suppliers" placeholder="Business, owner or GST" allowClear value={query}
-          onChange={event => setQuery(event.target.value)} onSearch={value => setApplied(value.trim())}/>
-      </div>
+    {data && <section className="supplier-directory" aria-label={SUPPLIER_TABS.find(([key]) => key === current)[1]}>
+      <StatusTabs label="Supplier status" value={current} onChange={setTab}
+        tabs={SUPPLIER_TABS.map(([key, label]) => ({ key, label, count: inTab(key).length, urgent: key === 'to_verify' }))}/>
+      <TableFilters view={view} searchLabel="Search suppliers" searchPlaceholder="Business, owner or GST"/>
       <PagedTable key={current} label="Suppliers" columns={columns} rows={rows} rowHref={row => ({ pathname: supplierPath(row.id), search: location.search })}
-        empty={applied ? 'No matching suppliers' : 'No suppliers in this group'}
-        emptyReason={applied ? 'Clear the search to see every supplier.' : undefined}/>
-    </Panel>}
+        empty={view.filtering ? 'No matching suppliers' : 'No suppliers in this group'}
+        emptyReason={view.filtering ? 'Clear the filters to see every supplier.' : undefined}/>
+    </section>}
     <SupplierCreatePanel open={adding} inventories={inventories} onClose={() => setAdding(false)} onCreated={id => { setAdding(false); navigate({ pathname: supplierPath(id), search: location.search }); }}/>
   </ProcurementPage>;
 }

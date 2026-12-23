@@ -1,7 +1,7 @@
 import SidePanel from '../common/SidePanel';
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, Empty, Input, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { Button, Card, Empty, Input, Space, Tabs, Tag, Typography } from 'antd';
 import moment from 'moment';
 import { Check, FileText, RefreshCw, Users, X } from 'lucide-react';
 import { tutorAPI } from '../../services/api';
@@ -9,6 +9,8 @@ import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import { WorkflowStepsTags } from '../common/WorkflowStageBadge';
 import { categoryInfo } from '../../utils/reductionOptions';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail, { ExpandSection } from '../common/table/ExpandDetail';
 
 const { Text } = Typography;
 
@@ -96,6 +98,11 @@ export default function TutorDashboard() {
     }
   };
 
+  const requestDetail = r => (
+    <ExpandDetail title={r.student?.userName || 'Student'} meta={[{ label: 'Request', value: r.summary }]}>
+      <ExpandSection title="Workflow stages"><WorkflowStepsTags steps={r.raw.ApprovalSteps} /></ExpandSection>
+    </ExpandDetail>
+  );
   const columns = [
     {
       title: 'Type',
@@ -127,11 +134,6 @@ export default function TutorDashboard() {
           )}
         </div>
       ),
-    },
-    {
-      title: 'Workflow Stages',
-      key: 'stages',
-      render: (_, r) => <WorkflowStepsTags steps={r.raw.ApprovalSteps} />,
     },
     {
       title: 'Action',
@@ -185,18 +187,18 @@ export default function TutorDashboard() {
             {
               key: 'pending',
               label: `Pending (${pendingItems.length})`,
-              children: <Table rowKey="key" loading={loading} dataSource={pendingItems} columns={columns} scroll={{ x: 820 }} locale={{ emptyText: <Empty description="No requests awaiting tutor approval." /> }} />,
+              children: <RegisterTable detail={requestDetail} rowKey="key" loading={loading} dataSource={pendingItems} columns={columns} scroll={{ x: 820 }} locale={{ emptyText: <Empty description="No requests awaiting tutor approval." /> }} />,
             },
             {
               key: 'all',
               label: `All Requests (${combined.length})`,
-              children: <Table rowKey="key" loading={loading} dataSource={combined} columns={columns} scroll={{ x: 820 }} />,
+              children: <RegisterTable detail={requestDetail} rowKey="key" loading={loading} dataSource={combined} columns={columns} scroll={{ x: 820 }} />,
             },
             {
               key: 'students',
               label: `My Hostellers (${data.students.length})`,
               children: (
-                <Table
+                <RegisterTable
                   rowKey="userId"
                   loading={loading}
                   dataSource={data.students}

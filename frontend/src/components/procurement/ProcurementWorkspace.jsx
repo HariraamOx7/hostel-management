@@ -47,7 +47,7 @@ function ProcurementWorkspaceContent({ inventories, role, selectedId, page = '',
 
   // Admin and finance lists cover every permitted inventory, whatever inventory is selected elsewhere.
   const scope = inventories.length === 1 ? inventories[0].name : 'All inventories';
-  if (['invoices', 'invoices/detail', 'payments'].includes(page)) return <FinanceWorkspace key={page + ':' + requestId + ':' + scoped[0].id} page={page} id={requestId} role={role} scope={scope}/>;
+  if (['invoices', 'invoices/new', 'invoices/detail', 'payments'].includes(page)) return <FinanceWorkspace key={page + ':' + requestId + ':' + scoped[0].id} page={page} id={requestId} role={role} scope={scope}/>;
   if (['rounds/compare', 'orders', 'orders/detail'].includes(page)) {
     // Mess staff see one inventory's orders at a time, so the scope names that inventory.
     return <ManagedOrdersWorkspace key={page + ':' + requestId + ':' + scoped[0].id} page={page} id={requestId} role={role} inventoryId={scoped[0].id} scope={role === 'mess' ? scoped[0].name : scope}/>;

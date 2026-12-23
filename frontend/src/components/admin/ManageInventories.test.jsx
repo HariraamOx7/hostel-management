@@ -14,8 +14,10 @@ vi.mock('antd', () => {
   const Form = ({ children, onFinish }) => <div>{children}<button onClick={() => onFinish(mocks.submitValues)}>Submit fixture</button></div>;
   Form.useForm = () => [{ setFieldsValue: mocks.setFieldsValue }]; Form.Item = Wrap;
   const Input = Wrap; Input.TextArea = Wrap;
+  const Dropdown = ({ children, menu }) => <>{children}{menu.items.filter(item => item.type !== 'divider')
+    .map(item => <button key={item.key} disabled={item.disabled} onClick={() => menu.onClick({ key: item.key })}>{item.label}</button>)}</>;
   return {
-    Alert: Wrap, Card: Wrap, DatePicker: Wrap, Form, Input, Modal, Drawer: Modal, Select: Wrap, Space: Wrap, Tag: Wrap,
+    Dropdown, Alert: Wrap, Card: Wrap, DatePicker: Wrap, Form, Input, Modal, Drawer: Modal, Select: Wrap, Space: Wrap, Tag: Wrap,
     Radio: { Group: Wrap, Button: Wrap },
     Typography: { Title: Wrap, Text: Wrap }, message: { success: vi.fn(), error: mocks.error },
     Button: ({ children, onClick, disabled }) => <button onClick={onClick} disabled={disabled}>{children}</button>,
@@ -40,7 +42,7 @@ it('defaults new inventories to shared mode', async () => {
 it('preserves an existing hostel attribution mode when editing', async () => {
   inventoryAPI.list.mockResolvedValue({ data: { data: [{ id: 10, name: 'Existing', hostels: [], billing_policy: { mode: 'hostel' } }] } });
   render(<ManageInventories />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit / assign hostels' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Assign hostels' }));
   expect(mocks.setFieldsValue).toHaveBeenLastCalledWith(expect.objectContaining({ billing_mode: 'hostel' }));
 });
 
@@ -59,7 +61,7 @@ it('shows the save reason returned by the API wrapper', async () => {
 
 it('requires confirmation before deletion and refreshes the list after success', async () => {
   render(<ManageInventories />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Delete/ }));
   expect(inventoryAPI.delete).not.toHaveBeenCalled();
   expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete Empty inventory?', okButtonProps: { danger: true } }));
   await act(async () => mocks.confirm.mock.calls[0][0].onOk());
@@ -70,17 +72,17 @@ it('requires confirmation before deletion and refreshes the list after success',
 it('disables deletion for an assigned inventory', async () => {
   inventoryAPI.list.mockResolvedValue({ data: { data: [{ id: 10, name: 'Assigned inventory', hostels: [{ id: 1, name: 'Hostel A' }] }] } });
   render(<ManageInventories />);
-  expect(await screen.findByRole('button', { name: 'Delete' })).toBeDisabled();
+  expect(await screen.findByRole('button', { name: /^Delete/ })).toBeDisabled();
   expect(inventoryAPI.delete).not.toHaveBeenCalled();
 });
 
 it('shows the backend reason when history blocks deletion', async () => {
   inventoryAPI.delete.mockRejectedValue({ response: { data: { message: 'This inventory has stock or history and cannot be deleted.' } } });
   render(<ManageInventories />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Delete/ }));
   await act(async () => {
     await expect(mocks.confirm.mock.calls[0][0].onOk()).rejects.toBeDefined();
   });
   expect(mocks.error).toHaveBeenCalledWith(expect.objectContaining({ content: 'This inventory has stock or history and cannot be deleted.' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).not.toBeDisabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Delete/ })).not.toBeDisabled());
 });

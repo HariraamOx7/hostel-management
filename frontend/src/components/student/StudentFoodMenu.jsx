@@ -1,7 +1,7 @@
 import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Card, Col, Empty, Form, Input, InputNumber, Modal, Row, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Card, Col, Empty, Form, Input, InputNumber, Modal, Row, Space, Spin, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { DatePicker } from '../common/MomentPickers';
 import SelectionOptions from '../common/SelectionOptions';
@@ -11,6 +11,8 @@ import { RequestPanel, requestPagination } from '../common/RequestQueue';
 import { studentAPI } from '../../services/api';
 import moment from 'moment';
 import { additionalFoodClosed, additionalFoodDeadline } from '../../utils/additionalFood';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const { Title, Text } = Typography;
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -101,7 +103,11 @@ export default function StudentFoodMenu() {
       </Row>{!loading && !filtered.length && <Empty description="No additional food available" />}</Spin>
     </div> },
       { key: 'Orders', label: 'Request history', children: <RequestPanel title="My Additional Food Orders" count={orders.length}>
-        <Table rowKey="id" columns={columns} dataSource={orders} loading={loading} scroll={{ x: 650 }} pagination={requestPagination} />
+        <RegisterTable detail={order => (
+          <ExpandDetail title={`Additional Food Order #${order.id}`}>
+            <StudentFoodOrderDetails order={order} />
+          </ExpandDetail>
+        )} rowKey="id" columns={columns} dataSource={orders} loading={loading} scroll={{ x: 650 }} pagination={requestPagination} />
       </RequestPanel> },
     ]}>
     <Modal title="Confirm Additional Food" open={!!selected} onCancel={() => !saving && setSelected(null)} footer={null} destroyOnHidden>

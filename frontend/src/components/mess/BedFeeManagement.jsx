@@ -14,6 +14,7 @@ import {
 import moment from 'moment';
 import { messAPI } from '../../services/api';
 import { downloadStudentBulkImportTemplate, getRequiredImportColumns } from '../../utils/bulkImportUtils';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -273,7 +274,7 @@ const BedFeeManagement = () => {
             </InfoNotice>
           </div>}
           {loading ? <div className="mess-form-panel"><Skeleton active paragraph={{ rows: 4 }} /></div> : (
-            <Table 
+            <RegisterTable 
               columns={columns} 
               dataSource={bedFees} 
               rowKey="id" 
@@ -338,7 +339,7 @@ const BedFeeManagement = () => {
             />
           </Space>
           {addStudentError && <Alert type="error" title={addStudentError} />}
-          <Table
+          <RegisterTable
             size="small"
             loading={addStudentLoading}
             rowKey="id"

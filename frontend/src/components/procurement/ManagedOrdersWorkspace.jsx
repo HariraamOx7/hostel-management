@@ -5,15 +5,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import ProcPanel from './ProcPanel';
 import StatusBadge from '../ui/StatusBadge';
-import Stepper from '../ui/Stepper';
-import DataTable from '../ui/DataTable';
+import RecordHero, { Lanes } from './RecordHero';
 import FactList from '../ui/FactList';
 import Panel from '../ui/Panel';
 import QuoteComparisonGrid, { leftToAllocate } from './QuoteComparisonGrid';
 import ActionFooter from './ActionFooter';
-import ProcurementPage, { LedgerSummary, LineList, LoadingPanel, LoadProblem, PagedTable, ProcurementTrail } from './ProcurementPage';
+import ProcurementPage, { LineList, LoadingPanel, LoadProblem, PagedTable } from './ProcurementPage';
 import { usePermissions } from '../../context/PermissionContext';
 import { currency, errorText, istDateTime } from './procurementFormat';
+import TableFilters from '../common/table/TableFilters';
+import useTableView from '../common/table/useTableView';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const base='/procurement';
 const showDate=istDateTime;
@@ -101,33 +103,49 @@ const nextStep=(row,role)=>{
 };
 function OrderList({role,inventoryId}){
   const {data,error,refresh}=useData(role==='supplier'?'/supplier/orders':role==='mess'?'/inventories/'+inventoryId+'/orders':'/orders');
-  const location=useLocation();const [search,setSearch]=useState(''),[status,setStatus]=useState('all'),[inventory,setInventory]=useState(null);
+  const location=useLocation();const [tab,setTab]=useState(null);
+  const late=row=>nextStep(row,role)&&row.expected_at&&+new Date(row.expected_at)<Date.now();
+  const view=useTableView(data||[],[
+    {key:'code',label:'Order',type:'text'},
+    ...(role==='supplier'?[]:[{key:'supplier',label:'Supplier',type:'choice',get:row=>row.supplier_name}]),
+    ...(role==='mess'?[]:[{key:'inventory',label:'Inventory',type:'choice',get:row=>row.inventory_name}]),
+    {key:'status',label:'Status',type:'choice',get:row=>stages[row.status]?.[0]||row.status},
+    {key:'late',label:'Past due',type:'choice',get:row=>late(row)?'Past due':'On time'},
+    {key:'expected',label:'Expected date',type:'date',get:row=>row.expected_at},
+    {key:'value',label:'Order value',type:'number',get:row=>row.total},
+  ],{searchText:row=>[row.code,row.inventory_name,row.supplier_name].join(' ')});
   if(error)return <LoadProblem error={error} onRetry={refresh}/>;
   if(!data)return <LoadingPanel label="Orders"/>;
-  const matching=data.filter(r=>(!inventory||r.inventory_id===inventory)&&(status==='all'||r.status===status)&&[r.code,r.inventory_name,r.supplier_name].join(' ').toLowerCase().includes(search.toLowerCase()));
-  // A supplier sees what is waiting on them first.
-  const rows=role==='supplier'?[...matching].sort((a,b)=>(nextStep(b,role)==='Dispatch goods')-(nextStep(a,role)==='Dispatch goods')):matching;
-  const filtered=Boolean(search||inventory)||status!=='all';
-  const late=row=>nextStep(row,role)&&row.expected_at&&+new Date(row.expected_at)<Date.now();
+  const mine=role==='supplier'?'Dispatch goods':'Receive goods';
+  const theirs=role==='supplier'?'Waiting for receipt':'Waiting for supplier';
+  const groups=[
+    {key:'mine',label:role==='supplier'?'To dispatch':'To receive',has:row=>nextStep(row,role)===mine,urgent:true},
+    {key:'theirs',label:role==='supplier'?'Waiting for receipt':'With supplier',has:row=>nextStep(row,role)===theirs},
+    {key:'done',label:'Finished',has:row=>!nextStep(row,role)},
+    {key:'all',label:'All',has:()=>true},
+  ];
+  // Open on the reader's own turn, when there is one.
+  const group=groups.find(entry=>entry.key===tab)||(data.some(groups[0].has)?groups[0]:groups[3]);
+  const matching=view.rows;
+  // Late orders come first until the reader picks their own sorting.
+  const rows=view.sort.field?matching.filter(group.has):matching.filter(group.has).sort((a,b)=>Boolean(late(b))-Boolean(late(a)));
+  const filtered=view.filtering;
   return <>
-    <LedgerSummary label="Orders in this list" items={[{label:filtered?'Matching orders':'Orders',value:rows.length},{label:'Past expected delivery',value:rows.filter(late).length},
-      {label:'Order value',value:currency(rows.reduce((sum,row)=>sum+Number(row.total),0)),lead:true}]}/>
-    <Panel title="Orders" count={rows.length} extra={<Button onClick={refresh}>Refresh</Button>}>
-      <div className="proc-toolbar">
-        <label>Search<Input.Search allowClear aria-label="Search orders" placeholder="Order, supplier or inventory" onChange={e=>setSearch(e.target.value)}/></label>
-        <label>Status<Select aria-label="Status" value={status} onChange={setStatus} options={[{value:'all',label:'All statuses'},...Object.entries(stages).map(([value,[label]])=>({value,label}))]}/></label>
-        {role==='admin'&&<label>Inventory<Select aria-label="Inventory" allowClear placeholder="All inventories" value={inventory} onChange={setInventory} options={[...new Map(data.map(row=>[row.inventory_id,{value:row.inventory_id,label:row.inventory_name}])).values()]}/></label>}
-      </div>
-      <PagedTable label="Purchase orders" rows={rows} rowHref={row=>({pathname:base+'/orders/'+row.id,search:location.search})}
-        empty={filtered?'No matching orders':'No purchase orders yet'} emptyReason={filtered?'Clear the search or the filters.':role==='supplier'?'Orders appear here when a quotation is awarded.':'Orders appear here when a bidding round is awarded.'} columns={[
-        {key:'code',label:'Order'},
-        {key:'party',label:role==='supplier'?'Deliver to':'Supplier',render:row=>role==='supplier'?row.inventory_name:<>{row.supplier_name}<br/><small className="proc-wrap">For {row.inventory_name}</small></>},
-        {key:'items',label:'Items',numeric:true,render:row=>row.lines.length},
-        {key:'expected',label:'Expected',render:row=><>{showDate(row.expected_at)}{late(row)&&<><br/><small className="proc-late">Past due</small></>}</>},
-        {key:'status',label:'Status',render:row=><Badge status={row.status}/>},{key:'value',label:'Order value',numeric:true,render:row=>currency(row.total)},
-        {key:'next',label:'Next step',render:row=>{const step=nextStep(row,role);return !step?<span className="proc-muted">No action</span>:step==='Dispatch goods'?<strong>{step}</strong>:step;}},
-      ]}/>
-    </Panel>
+  <Lanes label="Order group" value={group.key} onChange={setTab} tabs={groups.map(entry=>{const inLane=matching.filter(entry.has);
+    return {key:entry.key,label:entry.label,urgent:entry.urgent,count:inLane.length,caption:inLane.length?currency(inLane.reduce((sum,row)=>sum+Number(row.total),0)):''};})}/>
+  <Panel title={group.key==='all'?'All orders':group.label} count={rows.length} extra={<Button onClick={refresh}>Refresh</Button>}>
+    <TableFilters view={view} searchLabel="Search orders" searchPlaceholder="Order, supplier or inventory"/>
+    <PagedTable key={group.key} label="Purchase orders" rows={rows} detail={row=><ExpandDetail title={'Items ordered'}><LineList lines={row.lines.map((line,i)=>({key:line.id??i,name:line.item_name,quantity:line.quantity+' '+line.unit}))}/></ExpandDetail>} rowHref={row=>({pathname:base+'/orders/'+row.id,search:location.search})}
+      empty={filtered?'No matching orders':!data.length?'No purchase orders yet':'No orders in this group'} emptyReason={filtered?'Clear the filters to see the rest.':!data.length?role==='supplier'?'Orders appear here when a quotation is awarded.':'Orders appear here when a bidding round is awarded.':'Choose another group to see the rest.'} columns={[
+      {key:'code',label:'Order'},
+      {key:'party',label:role==='supplier'?'Deliver to':'Supplier',render:row=>role==='supplier'?row.inventory_name:<>{row.supplier_name}<br/><small className="proc-wrap">For {row.inventory_name}</small></>},
+      {key:'items',label:'Delivered',render:row=>{const [ordered,accepted]=row.lines.reduce((sum,line)=>[sum[0]+Number(line.quantity||0),sum[1]+Number(line.accepted_quantity||0)],[0,0]);
+        return <div className="proc-meter"><span>{row.lines.length} {row.lines.length===1?'item':'items'}</span><span className="proc-meter-track" aria-hidden="true"><i style={{width:Math.min(100,accepted/(ordered||1)*100)+'%'}}/></span></div>;}},
+      {key:'expected',label:'Expected',render:row=><>{showDate(row.expected_at)}{late(row)&&<><br/><small className="proc-late">Past due</small></>}</>},
+      {key:'status',label:'Status',render:row=><Badge status={row.status}/>},{key:'value',label:'Order value',numeric:true,render:row=>currency(row.total)},
+      {key:'next',label:'Next step',render:row=>{const step=nextStep(row,role);return !step?<span className="proc-muted">No action</span>:step===mine?<strong>{step}</strong>:step;}},
+    ]}/>
+  </Panel>
   </>;
 }
 function OrderRecord({id,role}){
@@ -143,6 +161,7 @@ function OrderDetails({order,role,refresh}){
   const remaining=line=>Math.round((Number(line.quantity)-Number(line.cancelled_quantity)-Number(line.dispatched_quantity)+Number(line.refused_quantity||0)+Number(line.shortage_quantity||0))*100)/100;
   const [adjustment,setAdjustment]=useState(null),[adjustQuantity,setAdjustQuantity]=useState(null);
   const [shortage,setShortage]=useState({}),[shortageReasons,setShortageReasons]=useState({});
+  const [problems,setProblems]=useState({});
   const [refused,setRefused]=useState({}),[refusalReasons,setRefusalReasons]=useState({}),[rating,setRating]=useState(null);
   const inTransit=line=>Math.max(0,Math.round((Number(line.dispatched_quantity)-Number(line.delivered_quantity||0)-Number(line.shortage_quantity||0))*100)/100);
   const receiveAllowed=role!=='supplier'&&(role==='admin'||can('procurement-receipts','create'));
@@ -153,7 +172,7 @@ function OrderDetails({order,role,refresh}){
   const validReceipt=receiveLines.some(line=>line.delivered_quantity>0||line.shortage_quantity>0)&&receiveLines.every((entry,index)=>
     entry.delivered_quantity+(entry.shortage_quantity||0)<=inTransit(order.lines[index])&&entry.refused_quantity<=entry.delivered_quantity&&
     (!entry.refused_quantity||entry.refusal_reason)&&(!entry.shortage_quantity||entry.shortage_reason));
-  const startReceive=()=>{setCounts({});setRefused({});setRefusalReasons({});setShortage({});setShortageReasons({});setReason('');setRating(null);setPanel('receive');};
+  const startReceive=()=>{setCounts({});setRefused({});setRefusalReasons({});setShortage({});setShortageReasons({});setReason('');setRating(null);setProblems({});setPanel('receive');};
   const start=()=>{setCounts(Object.fromEntries(order.lines.map(line=>[line.id,remaining(line)])));setPanel('dispatch');};
   const open=order.lines.some(line=>remaining(line)>0);
   const allowed=role==='supplier'&&can('supplier-orders','edit');
@@ -202,46 +221,72 @@ function OrderDetails({order,role,refresh}){
   const financeSearch=new URLSearchParams(location.search);financeSearch.set('order_id',order.id);
   const finance=can(role==='supplier'?'supplier-finance':'procurement-finance')?path=>({pathname:base+path,search:financeSearch.toString()}):null;
   const canReceive=receiveAllowed&&order.lines.some(line=>inTransit(line)>0);
+  const [stateLabel,stateTone]=stages[order.status]||[order.status,'neutral'];
+  const transit=order.lines.filter(line=>inTransit(line)>0).length;
+  const headline=order.status==='cancelled'?'This order was cancelled.'
+    :role==='supplier'?open?'Next: dispatch what is still to send.':transit?'Waiting for the college to receive the goods.':'Everything on this order is delivered.'
+    :canReceive?`${transit} ${transit===1?'item is':'items are'} in transit and can be received.`:open?'Waiting for the supplier to dispatch.':transit?'Goods are on the way.':'Everything on this order is received.';
+  // Shipments and receipts read as one story, oldest first.
+  const deliveries=[
+    ...order.dispatches.map(row=>({key:'d'+row.id+row.reference,at:row.createdAt||row.expected_at,shipment:row})),
+    ...(order.receipts||[]).map(receipt=>({key:'r'+receipt.id,at:receipt.received_at,receipt})),
+  ].sort((a,b)=>+new Date(a.at)-+new Date(b.at));
   return <>
-    <Panel title={order.code} extra={<Badge status={order.status}/>}><div className="proc-panel-body">
-      {role==='supplier'&&nextStep(order,role)&&<p className="proc-next"><strong>{allowed&&open?'Next: dispatch what is still to send.':'Waiting for the college to receive the goods.'}</strong> Expected {showDate(order.expected_at)} IST.</p>}
-      <ProcurementTrail steps={[{label:'Purchase order',value:order.code,current:true},...(finance?[{label:'Invoices',value:'Open invoices',to:finance('/invoices')},{label:'Payments',value:'Open payments',to:finance('/payments')}]:[])]}/>
-      {order.status==='cancelled'?<p><strong>This order was cancelled.</strong> {order.cancellation_reason}</p>
-        :<Stepper label="Delivery progress" current={order.status==='received'?3:order.status==='dispatched'||order.status==='part_received'?2:1} steps={['Ordered','Dispatched','Received'].map(label=>({key:label,label}))}/>}
-      <FactList items={[{label:'Supplier',value:order.supplier_name},{label:'Deliver to',value:order.inventory_name},{label:'Expected',value:showDate(order.expected_at)+' IST'},{label:'Order total',value:<strong>{currency(order.total)}</strong>}]}/>
-      <div className="proc-actions">{allowed&&open&&<Button type="primary" onClick={start}>Dispatch</Button>}
-        {canReceive&&<Button type="primary" onClick={startReceive}>Receive goods</Button>}
-        {(role==='admin'||can(role==='supplier'?'supplier-orders':'procurement-orders','export'))&&<Button onClick={download}>Download PDF</Button>}</div>
-    </div></Panel>
+    <RecordHero label="Order status" tone={stateTone} status={stateLabel}
+      figure={currency(order.total)} figureNote="order total"
+      title={headline} meta={order.status==='cancelled'?order.cancellation_reason:`${order.code}, ${order.supplier_name} to ${order.inventory_name}, expected ${showDate(order.expected_at)} IST`}
+      actions={<>{allowed&&open&&<Button type="primary" onClick={start}>Dispatch</Button>}{canReceive&&<Button type="primary" onClick={startReceive}>Receive goods</Button>}
+        {(role==='admin'||can(role==='supplier'?'supplier-orders':'procurement-orders','export'))&&<Button onClick={download}>Download PDF</Button>}</>}
+      journey={[
+        {label:'Order',state:'done',value:order.code},
+        {label:'Dispatch',state:order.dispatches.length?open?'current':'done':order.status==='cancelled'?'todo':'current',value:order.dispatches.length?`${order.dispatches.length} ${order.dispatches.length===1?'shipment':'shipments'}`:undefined},
+        {label:'Receipt',state:order.status==='received'?'done':order.receipts?.length||transit?'current':'todo',value:order.receipts?.length?`${order.receipts.length} ${order.receipts.length===1?'receipt':'receipts'}`:undefined},
+        {label:'Invoice',state:order.status==='received'?'current':'todo',value:finance?'Open invoices':undefined,to:finance?finance('/invoices'):undefined},
+        {label:'Payment',state:'todo',value:finance?'Open payments':undefined,to:finance?finance('/payments'):undefined},
+      ]}/>
     <div className={role==='supplier'?'proc-record-columns':'proc-stack'}><div className="proc-stack">
-    <Panel title="Items" count={order.lines.length}><DataTable label="Order items" rows={order.lines} columns={[
-      {key:'item',label:'Item',render:l=><strong>{l.item_name}</strong>},{key:'ordered',label:'Ordered',numeric:true,render:l=>Number(l.quantity)+' '+l.unit},{key:'dispatched',label:'Dispatched',numeric:true,render:l=>Number(l.dispatched_quantity)},
-      {key:'accepted',label:'Accepted',numeric:true,render:l=>Number(l.accepted_quantity)},...(order.lines.some(l=>Number(l.cancelled_quantity)>0)?[{key:'cancelled',label:'Cancelled',numeric:true,render:l=>Number(l.cancelled_quantity)}]:[]),
-      {key:'awaiting',label:'To dispatch',numeric:true,render:l=>remaining(l)},{key:'rate',label:'Rate',numeric:true,render:l=>currency(l.unit_rate)}]}/>
+    <Panel title="Items" count={order.lines.length}><ul className="proc-tracks">{order.lines.map(line=>{
+      const total=Number(line.quantity)||1,share=value=>Math.min(100,Number(value||0)/total*100)+'%';
+      return <li key={line.id}>
+        <div className="proc-track-head"><strong>{line.item_name}</strong><span>{Number(line.accepted_quantity)} of {Number(line.quantity)} {line.unit} accepted</span></div>
+        <span className="proc-progress-track" aria-hidden="true"><i style={{width:share(line.dispatched_quantity)}}/><b style={{width:share(line.accepted_quantity)}}/></span>
+        <p>{Number(line.dispatched_quantity)} {line.unit} dispatched, {remaining(line)} still to send{Number(line.cancelled_quantity)>0?`, ${Number(line.cancelled_quantity)} cancelled`:''}<span>{currency(line.unit_rate)} a {line.unit}</span></p>
+      </li>;
+    })}</ul>
       <p className="proc-muted proc-table-note">Goods {currency(order.goods_total)}, plus freight {currency(order.freight)} {order.freight_basis==='per_delivery'?'for each delivery':'for the order'}.</p></Panel>
-    <Panel title="Dispatches" count={order.dispatches.length}><DataTable label="Dispatches" rows={order.dispatches} empty="Nothing dispatched yet" emptyReason="Each shipment appears here when the supplier sends it." columns={[
-      {key:'reference',label:'Shipment'},{key:'vehicle',label:'Vehicle',render:row=>row.vehicle||'—'},{key:'expected',label:'Expected arrival',render:row=>showDate(row.expected_at)+' IST'}]}/></Panel>
-    {order.receipts?.length>0&&<Panel title="Receipts" count={order.receipts.length}><ul className="proc-records">{order.receipts.map(receipt=><li key={receipt.id} className="proc-receipt">
-      <div className="proc-record-main"><h3>{receipt.code}</h3><p>{showDate(receipt.received_at)} IST. {receipt.rating?'Delivery rated '+receipt.rating+' of 5.':'Delivery not rated.'}</p>{receipt.remarks&&<p>{receipt.remarks}</p>}</div>
-      <ul className="proc-receipt-lines">{receipt.lines.map(entry=>{
-        const line=order.lines.find(row=>row.id===entry.order_line_id);
-        const adjusted=(entry.adjustments||[]).reduce((sum,row)=>sum+Number(row.quantity),0);
-        const maximum=Math.min(Number(entry.accepted_quantity)-adjusted,Number(entry.remaining_stock||0));
-        const begin=kind=>{setAdjustment({receipt,line:entry,kind,maximum});setAdjustQuantity(null);setReason('');};
-        return <li key={entry.id}>
-          <div><strong>{line?.item_name}</strong><p>{Number(entry.accepted_quantity)} {line?.unit} accepted</p>
-            {Number(entry.refused_quantity)>0&&<p>{Number(entry.refused_quantity)} {line?.unit} refused: {entry.refusal_reason}</p>}
-            {Number(entry.shortage_quantity)>0&&<p>{Number(entry.shortage_quantity)} {line?.unit} short: {entry.shortage_reason}</p>}
-            {(entry.adjustments||[]).map(row=><p key={row.id}>{Number(row.quantity)} {line?.unit} {row.kind==='return'?'returned':'corrected'}: {row.reason}</p>)}</div>
-          {role==='admin'&&maximum>0&&<div className="proc-actions"><Button size="small" onClick={()=>begin('return')}>Return goods</Button><Button size="small" onClick={()=>begin('correction')}>Correct receipt</Button></div>}
-        </li>;
-      })}</ul>
-      {role!=='supplier'&&<div className="proc-actions proc-files">
-        {(role==='admin'||can('procurement-receipts','export'))&&<Button onClick={()=>downloadFile(receipt,{id:'pdf',filename:receipt.code+'.pdf'})}>Print receipt</Button>}
-        {(receipt.attachments||[]).map(file=><Button key={file.id} type="link" onClick={()=>downloadFile(receipt,file)}>{file.filename}</Button>)}
-        {receiveAllowed&&<label>Add a delivery note or photo<input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={event=>{const file=event.target.files?.[0];event.target.value='';uploadFile(receipt,file);}}/><small>PDF, PNG or JPG, up to 5 MB</small></label>}
-      </div>}
-    </li>)}</ul></Panel>}
+    <Panel title="Deliveries" count={deliveries.length}>{!deliveries.length?<p className="proc-muted">Nothing dispatched yet. Each shipment and receipt appears here.</p>
+      :<ol className="proc-timeline">{deliveries.map(({key,shipment,receipt})=>shipment?<li key={key}>
+        <div className="proc-event"><h3>Shipment {shipment.reference}</h3><span>Sent by supplier</span></div>
+        <p className="proc-muted">Expected {showDate(shipment.expected_at)} IST. {shipment.vehicle?'Vehicle '+shipment.vehicle+'.':'No vehicle given.'}</p></li>
+      :<li key={key} className="is-received">
+        <div className="proc-event"><h3>{receipt.code}</h3><span>{showDate(receipt.received_at)} IST</span>
+          {receipt.rating?<span className="proc-rating" role="img" aria-label={`Delivery rated ${receipt.rating} of 5`}>{'★'.repeat(receipt.rating)}<i>{'★'.repeat(5-receipt.rating)}</i></span>:<span>Not rated</span>}</div>
+        {receipt.remarks&&<p className="proc-remark">{receipt.remarks}</p>}
+        <ul className="proc-outcomes">{receipt.lines.map(entry=>{
+          const line=order.lines.find(row=>row.id===entry.order_line_id);
+          const adjustments=entry.adjustments||[];
+          const adjusted=adjustments.reduce((sum,row)=>sum+Number(row.quantity),0);
+          const maximum=Math.min(Number(entry.accepted_quantity)-adjusted,Number(entry.remaining_stock||0));
+          const begin=kind=>{setAdjustment({receipt,line:entry,kind,maximum});setAdjustQuantity(null);setReason('');};
+          const outcomes=[
+            {key:'accepted',tone:'accepted',label:'Accepted',quantity:Number(entry.accepted_quantity)},
+            {key:'refused',tone:'refused',label:'Refused',quantity:Number(entry.refused_quantity),reason:entry.refusal_reason},
+            {key:'short',tone:'short',label:'Short',quantity:Number(entry.shortage_quantity),reason:entry.shortage_reason},
+            ...adjustments.map(row=>({key:'a'+row.id,tone:'returned',label:row.kind==='return'?'Returned':'Corrected',quantity:Number(row.quantity),reason:row.reason})),
+          ].filter(outcome=>outcome.key==='accepted'||outcome.quantity>0);
+          return <li key={entry.id}>
+            <div className="proc-outcome-head"><strong>{line?.item_name}</strong>
+              {role==='admin'&&maximum>0&&<span className="proc-actions"><Button size="small" onClick={()=>begin('return')}>Return goods</Button><Button size="small" onClick={()=>begin('correction')}>Correct receipt</Button></span>}</div>
+            <dl>{outcomes.map(outcome=><div key={outcome.key} className={'is-'+outcome.tone}><dt>{outcome.label}</dt><dd>{outcome.quantity} <small>{line?.unit}</small></dd>{outcome.reason&&<dd className="proc-outcome-reason">{outcome.reason}</dd>}</div>)}</dl>
+          </li>;
+        })}</ul>
+        {role!=='supplier'&&<div className="proc-attachments">
+          {(role==='admin'||can('procurement-receipts','export'))&&<Button onClick={()=>downloadFile(receipt,{id:'pdf',filename:receipt.code+'.pdf'})}>Print receipt</Button>}
+          {(receipt.attachments||[]).map(file=><Button key={file.id} type="link" onClick={()=>downloadFile(receipt,file)}>{file.filename}</Button>)}
+          {receiveAllowed&&<label className="proc-upload"><span>Add delivery note or photo</span><input type="file" accept=".pdf,.png,.jpg,.jpeg" aria-label="Add a delivery note or photo" onChange={event=>{const file=event.target.files?.[0];event.target.value='';uploadFile(receipt,file);}}/></label>}
+          {receiveAllowed&&<small className="proc-muted">PDF, PNG or JPG, up to 5 MB</small>}
+        </div>}
+      </li>)}</ol>}</Panel>
     {order.status!=='cancelled'&&order.cancellation_reason&&<Panel title="Cancelled quantities"><p className="proc-muted">{order.cancellation_reason}</p></Panel>}
     </div><div className="proc-stack"><OrderFinanceCard order={order} role={role}/></div></div>
     {role==='admin'&&open&&<div className="proc-danger-row"><p><strong>Cancel what has not been dispatched.</strong> Goods already sent or received stay on the order.</p><Button danger onClick={()=>{setReason('');setPanel('cancel');}}>Cancel outstanding</Button></div>}
@@ -257,13 +302,14 @@ function OrderDetails({order,role,refresh}){
         :<p>Accepted quantities are added to {order.inventory_name} stock when you confirm.</p>}
       {order.lines.filter(line=>inTransit(line)>0).map(line=>{const accepted=Math.max(0,(counts[line.id]||0)-(refused[line.id]||0));return <section key={line.id} className="proc-section">
         <div className="proc-section-head"><h3>{line.item_name}</h3><span>{inTransit(line)} {line.unit} in transit</span></div>
-        {panel==='receive'&&<><div className="proc-fields">
+        {panel==='receive'&&(()=>{const wrong=problems[line.id]||refused[line.id]>0||shortage[line.id]>0;return <><div className="proc-fields">
           <label>Delivered now<InputNumber min={0} max={inTransit(line)} precision={2} value={counts[line.id]} onChange={value=>setCounts(old=>({...old,[line.id]:value}))}/></label>
-          <label>Refused<InputNumber min={0} max={counts[line.id]||0} precision={2} value={refused[line.id]} onChange={value=>setRefused(old=>({...old,[line.id]:value}))}/></label>
-          <label>Confirmed shortage<InputNumber min={0} max={Math.max(0,inTransit(line)-(counts[line.id]||0))} precision={2} value={shortage[line.id]} onChange={value=>setShortage(old=>({...old,[line.id]:value}))}/></label></div>
+          {wrong&&<><label>Refused<InputNumber min={0} max={counts[line.id]||0} precision={2} value={refused[line.id]} onChange={value=>setRefused(old=>({...old,[line.id]:value}))}/></label>
+          <label>Confirmed shortage<InputNumber min={0} max={Math.max(0,inTransit(line)-(counts[line.id]||0))} precision={2} value={shortage[line.id]} onChange={value=>setShortage(old=>({...old,[line.id]:value}))}/></label></>}</div>
+          {!wrong&&<div><Button type="link" style={{paddingInline:0}} aria-label={'Something wrong with '+line.item_name+'?'} onClick={()=>setProblems(old=>({...old,[line.id]:true}))}>Something wrong?</Button></div>}
           {refused[line.id]>0&&<label>Refusal reason<Select aria-label={'Refusal reason for '+line.item_name} placeholder="Choose a reason" value={refusalReasons[line.id]} options={['Damaged','Wrong item','Poor quality','Other'].map(value=>({value,label:value}))} onChange={value=>setRefusalReasons(old=>({...old,[line.id]:value}))}/></label>}
           {shortage[line.id]>0&&<label>Shortage reason<Input value={shortageReasons[line.id]||''} maxLength={255} onChange={e=>setShortageReasons(old=>({...old,[line.id]:e.target.value}))}/></label>}
-        </>}
+        </>;})()}
         {panel==='review'&&<FactList items={[{label:'Accepted',value:accepted+' '+line.unit},{label:'Refused',value:(refused[line.id]||0)+' '+line.unit},{label:'Short',value:(shortage[line.id]||0)+' '+line.unit}]}/>}
         <p>{panel==='receive'&&<><strong>{accepted} {line.unit} accepted.</strong> </>}{line.current_stock!=null&&<>Stock goes from {line.current_stock} to {Number((line.current_stock+accepted).toFixed(2))} {line.unit}.</>}</p>
       </section>;})}

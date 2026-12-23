@@ -1,0 +1,63 @@
+/* Overview: the buying cycle on top, then the work, with context beside it. */
+.po { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-24); color: var(--c-text); }
+.po h2 { margin: 0; color: var(--c-text); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.po ul, .po ol { list-style: none; margin: 0; padding: 0; }
+
+.po-cycle { border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); overflow: hidden; }
+.po-headline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-16); padding: var(--space-24); }
+.po .po-headline h2 { font-size: var(--text-2xl); font-weight: var(--weight-bold); }
+.po-headline p { margin: var(--space-4) 0 0; color: var(--c-muted); }
+.po a.po-start { display: inline-flex; align-items: center; gap: var(--space-8); min-height: 44px; padding: 0 var(--space-16); border-radius: var(--ui-radius-control); background: var(--c-primary); color: var(--c-surface); font-weight: var(--weight-semibold); }
+.po a.po-start:hover { background: var(--c-primary-deep); }
+
+/* One rail through the stages; a filled node is where work is waiting. */
+.po .po-stages { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: var(--space-8) var(--space-8) var(--space-16); background: var(--c-primary-tint); }
+.po-stages li { position: relative; min-width: 0; }
+.po-stages li + li::before { content: ''; position: absolute; top: 30px; right: calc(50% + 24px); width: calc(100% - 48px); height: 2px; background: var(--c-border-strong); }
+.po-stages a { display: flex; flex-direction: column; align-items: center; height: 100%; padding: var(--space-12) var(--space-4) var(--space-8); border-radius: var(--ui-radius-control); color: var(--c-text); text-align: center; }
+.po-stages a:hover { background: var(--c-surface); }
+.po-node { display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--c-border-strong); border-radius: 50%; background: var(--c-surface); color: var(--c-muted); }
+.po-stages strong { margin-top: var(--space-8); color: var(--c-subtle); font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.po-stage-name { font-weight: var(--weight-semibold); }
+.po-stages small { color: var(--c-muted); font-size: var(--text-sm); }
+.po-stages .is-waiting .po-node { border-color: var(--c-primary); background: var(--c-primary); color: var(--c-surface); }
+.po-stages .is-waiting strong { color: var(--c-text); }
+.po-stages .is-late .po-node { border-color: var(--c-danger); background: var(--c-danger); }
+.po-stages .is-late small { color: var(--c-danger); }
+
+.po-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); align-items: start; }
+.po-work, .po-aside { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); }
+.po-queue, .po-aside-block { padding: var(--space-16) var(--space-20, 20px); scroll-margin-top: 96px; }
+.po-queue + .po-queue, .po-aside-block + .po-aside-block { border-top: 1px solid var(--c-border); }
+.po-queue header { display: flex; align-items: center; gap: var(--space-12); margin-bottom: var(--space-8); }
+.po-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--ui-radius-control); background: var(--c-primary-tint); color: var(--c-primary-deep); }
+.po-queue.is-late .po-icon { background: var(--c-danger-bg); color: var(--c-danger); }
+.po-queue li + li { border-top: 1px solid var(--c-border); }
+.po-queue li a { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: var(--space-12); min-height: 52px; padding: var(--space-8); border-radius: var(--ui-radius-compact); color: var(--c-muted); }
+.po-queue li a:hover { background: var(--c-primary-tint); }
+.po-name { color: var(--c-primary-deep); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.po-detail { text-align: right; font-variant-numeric: tabular-nums; }
+
+.po-aside-block h2 { margin-bottom: var(--space-4); font-size: var(--text-md); }
+.po-aside-block ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: var(--space-24); }
+.po-aside-block li { border-bottom: 1px solid var(--c-border); display: flex; flex-direction: column; gap: var(--space-4); padding-block: var(--space-12); }
+.po-aside-block a { color: var(--c-text); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.po-aside-block a:hover { color: var(--c-primary-deep); text-decoration: underline; }
+.po-aside-block small { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); color: var(--c-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.po-aside-block small strong { color: var(--c-danger); }
+.po-gauge { display: block; height: 6px; border-radius: 999px; background: var(--c-warning-bg); overflow: hidden; }
+.po-gauge i { display: block; height: 100%; background: var(--c-warning); }
+.po-gauge.is-out { background: var(--c-danger-bg); }
+.po a.po-start:focus-visible, .po-stages a:focus-visible, .po-queue a:focus-visible, .po-aside a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.po-more.ant-btn { align-self: flex-start; padding-inline: 0; margin-top: var(--space-8); }
+
+@container (min-width: 720px) {
+  .po-body:has(.po-aside) { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+/* Narrow screens: the rail turns into a list, one stage a row. */
+@container (max-width: 520px) {
+  .po .po-stages { grid-auto-flow: row; padding: var(--space-8); }
+  .po-stages li + li::before { display: none; }
+  .po-stages a { display: grid; grid-template-columns: 40px 36px minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); padding: var(--space-8); text-align: left; }
+  .po-stages strong { margin: 0; }
+}

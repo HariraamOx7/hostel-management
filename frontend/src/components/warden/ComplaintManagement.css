@@ -1,0 +1,26 @@
+.complaint-meta { display: block; margin: 2px 0 0; color: var(--c-muted); font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* Panel header: the subject is the title; state and age sit under it. */
+.complaint-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--c-muted); font-size: 13px; font-weight: 400; }
+.complaint-head .ant-tag { margin: 0; }
+
+/* Body: who and when first, then the report, then what happened. One rule and even space between parts. */
+.complaint-review { display: grid; min-width: 0; }
+.complaint-review > section { padding-top: 24px; margin-top: 24px; border-top: 1px solid var(--c-border); }
+.complaint-review h3 { margin: 0 0 12px; color: var(--c-text); font-size: 15px; font-weight: 650; line-height: 1.4; }
+.complaint-review h3 label { font-size: inherit; color: inherit; }
+.complaint-review dl.complaint-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 20px 16px; margin: 0; padding: 20px; border-radius: var(--ui-radius-surface); background: var(--c-canvas); }
+.complaint-facts dt { margin: 0 0 6px; color: var(--c-muted); font-size: 12px; }
+.complaint-facts dd { margin: 0; color: var(--c-text); font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.complaint-facts dd small { display: block; margin-top: 2px; color: var(--c-muted); font-size: 12px; font-weight: 400; }
+.complaint-description { margin: 0; color: var(--c-text); font-size: 16px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.complaint-description.is-resolution { padding: 12px 16px; border: 1px solid var(--c-success-border); border-radius: var(--ui-radius-compact); background: var(--c-success-bg); font-size: 14px; }
+
+.complaint-history { display: grid; margin: 0; padding: 0; list-style: none; }
+.complaint-history li { position: relative; display: grid; padding: 0 0 24px 28px; }
+.complaint-history li > strong { color: var(--c-text); font-size: 14px; line-height: 20px; }
+.complaint-history li::before { content: ''; position: absolute; top: 5px; left: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--c-surface); border: 2px solid var(--c-primary); }
+.complaint-history li:not(:last-child)::after { content: ''; position: absolute; top: 19px; bottom: 4px; left: 4.5px; width: 1px; background: var(--c-border-strong); }
+.complaint-history li:last-child { padding-bottom: 0; }
+.complaint-history li:last-child::before { background: var(--c-primary); }
+.complaint-history p { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--ui-radius-compact); background: var(--c-canvas); color: var(--c-text); white-space: pre-wrap; overflow-wrap: anywhere; }

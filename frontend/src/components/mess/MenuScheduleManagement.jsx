@@ -12,6 +12,7 @@ import {
   Clock, DollarSign, LayoutGrid, CheckCircle
 } from 'lucide-react';
 import { messAPI } from '../../services/api';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { RangePicker } = DatePicker;
 const { Text, Title } = Typography;
@@ -359,7 +360,7 @@ const MenuScheduleManagement = () => {
 
           {/* Table */}
           <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: cornerRadius.surface, overflow: 'hidden', boxShadow: T.shadow }}>
-            <Table
+            <RegisterTable
               className="pm-table"
               columns={columns}
               dataSource={schedules}

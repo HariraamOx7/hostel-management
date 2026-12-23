@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); message.destroy(); Modal.destroyAll(); vi.restoreAllMocks(); });
 async function open() {
-  fireEvent.click(screen.getByRole('button', { name: 'Bulk Create Rooms' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Bulk create rooms' }));
   const dialog = await screen.findByRole('dialog');
   await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Preview Rooms' })).toBeEnabled());
   return within(dialog);
@@ -99,12 +99,12 @@ it('deletes only selected filtered empty rooms after confirmation and clears hid
   await screen.findByText('S1');
   fireEvent.change(screen.getByLabelText('Filter room prefix'), { target: { value: 'S' } });
   expect(screen.queryByText('G1')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Select Filtered Rooms' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select filtered rooms' }));
   expect(screen.getByRole('button', { name: 'Delete Selected (1)' })).toBeEnabled();
   fireEvent.change(screen.getByLabelText('Filter room prefix'), { target: { value: 'G' } });
   expect(screen.getByRole('button', { name: 'Delete Selected (0)' })).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Filter room prefix'), { target: { value: 'S' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Select Filtered Rooms' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select filtered rooms' }));
   fireEvent.click(screen.getByRole('button', { name: 'Delete Selected (1)' }));
   expect(wardenAPI.deleteBulkRooms).not.toHaveBeenCalled();
   expect(confirmation.content).toBe('S1');
@@ -138,7 +138,7 @@ it('filters the directory by floor, category, and availability before bulk marki
   fireEvent.click(availability.getByRole('radio', { name: 'All' }));
   expect(screen.getByText('A04')).toBeInTheDocument();
   fireEvent.click(availability.getByRole('radio', { name: 'Available' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Select Filtered Rooms' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select filtered rooms' }));
   fireEvent.click(screen.getByRole('button', { name: 'Mark as staff rooms' }));
   await waitFor(() => expect(wardenAPI.setRoomCategories).toHaveBeenCalledExactlyOnceWith({ room_ids: [1], room_category: 'staff' }));
   await waitFor(() => expect(wardenAPI.getRooms).toHaveBeenCalledTimes(2));

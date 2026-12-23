@@ -2,7 +2,7 @@ import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
-  Card, Typography, Tabs, Table, Tag,
+  Card, Typography, Tabs, Tag,
   Button, Input, ConfigProvider, Space, Avatar
 } from 'antd';
 import Alert from '../common/WorkspaceAlert';
@@ -14,6 +14,7 @@ import api, { outpassAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../context/PermissionContext';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Title, Text } = Typography;
 
@@ -308,10 +309,10 @@ const SecurityDashboard = ({ onOpenGatePass }) => {
               ['Recorded returns today', loadError || loading ? '—' : stats.returns],
             ]} />
             <Tabs className="workspace-data-tabs" items={[
-              { key: 'recent', label: 'Today’s activity', children: <Table rowKey="id" dataSource={loadError ? [] : recentScans}
+              { key: 'recent', label: 'Today’s activity', children: <RegisterTable rowKey="id" dataSource={loadError ? [] : recentScans}
                 columns={recentColumns} pagination={{ pageSize: 10 }} loading={loading} scroll={{ x: 650 }}
                 locale={{ emptyText: loadError ? 'Gate scans could not be loaded.' : 'No recent gate scans.' }} /> },
-              { key: 'outside', label: 'Currently outside', children: <Table rowKey="id" dataSource={loadError ? [] : outsideStudents}
+              { key: 'outside', label: 'Currently outside', children: <RegisterTable rowKey="id" dataSource={loadError ? [] : outsideStudents}
                 columns={outsideColumns} pagination={{ pageSize: 10 }} loading={loading} scroll={{ x: 720 }}
                 locale={{ emptyText: loadError ? 'Outside status could not be loaded.' : 'All students are inside.' }} /> },
             ]} />

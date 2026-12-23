@@ -3,11 +3,12 @@ import { MessEmpty, MessPageHeader } from './MessPageDesign';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import { DatePicker } from '../common/MomentPickers';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Form, Select, Input, InputNumber, Table, Typography, Space, Tag, Tooltip } from 'antd';
+import { Form, Select, Input, InputNumber, Typography, Space, Tag, Tooltip } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { Wallet, RefreshCw, Save } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -146,7 +147,7 @@ const IncomeEntryManager = () => {
             <h2>Entry Logs</h2>
             <Button icon={<RefreshCw size={16} />} onClick={fetchEntries} loading={loading}>Refresh</Button>
           </div>
-          <Table
+          <RegisterTable
             columns={columns}
             dataSource={loading ? [] : recentEntries}
             rowKey="id"

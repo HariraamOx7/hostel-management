@@ -1,8 +1,7 @@
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Skeleton, Card, Avatar, Typography, Select, List, Table,
-  Tag, Progress, Badge, Tabs, Button, Input, Form,
+  Skeleton, Card, Avatar, Typography, Select, List, Tag, Progress, Badge, Tabs, Button, Input, Form,
   Space, Popconfirm
 } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -18,6 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../context/PermissionContext';
 import moment from 'moment';
 import './ParentDashboard.css';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -337,7 +337,7 @@ const ParentDashboard = () => {
                     key: 'outpass',
                     label: 'Outpass Log',
                     children: (
-                      <Table
+                      <RegisterTable
                         scroll={{ x: 720 }}
                         dataSource={dashboardData.outpasses}
                         columns={[
@@ -374,7 +374,7 @@ const ParentDashboard = () => {
                     key: 'reduction',
                     label: 'Mess Reductions',
                     children: (
-                      <Table
+                      <RegisterTable
                         scroll={{ x: 640 }}
                         dataSource={dashboardData.dayReductions || []}
                         columns={[
@@ -405,12 +405,12 @@ const ParentDashboard = () => {
                   {
                     key: 'fees',
                     label: 'Hostel Fees',
-                    children: <Table scroll={{ x: 560 }} dataSource={dashboardData.fees} columns={feeColumns} rowKey="id" pagination={{ pageSize: 5 }} />
+                    children: <RegisterTable scroll={{ x: 560 }} dataSource={dashboardData.fees} columns={feeColumns} rowKey="id" pagination={{ pageSize: 5 }} />
                   },
                   {
                     key: 'mess',
                     label: 'Mess Bills',
-                    children: <Table scroll={{ x: 540 }} dataSource={dashboardData.messBills} columns={billColumns} rowKey="id" pagination={{ pageSize: 5 }} />
+                    children: <RegisterTable scroll={{ x: 540 }} dataSource={dashboardData.messBills} columns={billColumns} rowKey="id" pagination={{ pageSize: 5 }} />
                   }
                 ]} />
               </section>

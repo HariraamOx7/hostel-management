@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { adminAPI } from '../../services/api';
 import { Plus } from 'lucide-react';
 import { Table } from 'antd';
+import RegisterTable from '../common/table/RegisterTable';
 
 const ManageFacilityTypes = () => {
   const [facilityTypes, setFacilityTypes] = useState([]);
@@ -86,7 +87,7 @@ const ManageFacilityTypes = () => {
         onDismiss={() => setMessage({ type: '', text: '' })} />}
 
       <div className="workspace-data-panel">
-        <Table rowKey="id" dataSource={facilityTypes} scroll={{ x: 520 }} pagination={{ pageSize: 12, hideOnSinglePage: true }}
+        <RegisterTable rowKey="id" dataSource={facilityTypes} scroll={{ x: 520 }} pagination={{ pageSize: 12, hideOnSinglePage: true }}
           locale={{ emptyText: 'No facility types yet.' }}
           columns={[
             { title: 'Facility type', dataIndex: 'name' },

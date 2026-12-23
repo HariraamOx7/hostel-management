@@ -2,7 +2,7 @@ import SidePanel from '../common/SidePanel';
 import { cornerRadius } from '../../theme/cornerRadius';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Table, Space, Tag, Modal, Form, Input, Select, Row, Col, ConfigProvider, Segmented } from 'antd';
+import { Space, Tag, Modal, Form, Input, Select, Row, Col, ConfigProvider, Segmented } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { Plus } from 'lucide-react';
 import { messAPI } from '../../services/api';
@@ -10,6 +10,7 @@ import InventoryPageHeader, { inventoryTheme } from './InventoryPageHeader';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import * as XLSX from 'xlsx';
 import { downloadItemBulkImportTemplate, validateItemExcelImportHeaders, mapExcelRowToItem } from '../../utils/bulkImportUtils';
+import RegisterTable from '../common/table/RegisterTable';
 
 /* ─── Design Tokens (Synced with Enhanced Styles) ────────────────── */
 const T = {
@@ -289,7 +290,7 @@ const ItemManagement = () => {
               value={searchText} onChange={e => setSearchText(e.target.value)} allowClear />
           </div>
 
-            <Table
+            <RegisterTable
               columns={activeTab === 'items' ? itemColumns : categoryColumns}
               dataSource={(activeTab === 'items' ? items : categories).filter(i => String(i.name || '').toLowerCase().includes(searchText.toLowerCase()))}
               rowKey="id"

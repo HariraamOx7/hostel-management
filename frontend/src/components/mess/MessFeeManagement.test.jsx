@@ -25,11 +25,11 @@ it('shows finalized amounts from the billing service and preserves their roundin
     }] },
   });
   render(<App><MessFeeManagement /></App>);
-  fireEvent.click(await screen.findByRole('button', { name: 'View bill for Test Resident' }));
-  const details = await screen.findByRole('dialog');
+  fireEvent.click(await screen.findByText('Test Resident'));
+  const details = document.querySelector('.expand-detail');
   expect(within(details).getByText('Billable days')).toBeInTheDocument();
   expect(within(details).getByText('₹86.25')).toBeInTheDocument();
-  expect(within(details).getByText('Payable amount · ₹88.00')).toBeInTheDocument();
+  expect(within(details).getByText('Payable amount').nextSibling).toHaveTextContent('₹88.00');
   expect(screen.getByRole('button', { name: 'Bills finalized' })).toBeDisabled();
   expect(messAPI.generateDailyRateReport).not.toHaveBeenCalled();
   expect(messAPI.getStudents).not.toHaveBeenCalled();
@@ -59,8 +59,8 @@ it('shows the workbook amount and identifies the historical preview', async () =
   render(<App><MessFeeManagement /></App>);
   expect(await screen.findByText('Workbook preview')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Finalize & Send Emails' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'View bill for Workbook Resident' }));
-  const details = await screen.findByRole('dialog');
+  fireEvent.click(await screen.findByText('Workbook Resident'));
+  const details = document.querySelector('.expand-detail');
   expect(within(details).getByText('Daily mess rate (includes water)')).toBeInTheDocument();
-  expect(within(details).getByText('Payable amount · ₹3,253.00')).toBeInTheDocument();
+  expect(within(details).getByText('Payable amount').nextSibling).toHaveTextContent('₹3,253.00');
 });

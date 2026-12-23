@@ -5,7 +5,7 @@ import StudentRequestPage from './StudentRequestPage';
 import StudentFoodOrderDetails from './StudentFoodOrderDetails';
 import { RequestPanel, requestPagination } from '../common/RequestQueue';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, Table, Space, Tag, Typography, Modal, ConfigProvider, Skeleton, Divider, Empty, Tooltip } from 'antd';
+import { Card, Space, Tag, Typography, Modal, ConfigProvider, Skeleton, Divider, Empty, Tooltip } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { 
   Eye, XCircle, Search, RefreshCw, ClipboardList, 
@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { studentAPI } from '../../services/api';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const { Text, Paragraph } = Typography;
 
@@ -178,8 +180,13 @@ const MyFoodOrders = () => {
             />
           </>}>
           {orders.length > 0 ? (
-            <Table 
-              dataSource={orders} 
+            <RegisterTable
+              detail={order => (
+          <ExpandDetail title={`Additional Food Order #${order.id}`}>
+            <StudentFoodOrderDetails order={order} />
+          </ExpandDetail>
+        )}
+              dataSource={orders}
               columns={columns} 
               rowKey="id" 
               scroll={{ x: 680 }}

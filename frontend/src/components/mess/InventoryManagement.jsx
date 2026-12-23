@@ -3,7 +3,7 @@ import { PermissionButton as Button } from '../common/PermissionControls';
 import { exportWorkbook } from '../../utils/reportExport';
 import { DatePicker } from '../common/MomentPickers';
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Table, Space, Form, Select, InputNumber, Tabs, Typography, Tag, Input, ConfigProvider, Skeleton } from 'antd';
+import { Card, Space, Form, Select, InputNumber, Tabs, Typography, Tag, Input, ConfigProvider, Skeleton } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
 import { AlertTriangle, Edit3, PackageX, ShoppingBag } from 'lucide-react';
@@ -14,6 +14,7 @@ import { MessEmpty } from './MessPageDesign';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import { useInventoryWorkspace } from './InventoryWorkspace';
 import * as XLSX from 'xlsx';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Option } = Select;
 const { Text } = Typography;
@@ -320,7 +321,7 @@ const InventoryManagement = () => {
                   {loading ? <InventorySkeleton /> : filteredInventory.length === 0 ? (
                     <EmptyState icon={PackageX} title="No Inventory Data" subtitle="Your stock filters didn't return any results. Try adjusting the store or name search." actionText="Clear All Filters" onAction={() => { setSearchText(''); setSelectedStoreId(''); setLowStockOnly(false); }} />
                   ) : (
-                    <Table dataSource={filteredInventory} columns={inventoryColumns} pagination={{ defaultPageSize: 10, showSizeChanger: true }} scroll={{ x: 760 }} rowKey="id" />
+                    <RegisterTable dataSource={filteredInventory} columns={inventoryColumns} pagination={{ defaultPageSize: 10, showSizeChanger: true }} scroll={{ x: 760 }} rowKey="id" />
                   )}
                 </div>
               )
@@ -341,7 +342,7 @@ const InventoryManagement = () => {
                   {transactionLoading ? <InventorySkeleton /> : transactions.length === 0 ? (
                     <EmptyState icon={ShoppingBag} title="No Transactions" subtitle="No inventory transactions recorded for this date range." />
                   ) : (
-                    <Table dataSource={transactions} columns={transactionColumns} pagination={{ defaultPageSize: 10, showSizeChanger: true }} scroll={{ x: 760 }} rowKey="id" />
+                    <RegisterTable dataSource={transactions} columns={transactionColumns} pagination={{ defaultPageSize: 10, showSizeChanger: true }} scroll={{ x: 760 }} rowKey="id" />
                   )}
                 </div>
               )

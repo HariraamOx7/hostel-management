@@ -23,7 +23,7 @@ afterEach(() => { cleanup(); Modal.destroyAll(); vi.restoreAllMocks(); });
 it.each(['nec', 'lapc'])('saves the %s college, admission year, gender and hostel before opening allocation review', async college => {
   render(<ConfigProvider theme={{ token: { motion: false } }}><ManageBatches /></ConfigProvider>);
   await waitFor(() => expect(adminAPI.getHostels).toHaveBeenCalled());
-  fireEvent.click(screen.getByRole('button', { name: 'Add Batch' }));
+  fireEvent.click(screen.getByRole('button', { name: /Add batch/ }));
   const dialog = await screen.findByRole('dialog');
   if (college === 'lapc') {
     fireEvent.click(within(dialog).getByRole('radio', { name: 'LAPC' }));
@@ -37,7 +37,7 @@ it.each(['nec', 'lapc'])('saves the %s college, admission year, gender and hoste
   fireEvent.click(await screen.findByTitle('Male'));
   fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Assigned Hostel' }));
   fireEvent.click(await screen.findByTitle('BOYS HOSTEL 2'));
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save Batch' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save batch' }));
   await waitFor(() => expect(adminAPI.createSession).toHaveBeenCalledWith(expect.objectContaining({ college, start_year: 2024, end_year: 2028, hostel_id: 2, gender: 'male' })));
   await waitFor(() => expect(adminAPI.previewBatchAllocation).toHaveBeenCalled());
   expect(message.success).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('Batch saved') }));

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Collapse, Empty, Segmented, Skeleton, Space, Table } from 'antd';
+import { Button, Collapse, Empty, Segmented, Skeleton, Space } from 'antd';
 import Alert from './WorkspaceAlert';
 import { availabilityOptions, categoryOptions } from '../../utils/roomDirectory';
 import RoomAvailabilityModal, { formatRoomAvailabilityDate, RoomStatusBadges } from './RoomAvailabilityModal';
 import RoomOccupants from './RoomOccupants';
+import RegisterTable from '../common/table/RegisterTable';
 
 export function OccupancyRoomFilters({ category, availability, onChange }) {
   return <Space wrap className="mb-3">
@@ -77,7 +78,7 @@ export default function RoomOccupancyLists({
       },
     }] : []),
   ];
-  const table = rows => <Table size="small" rowKey="id" columns={columns} dataSource={rows}
+  const table = rows => <RegisterTable size="small" rowKey="id" columns={columns} dataSource={rows}
     pagination={{ pageSize: 10, hideOnSinglePage: true }} scroll={{ x: 'max-content' }} />;
 
   const floors = new Map();

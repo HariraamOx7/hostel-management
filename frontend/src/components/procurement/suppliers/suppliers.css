@@ -6,10 +6,6 @@
 .supplier-field label { font-weight: var(--weight-medium); }
 .supplier-field small { color: var(--c-muted); }
 .supplier-field small.supplier-error { color: var(--c-danger); }
-.supplier-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.supplier-checklist li { display: flex; gap: 8px; align-items: center; }
-.supplier-checklist .ok { color: var(--c-success); }
-.supplier-checklist .todo { color: var(--c-warning); }
 .supplier-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .supplier-candidate { border: 1px solid var(--c-border); border-radius: 8px; padding: 12px; display: grid; gap: var(--space-8); }
 .supplier-candidate.selected { border-color: var(--c-primary); }
@@ -18,33 +14,16 @@
 @media (max-width: 767px) { .supplier-actions .ant-btn { flex: 1 1 100%; min-height: 44px; } }
 .supplier-page :is(a, .supplier-candidate):focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 
-/* Status groups: one row of quiet tabs that scrolls sideways when it must. */
+/* Status tabs and search above the directory. */
+.supplier-directory { min-width: 0; padding: var(--space-16); border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); }
 .supplier-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12) var(--space-24); margin-bottom: var(--space-16); }
 .supplier-tools .ant-input-search { flex: 0 1 280px; }
-.supplier-tabs { display: flex; gap: var(--space-4); min-width: 0; max-width: 100%; padding: var(--space-4); overflow-x: auto; border-radius: var(--ui-radius-control); background: var(--c-canvas); }
-.supplier-tabs button { flex: none; min-height: 36px; padding: 0 var(--space-12); border: 0; border-radius: var(--ui-radius-compact); background: transparent; color: var(--c-text); font: inherit; font-weight: var(--weight-medium); white-space: nowrap; cursor: pointer; }
-.supplier-tabs button:hover { color: var(--c-primary-deep); }
-.supplier-tabs button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-.supplier-tabs button.is-empty { color: var(--c-subtle); }
-.supplier-tabs button.needs-work { color: var(--c-warning); font-weight: var(--weight-bold); }
-.supplier-tabs button[aria-selected='true'] { background: var(--c-surface); color: var(--c-primary-deep); font-weight: var(--weight-semibold); box-shadow: var(--shadow-raised); }
 .supplier-code { white-space: nowrap; }
 
-/* Record: status first, facts on the left, access on the right, danger last. */
 .supplier-standing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12) var(--space-16); padding: var(--space-16); border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); }
 .supplier-standing p { flex: 1 1 240px; margin: 0; color: var(--c-text); font-size: var(--text-md); }
 .supplier-actions:empty { display: none; }
-.supplier-columns { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: var(--space-16); align-items: start; }
-.supplier-list, .supplier-history { list-style: none; margin: 0; padding: 0; }
-.supplier-list li { padding-block: var(--space-8); border-top: 1px solid var(--c-border); color: var(--c-text); overflow-wrap: anywhere; }
-.supplier-list li:first-child { padding-top: 0; border-top: 0; }
-.supplier-list small { display: block; color: var(--c-muted); }
-.supplier-history li { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: var(--space-4) var(--space-16); padding-block: var(--space-8); border-top: 1px solid var(--c-border); color: var(--c-text); }
-.supplier-history li:first-child { padding-top: 0; border-top: 0; }
-.supplier-history time { color: var(--c-muted); font-variant-numeric: tabular-nums; }
-.supplier-danger { display: grid; gap: var(--space-8); }
-@media (max-width: 960px) { .supplier-columns { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) { .supplier-tools .ant-input-search { flex: 1 1 100%; } .supplier-history li { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .supplier-tools .ant-input-search { flex: 1 1 100%; } }
 
 /* Adding a supplier: a possible match is asked beside the business it belongs to. */
 .supplier-match { display: grid; gap: var(--space-8); min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -75,8 +54,3 @@
 .supplier-saved { color: var(--c-success); }
 .supplier-error { color: var(--c-danger); }
 @media (max-width: 900px) { .supplier-profile { grid-template-columns: minmax(0, 1fr); } .supplier-sections { position: static; } }
-
-.supplier-facts { display: grid; gap: var(--space-16); }
-.supplier-facts section + section { padding-top: var(--space-16); border-top: 1px solid var(--c-border); }
-.supplier-facts h3 { margin: 0 0 var(--space-8); color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
-.supplier-facts dd { overflow-wrap: anywhere; }

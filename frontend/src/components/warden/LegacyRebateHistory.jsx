@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Input, Table, Tag, Typography } from 'antd';
+import { Button, Card, Input, Tag, Typography } from 'antd';
 import { CreditCard, RefreshCw, Search } from 'lucide-react';
 import Alert from '../common/WorkspaceAlert';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
@@ -7,6 +7,7 @@ import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { wardenAPI } from '../../services/api';
 import { useWardenHostelName } from './WardenWorkspace';
 import StudentNameLink from './StudentNameLink';
+import RegisterTable from '../common/table/RegisterTable';
 
 export default function LegacyRebateHistory() {
   const hostelName = useWardenHostelName();
@@ -50,7 +51,7 @@ export default function LegacyRebateHistory() {
         </div>
       </WorkspaceToolbar>
       {error && <Alert type="error" showIcon title={error} className="mb-4" />}
-      <Table rowKey="id" dataSource={visible} loading={loading} scroll={{ x: 740 }}
+      <RegisterTable rowKey="id" dataSource={visible} loading={loading} scroll={{ x: 740 }}
         pagination={{ pageSize: 10, showSizeChanger: false }}
         locale={{ emptyText: error ? 'Rebates could not be loaded' : query ? 'No rebates match your search' : 'No legacy rebates' }}
         columns={[

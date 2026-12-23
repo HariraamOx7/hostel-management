@@ -1,8 +1,11 @@
 import SidePanel from '../common/SidePanel';
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, Card, Form, Input, InputNumber, Modal, Select, Space, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
-import { Calendar, Plus, RefreshCw, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
+import RowActions from '../common/RowActions';
+import RefreshButton from '../common/RefreshButton';
+import PageHint from '../common/PageHint';
 import Alert from '../common/WorkspaceAlert';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
@@ -10,6 +13,7 @@ import { adminAPI } from '../../services/api';
 import BatchAllocationReview from './BatchAllocationReview';
 import { COLLEGES } from '../../../../shared/colleges.js';
 import SelectionOptions from '../common/SelectionOptions';
+import RegisterTable from '../common/table/RegisterTable';
 const { Text } = Typography;
 export default function ManageSessions() {
   const [form] = Form.useForm();
@@ -45,19 +49,21 @@ export default function ManageSessions() {
   };
   const submit = values => {
     if (editing && (Number(values.hostel_id) !== Number(editing.hostel_id) || Number(values.start_year) !== Number(editing.erp_batch_year) || values.gender !== editing.gender || values.college !== (editing.college ?? 'nec'))) {
-      Modal.confirm({ title: 'Change batch allocation rules?', content: `${editing.student_count || 0} students currently belong to this batch. After saving, review the proposed student changes before applying them.`, onOk: () => save(values) });
+      Modal.confirm({ title: 'Change batch allocation rules?', okText: 'Save and review', content: `${editing.student_count || 0} students currently belong to this batch. After saving, review the proposed student changes before applying them.`, onOk: () => save(values) });
     } else return save(values);
   };
-  const archive = batch => Modal.confirm({ title: `Archive ${batch.name}?`, content: 'Batches with active students cannot be archived. Historical records are retained.', onOk: async () => {
-    try { await adminAPI.deleteSession(batch.id); await load(); }
+  const archive = batch => Modal.confirm({ title: `Archive ${batch.name}?`, content: 'Batches with active students cannot be archived. Historical records are retained.', okText: 'Archive batch', okButtonProps: { danger: true }, onOk: async () => {
+    try { await adminAPI.deleteSession(batch.id); message.success('Batch archived.'); await load(); }
     catch (error) { message.error(error.response?.data?.message || 'Unable to archive batch'); }
   } });
   const query = search.trim().toLowerCase();
   const filtered = batches.filter(batch => (!hostelFilter || batch.hostel_id === hostelFilter) && [batch.name, batch.college ?? 'nec', batch.erp_batch_year, batch.gender, batch.hostel_name].some(value => String(value || '').toLowerCase().includes(query)));
   return <section className="module-page" aria-labelledby="manage-batches-title">
-    <WorkspacePageHeader id="manage-batches-title" title="Manage Batches" icon={Calendar}
+    <WorkspacePageHeader id="manage-batches-title" title="Manage Batches"
       description="Set up batches by college, admission year, and gender, then assign them to hostels." />
-    <Alert persistent type="info" showIcon title="One batch belongs to one hostel. A hostel can contain multiple batches." description="Configure each college, admission year and gender. Create LAPC batches for the LAPC hostel and import its students through Excel. In Manage Inventories, assign the boys’ and LAPC hostels to one inventory with Shared inventory billing for a common daily rate. Historical bills keep their original hostel and amounts." className="mb-4" />
+    <PageHint more="Configure each college, admission year and gender. Create LAPC batches for the LAPC hostel and import its students through Excel. In Manage Inventories, assign the boys’ and LAPC hostels to one inventory with Shared inventory billing for a common daily rate. Historical bills keep their original hostel and amounts.">
+      One batch belongs to one hostel. A hostel can hold several batches.
+    </PageHint>
     <Card>
       <WorkspaceToolbar className="mb-4">
         <Input aria-label="Search batches" className="workspace-search" prefix={<Search size={16} aria-hidden="true" />}
@@ -65,24 +71,31 @@ export default function ManageSessions() {
         <Select aria-label="Filter batches by hostel" allowClear placeholder="All hostels" value={hostelFilter}
           onChange={setHostelFilter} className="workspace-toolbar-filter" options={hostels.map(hostel => ({ value: hostel.id, label: hostel.name }))} />
         <div className="workspace-toolbar-actions">
-          <Button onClick={() => setReview(true)}>Review Batch Allocation</Button>
-          <Button onClick={load} loading={loading} icon={<RefreshCw size={16} />}>Refresh</Button>
-          <Button type="primary" onClick={() => edit(null)} icon={<Plus size={16} />}>Add Batch</Button>
+          <RefreshButton onClick={load} loading={loading} />
+          <Button onClick={() => setReview(true)}>Review batch allocation</Button>
+          <Button type="primary" onClick={() => edit(null)} icon={<Plus size={16} />}>Add batch</Button>
         </div>
       </WorkspaceToolbar>
-      <Table loading={loading} rowKey="id" dataSource={filtered} scroll={{ x: 900 }} columns={[
-        { title: 'Batch', dataIndex: 'name', sorter: (a, b) => a.name.localeCompare(b.name) },
+      <RegisterTable loading={loading} rowKey="id" dataSource={filtered} scroll={{ x: 720 }} columns={[
+        { title: 'Batch', dataIndex: 'name', className: 'cell-nowrap', sorter: (a, b) => a.name.localeCompare(b.name), render: (name, batch) => <>
+          <Text strong>{name}</Text>
+          {!batch.is_active && <Tag className="ml-2">Archived</Tag>}
+          {!batch.erp_batch_year ? <Tag color="orange" className="ml-2">ERP year needs setup</Tag>
+            : String(batch.erp_batch_year) !== String(name).slice(0, 4) && <Text type="secondary" className="ml-2">ERP {batch.erp_batch_year}</Text>}
+        </> },
         { title: 'College', dataIndex: 'college', render: value => (value ?? 'nec').toUpperCase() },
-        { title: 'ERP Batch Year', dataIndex: 'erp_batch_year', render: value => value || <Tag color="orange">Needs setup</Tag> },
-        { title: 'Gender', dataIndex: 'gender', render: value => value ? value[0].toUpperCase() + value.slice(1) : <Tag color="orange">Needs setup</Tag> },
-        { title: 'Assigned Hostel', dataIndex: 'hostel_name', render: value => value || 'Unassigned' },
-        { title: 'Inventory / Current Rate', key: 'inventory', render: (_, batch) => batch.inventory_name ? <>{batch.inventory_name}<br /><Tag color={batch.billing_mode === 'shared' ? 'blue' : 'default'}>{batch.billing_mode === 'shared' ? 'Shared daily rate' : 'Hostel daily rate'}</Tag></> : 'No inventory assigned' },
-        { title: 'Students', dataIndex: 'student_count' },
-        { title: 'Status', dataIndex: 'is_active', render: value => <Tag color={value ? 'green' : 'default'}>{value ? 'Active' : 'Archived'}</Tag> },
-        { title: 'Actions', key: 'actions', align: 'center', width: 174, render: (_, batch) => <Space><Button onClick={() => edit(batch)}>Edit</Button><Button danger disabled={!batch.is_active} onClick={() => archive(batch)}>Archive</Button></Space> }
+        { title: 'Gender', dataIndex: 'gender', className: 'hide-phone', render: value => value ? value[0].toUpperCase() + value.slice(1) : <Tag color="orange">Needs setup</Tag> },
+        { title: 'Hostel', dataIndex: 'hostel_name', render: value => value || 'Unassigned' },
+        { title: 'Inventory', key: 'inventory', className: 'hide-phone', render: (_, batch) => batch.inventory_name
+          ? <>{batch.inventory_name} <Text type="secondary">· {batch.billing_mode === 'shared' ? 'shared rate' : 'hostel rate'}</Text></> : 'No inventory assigned' },
+        { title: 'Students', dataIndex: 'student_count', align: 'right' },
+        { title: 'Actions', key: 'actions', align: 'right', width: 112, render: (_, batch) => <RowActions
+          label={`More actions for batch ${batch.name}`}
+          primary={{ label: 'Edit', onClick: () => edit(batch) }}
+          items={[{ key: 'archive', label: 'Archive', danger: true, disabled: !batch.is_active, hint: 'Already archived', onClick: () => archive(batch) }]} /> }
       ]} locale={{ emptyText: query || hostelFilter ? 'No batches match your filters' : 'No batches yet' }} />
     </Card>
-    <SidePanel title={editing ? 'Edit Batch' : 'Add Batch'} open={open} onCancel={() => !saving && setOpen(false)} onOk={() => form.submit()} confirmLoading={saving} okText="Save Batch">
+    <SidePanel title={editing ? 'Edit batch' : 'Add batch'} open={open} onCancel={() => !saving && setOpen(false)} onOk={() => form.submit()} confirmLoading={saving} okText="Save batch">
       <Form form={form} layout="vertical" initialValues={{ college: 'nec' }} onFinish={submit} disabled={saving}>
         <Form.Item name="college" label="College" rules={[{ required: true }]} extra="NEC and LAPC can use the same admission year and gender with different hostels.">
           <SelectionOptions aria-label="College" options={COLLEGES} />

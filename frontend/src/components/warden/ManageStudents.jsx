@@ -3,9 +3,13 @@ import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
 import StudentProfileContent from './StudentProfileContent';
 import { useWardenHostelName, wardenListPagination } from './WardenWorkspace';
+import useTableView from '../common/table/useTableView';
+import TableFilters from '../common/table/TableFilters';
+import RowActions from '../common/RowActions';
+import RefreshButton from '../common/RefreshButton';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
-  Table, Input, Button, Tag, Space, Typography,
+  Input, Button, Tag, Space, Typography,
   Modal, Empty, ConfigProvider, Checkbox, Descriptions, Select, Tabs
 } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -24,6 +28,8 @@ import {
   residentKind,
 } from '../../../../shared/roomAllocationRules';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const { Text } = Typography;
 const hasImsUpdate = student => Boolean(student.existing && student.changes?.length);
@@ -87,7 +93,6 @@ const ManageStudents = () => {
   const [residentType, setResidentType] = useState('student');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [viewModalVisible, setViewModalVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -281,21 +286,34 @@ const ManageStudents = () => {
     finally { setAcademicsImporting(false); }
   };
 
-  const filteredResidents = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    return students.filter(s => {
-      if (residentKind(s) !== residentType) return false;
-      const name = (s.userName || s.username || '').toLowerCase();
-      const roll = (s.roll_number || s.registerNumber || '').toLowerCase();
-      const details = (staffMode ? [s.department, s.department_name] : [s.course, s.session, s.session_name])
-        .filter(Boolean).join(' ').toLowerCase();
-      return name.includes(query) || roll.includes(query) || details.includes(query);
-    });
-  }, [students, searchTerm, residentType, staffMode]);
+  const roster = useMemo(() => students.filter(s => residentKind(s) === residentType), [students, residentType]);
+  const roomOf = r => {
+    const allotment = r.tbl_RoomAllotments?.find(a => a.is_active);
+    return (allotment?.HostelRoom || allotment?.tbl_HostelRoom)?.room_number || r.room_number;
+  };
+  const batchOf = r => r.course || r.session_name || r.session;
+  const departmentOf = r => r.department || r.department_name;
+  const genderOf = r => {
+    const gender = (r.gender || r.Gender || r.sex || '').toUpperCase();
+    return gender.startsWith('M') ? 'Male' : gender.startsWith('F') ? 'Female' : gender;
+  };
+  const hasDepartment = roster.some(departmentOf);
+  const view = useTableView(roster, [
+    { key: 'name', label: 'Name', type: 'text', get: r => r.userName || r.username },
+    ...(!staffMode ? [{ key: 'batch', label: 'Batch', type: 'choice', allLabel: 'All batches', get: batchOf }] : []),
+    ...(!hostelName ? [{ key: 'hostel', label: 'Hostel', type: 'choice', allLabel: 'All hostels', get: r => r.hostel_name || r.Hostel?.name }] : []),
+    { key: 'room', label: 'Room status', type: 'choice', allLabel: 'Any', get: r => roomOf(r) ? 'Allotted' : 'Unassigned' },
+    ...(hasDepartment ? [{ key: 'department', label: 'Department', type: 'choice', allLabel: 'All departments', get: departmentOf }] : []),
+    { key: 'gender', label: 'Gender', type: 'choice', allLabel: 'Any', get: genderOf },
+  ], { searchText: r => [r.userName || r.username, r.roll_number || r.registerNumber,
+    ...(staffMode ? [r.department, r.department_name] : [r.course, r.session, r.session_name])].filter(Boolean).join(' ') });
+  const filteredResidents = view.rows;
+  const viewKey = JSON.stringify([view.search, view.filters, view.sort]);
+  useEffect(() => { setCurrentPage(1); }, [viewKey]);
 
   const changeResidentType = type => {
     setResidentType(type);
-    setSearchTerm('');
+    view.clear();
     setCurrentPage(1);
   };
 
@@ -384,117 +402,62 @@ const ManageStudents = () => {
     });
   };
 
+  const roomTag = r => roomOf(r)
+    ? <Tag color="success" variant="filled">Room {roomOf(r)}</Tag>
+    : <Tag color="warning" variant="filled">Unassigned</Tag>;
   const columns = [
     {
-      title: staffMode ? 'Staff Name' : 'Student Name',
+      title: staffMode ? 'Staff name' : 'Student name',
       key: 'identity',
-      width: 240,
-      render: (_, r) => {
-        const displayName = r.userName || r.username || 'Unnamed';
-        const displayRoll = r.roll_number || r.registerNumber || 'Not Set';
-        return (
-          <div>
-            <div><Text strong>{displayName}</Text></div>
-            <span className="warden-record-meta">
-              {r.resident_type === 'staff' ? 'Staff code' : 'Roll'}: {displayRoll}
-            </span>
-          </div>
-        );
-      }
+      render: (_, r) => (
+        <div>
+          <div><Text strong>{r.userName || r.username || 'Unnamed'}</Text></div>
+          <span className="warden-record-meta">
+            {r.resident_type === 'staff' ? 'Staff code' : 'Roll'}: {r.roll_number || r.registerNumber || 'Not Set'}
+          </span>
+        </div>
+      )
     },
-    ...(!staffMode ? [{
-      title: 'Course / Batch',
-      key: 'course',
-      width: 160,
-      ellipsis: true,
-      render: (_, r) => r.course || r.session_name || r.session || '—'
-    }] : []),
-    {
-      title: 'Department',
-      key: 'department',
-      width: 130,
-      ellipsis: true,
-      render: (_, r) => r.department || r.department_name || '—'
-    },
-    ...(!hostelName ? [{
-      title: 'Hostel',
-      key: 'hostel',
-      width: 180,
-      ellipsis: true,
-      render: (_, r) => r.hostel_name || r.Hostel?.name || '—'
-    }] : []),
-    {
-      title: 'Room Status',
-      key: 'room',
-      width: 135,
-      render: (_, r) => {
-        const allotment = r.tbl_RoomAllotments?.find(a => a.is_active);
-        const room = allotment?.HostelRoom || allotment?.tbl_HostelRoom;
-        const roomNumber = room?.room_number || r.room_number;
-        return roomNumber ? (
-          <Tag color="success" variant="filled">
-            Room {roomNumber}
-          </Tag>
-        ) : (
-          <Tag color="warning" variant="filled">
-            Unassigned
-          </Tag>
-        );
-      }
-    },
-    {
-      title: 'Gender',
-      key: 'gender',
-      width: 100,
-      render: (_, r) => {
-        const gender = (r.gender || r.Gender || r.sex || '').toUpperCase();
-        return gender === 'M' ? 'Male' : gender === 'F' ? 'Female' : gender || '—';
-      }
-    },
+    ...(!staffMode ? [{ title: 'Batch', key: 'course', className: 'hide-phone', render: (_, r) => batchOf(r) || '—' }] : []),
+    ...(hasDepartment ? [{ title: 'Department', key: 'department', className: 'hide-phone', render: (_, r) => departmentOf(r) || '—' }] : []),
+    ...(!hostelName ? [{ title: 'Hostel', key: 'hostel', className: 'hide-phone', render: (_, r) => r.hostel_name || r.Hostel?.name || '—' }] : []),
+    { title: 'Room', key: 'room', width: 128, render: (_, r) => roomTag(r) },
     {
       title: 'Actions',
       key: 'action',
       align: 'right',
-      fixed: 'right',
-      width: 215,
-      render: (_, r) => (
-        <Space size="small">
-          {typeof wardenAPI.transferStudentRoom === 'function' && (
-            <Button size="small" icon={<ArrowRightLeft size={14} />} onClick={() => openTransferModal(r)}>
-              Transfer
-            </Button>
-          )}
-          <Button size="small" onClick={() => handleViewDetails(r)}>
-            View Profile
-          </Button>
-        </Space>
-      )
+      width: 160,
+      render: (_, r) => <RowActions
+        label={`More actions for ${r.userName || r.username || 'resident'}`}
+        primary={{ label: 'View profile', onClick: () => handleViewDetails(r) }}
+        items={[typeof wardenAPI.transferStudentRoom === 'function' && { key: 'transfer', label: 'Transfer',
+          icon: <ArrowRightLeft size={14} />, onClick: () => openTransferModal(r) }]} />
     }
   ];
 
-  const emptyRoster = searchTerm.trim()
+  const emptyRoster = view.filtering
     ? `No ${residentLabel} match your search.`
     : staffMode ? 'No staff residents in this hostel.' : 'No students are enrolled in this roster.';
   const directory = (
     <section className="workspace-data-panel warden-table-panel" aria-label={staffMode ? 'Staff register' : 'Student register'}>
-      <WorkspaceToolbar label="Student filters" className="workspace-data-toolbar">
-        <Input aria-label={`Search ${residentLabel}`} className="workspace-search" prefix={<Search size={16} aria-hidden="true" />}
-          placeholder={staffMode ? 'Search name, staff code or department' : 'Search name, roll number or batch'}
-          value={searchTerm} onChange={event => { setSearchTerm(event.target.value); setCurrentPage(1); }} allowClear />
-        <div className="workspace-toolbar-actions">
-          <Button icon={<RefreshCw size={16} />} onClick={fetchStudents} loading={loading}>Refresh</Button>
-          {!staffMode && <Button type="primary" onClick={() => setAcademicsModalVisible(true)}>Fetch from IMS</Button>}
-        </div>
-      </WorkspaceToolbar>
+      <div className="workspace-data-content">
+        <TableFilters view={view} searchLabel={`Search ${residentLabel}`}
+          searchPlaceholder={staffMode ? 'Search name, staff code or department' : 'Search name, roll number or batch'}
+          summary={view.filtering ? `${filteredResidents.length} of ${view.total} ${residentLabel}` : undefined}
+          actions={<div className="workspace-toolbar-actions">
+            <RefreshButton onClick={() => fetchStudents()} loading={loading} />
+            {!staffMode && <Button type="primary" onClick={() => setAcademicsModalVisible(true)}>Fetch from IMS</Button>}
+          </div>} />
+      </div>
       {loadError && <div className="workspace-data-content pt-0">
         <Alert type="error" showIcon title={loadError}
           action={<Button onClick={() => fetchStudents()} disabled={loading}>Retry</Button>} />
       </div>}
-      <Table
-        scroll={{ x: hostelName ? 765 : 945 }} dataSource={filteredResidents} loading={loading}
+      <RegisterTable
+        scroll={{ x: 'max-content' }} dataSource={filteredResidents} loading={loading}
         columns={columns} rowKey="id"
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={loadError ? 'Resident directory unavailable.' : emptyRoster} /> }}
-        pagination={{ ...wardenListPagination(7, residentLabel), current: currentPage, onChange: setCurrentPage }}
+        pagination={{ ...wardenListPagination(25, residentLabel), current: currentPage, onChange: setCurrentPage }}
       />
     </section>
   );
@@ -692,7 +655,7 @@ const ManageStudents = () => {
                       }}>Clear selection</Button>}
                     </div>
                   )}
-                  <Table
+                  <RegisterTable
                     dataSource={filteredAcademics}
                     rowKey="importKey"
                     size="small"
@@ -700,9 +663,10 @@ const ManageStudents = () => {
                     tableLayout="fixed"
                     scroll={{ x: 800 }}
                     locale={{ emptyText: 'No students match your filters.' }}
-                    expandable={{ columnWidth: 42, expandedRowRender: student => <ImsStudentDetails
+                    expandable={{ columnWidth: 42 }}
+                    detail={student => <ExpandDetail title={student.username}><ImsStudentDetails
                       student={student} overrideIds={guardianOverrides[student.importKey] ?? []}
-                      canSelectOverride={canSelectGuardianOverride(student)} onSelectOverride={selectGuardianOverride} /> }}
+                      canSelectOverride={canSelectGuardianOverride(student)} onSelectOverride={selectGuardianOverride} /></ExpandDetail>}
                     pagination={{ current: Math.min(academicsPage, Math.max(1, Math.ceil(filteredAcademics.length / academicsPageSize))), pageSize: academicsPageSize, showSizeChanger: true, pageSizeOptions: [5, 10, 20, 50, 100], onChange: (page, size) => { setAcademicsPage(size === academicsPageSize ? page : 1); setAcademicsPageSize(size); }, showTotal: total => `${total} students` }}
                     rowSelection={readyCount > 0 ? { columnWidth: 40, selectedRowKeys: academicsSelected, onChange: setAcademicsSelected, preserveSelectedRowKeys: true, hideSelectAll: true,
                       getCheckboxProps: student => ({ disabled: academicsLoading || academicsImporting || !isStudentEligible(student), 'aria-label': `Select ${student.username}` }) } : undefined}

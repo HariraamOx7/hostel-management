@@ -11,7 +11,7 @@ import { useWardenHostelName } from './WardenWorkspace';
 import { usePermissions } from '../../context/PermissionContext';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Checkbox, Table, Tag, Space, Input, Select, Typography, ConfigProvider, Avatar } from 'antd';
+import { Checkbox, Tag, Space, Input, Select, Typography, ConfigProvider, Avatar } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
 import {
@@ -23,6 +23,7 @@ import { fetchMyHostelWorkflowSettings } from '../../services/workflowSettingsCl
 import { WorkflowStepsTags, pendingPreApprovalSummary } from '../common/WorkflowStageBadge';
 import moment from 'moment';
 import StudentNameLink from './StudentNameLink';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 
@@ -291,7 +292,7 @@ const OutpassApproval = () => {
             <Button icon={<RefreshCw size={16} />} onClick={fetchOutpasses} loading={loading}>Refresh</Button>
           </>}>
           {loadError && <div className="request-queue-message"><Alert type="error" showIcon title={loadError} /></div>}
-          <Table columns={activeTab === 'pending' ? pendingColumns : historyColumns}
+          <RegisterTable columns={activeTab === 'pending' ? pendingColumns : historyColumns}
             dataSource={loadError ? [] : logs} rowKey="id" loading={loading} scroll={{ x: 870 }}
             rowClassName={row => String(row.id) === reviewId ? 'gate-selected' : ''}
             onRow={row => ({ onClick: event => {

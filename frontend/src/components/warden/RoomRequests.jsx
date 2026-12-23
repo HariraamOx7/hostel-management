@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import { useWorkspaceScope } from '../common/WorkspaceScope';
 import { useAuth } from '../../context/AuthContext';
-import { Table, Tag, Select, Space, Typography, Input, ConfigProvider } from 'antd';
+import { Tag, Select, Space, Typography, Input, ConfigProvider } from 'antd';
 import { 
   Home, User, Clock, CheckCircle2, XCircle, 
   RefreshCw, ClipboardList
@@ -17,6 +17,7 @@ import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { wardenAPI } from "../../services/api";
 import StudentNameLink from './StudentNameLink';
+import RegisterTable from '../common/table/RegisterTable';
 
 dayjs.extend(relativeTime);
 
@@ -195,7 +196,7 @@ const RoomRequests = () => {
             <Button icon={<RefreshCw size={16} />} onClick={fetchRequests} loading={loading}>Refresh</Button>
           </>}>
           {loadError && <div className="request-queue-message"><WorkspaceAlert type="error" title={loadError} showIcon /></div>}
-          <Table rowKey="id" columns={columns} dataSource={loading || loadError ? [] : visible} loading={loading} scroll={{ x: 900 }}
+          <RegisterTable rowKey="id" columns={columns} dataSource={loading || loadError ? [] : visible} loading={loading} scroll={{ x: 900 }}
             pagination={requestPagination}
             locale={{ emptyText: loadError ? 'Room requests could not be loaded' : 'No room requests match these filters.' }} />
         </RequestQueue>

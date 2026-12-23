@@ -3,10 +3,12 @@ import { MessPageHeader } from './MessPageDesign';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import Alert from '../common/WorkspaceAlert';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Table, Button, Tag, Space, Modal, Form, Input, Select, InputNumber } from 'antd';
+import { Table, Button, Space, Modal, Form, Input, Select, InputNumber } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { Plus, Edit2, Trash2, Search, Save } from 'lucide-react';
 import { messAPI } from '../../services/api';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -102,6 +104,17 @@ const RecipeManagement = () => {
     }
   };
 
+  const ingredientsOf = record => record.Ingredients || record.ingredients || [];
+  const recipeDetail = record => (
+    <ExpandDetail title={record.name} meta={[{ label: 'Ingredients', value: ingredientsOf(record).length }]}>
+      <div>
+        <Table size="small" pagination={false} rowKey={(row, index) => row.id ?? index} dataSource={ingredientsOf(record)} columns={[
+          { title: 'Ingredient', render: (_, row) => row.ItemDetail?.name || 'Item' },
+          { title: 'Quantity per serving', align: 'right', render: (_, row) => `${parseFloat(row.quantity_per_serving).toFixed(3)} ${row.UOMDetail?.abbreviation || ''}` },
+        ]} />
+      </div>
+    </ExpandDetail>
+  );
   const columns = [
     {
       title: 'Dish name',
@@ -112,15 +125,11 @@ const RecipeManagement = () => {
     {
       title: 'Composition (per serving)',
       key: 'ingredients',
-      render: (_, record) => (
-        <Space size={[6, 6]} wrap>
-          {(record.Ingredients || record.ingredients || []).map((ingredient, index) => (
-            <Tag key={index} color="processing" variant="filled" className="mess-recipe-ingredient">
-              {ingredient.ItemDetail?.name || 'Item'}: {parseFloat(ingredient.quantity_per_serving).toFixed(3)} {ingredient.UOMDetail?.abbreviation}
-            </Tag>
-          ))}
-        </Space>
-      ),
+      render: (_, record) => {
+        const list = ingredientsOf(record);
+        if (!list.length) return '—';
+        return <span>{list[0].ItemDetail?.name || 'Item'}{list.length > 1 && ` and ${list.length - 1} more`}</span>;
+      },
     },
     {
       title: 'Actions',
@@ -149,7 +158,7 @@ const RecipeManagement = () => {
               onClick={() => { setEditingRecipe(null); form.resetFields(); setModalVisible(true); }}>New Recipe</PermissionButton>
           </div>
         </WorkspaceToolbar>
-        <Table columns={columns} dataSource={recipes.filter(recipe => recipe.name?.toLowerCase().includes(searchText.trim().toLowerCase()))}
+        <RegisterTable detail={recipeDetail} columns={columns} dataSource={recipes.filter(recipe => recipe.name?.toLowerCase().includes(searchText.trim().toLowerCase()))}
           rowKey="id" loading={loading} pagination={{ pageSize: 8 }} scroll={{ x: 700 }} />
       </div>
 

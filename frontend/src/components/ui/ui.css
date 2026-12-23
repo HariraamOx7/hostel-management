@@ -377,6 +377,11 @@
   background: var(--c-panel);
 }
 
+/* Expandable rows. */
+.ui-table :is(th, td).ui-toggle-cell { width: 56px; text-align: right; }
+.ui-table-toggle-row { cursor: pointer; }
+.ui-table-linked-row .ui-toggle-cell button { position: relative; z-index: 1; }
+.ui-table .ui-table-detail-row > td { padding: 12px; background: #f4f7fb; }
 .ui-table-linked-row { position: relative; }
 .ui-table-row-link { color: var(--c-primary-deep); text-decoration: underline; }
 .ui-table-row-link::after { position: absolute; inset: 0; content: ""; }

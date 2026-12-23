@@ -8,7 +8,7 @@ import WorkspaceAlert from '../common/WorkspaceAlert';
 import InfoNotice from '../common/InfoNotice';
 import { useWardenHostelName } from './WardenWorkspace';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Table, Tag, Input, Select, Typography, Row, Col, Space, Modal, ConfigProvider, Form } from 'antd';
+import { Tag, Input, Select, Typography, Row, Col, Space, Modal, ConfigProvider, Form } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { 
   CalendarDays, Plus, Calendar, Edit3, Trash2, Search, RefreshCw,
@@ -17,6 +17,7 @@ import {
 import { wardenAPI } from '../../services/api';
 import moment from 'moment';
 import { useScopeForm, useWorkspaceScope } from '../common/WorkspaceScope';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -222,7 +223,7 @@ const HolidayManagement = () => {
             </div>
           </WorkspaceToolbar>
           {loadError && <WorkspaceAlert type="error" showIcon title={loadError} className="mb-4" />}
-          <Table rowKey="id" columns={columns} dataSource={loadError ? [] : filteredHolidays} loading={loading} scroll={{ x: 690 }}
+          <RegisterTable rowKey="id" columns={columns} dataSource={loadError ? [] : filteredHolidays} loading={loading} scroll={{ x: 690 }}
             pagination={{ pageSize: 8, showSizeChanger: false }}
             locale={{ emptyText: loadError ? 'Holidays could not be loaded' : searchTerm.trim() ? 'No holidays match your search' : 'No holidays yet' }} />
         </section>

@@ -431,3 +431,13 @@
   .workspace-header, .workspace-sidebar, .workspace-skip-link { display: none !important; }
   .workspace-main { margin-left: 0 !important; padding-top: 0 !important; }
 }
+
+/* Keep the floating chat button off row actions and pagination. */
+.workspace-content { padding-bottom: 96px; }
+.cell-nowrap { white-space: nowrap; }
+@media (max-width: 767px) { .workspace-content .hide-phone { display: none; } }
+/* A chosen filter is a tint: solid blue is kept for the page's one action. */
+.workspace-content .filter-bar .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) { background: var(--c-panel); border-color: var(--c-primary); color: var(--c-primary-deep); }
+
+/* Phones: tighter cells so the row menu stays on screen. */
+@media (max-width: 767px) { .workspace-content .ant-table-thead > tr > th, .workspace-content .ant-table-tbody > tr > td { padding-inline: var(--space-8) !important; } }

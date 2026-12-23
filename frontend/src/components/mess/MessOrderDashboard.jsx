@@ -13,6 +13,8 @@ import { PermissionButton, PermissionModal } from '../common/PermissionControls'
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import InfoNotice from '../common/InfoNotice';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const { Text } = Typography;
 const columns = [
@@ -30,9 +32,23 @@ const orderColumns = [
   { title: 'Student', key: 'student', render: (_, order) => order.Student?.userName || `Student #${order.student_id}` },
   { title: 'Serving date', key: 'serving_date', render: (_, order) => moment(foodOrderServingDate(order)).format('DD MMM YYYY') },
   { title: 'Source', dataIndex: 'order_source', render: source => source === 'staff' ? 'Mess extra' : 'Student order' },
-  { title: 'Items', dataIndex: 'FoodOrderItems', render: items => (items || []).map(item => `${foodOrderItemName(item)} × ${item.quantity}`).join(', ') },
+  { title: 'Items', dataIndex: 'FoodOrderItems', render: items => (items || []).length > 1
+    ? `${foodOrderItemName(items[0])} × ${items[0].quantity} and ${items.length - 1} more`
+    : (items || []).map(item => `${foodOrderItemName(item)} × ${item.quantity}`).join('') },
   { title: 'Status', dataIndex: 'status', render: status => status.charAt(0).toUpperCase() + status.slice(1) },
 ];
+
+const orderDetail = order => (
+  <ExpandDetail title={`Order #${order.id}`} meta={[{ label: 'Student', value: order.Student?.userName || `Student #${order.student_id}` }]}>
+    <div>
+      <Table size="small" pagination={false} rowKey={(item, index) => item.id ?? index} dataSource={order.FoodOrderItems || []} columns={[
+        { title: 'Item', render: (_, item) => foodOrderItemName(item) },
+        { title: 'Meal', render: (_, item) => foodOrderItemMeal(item) || '—' },
+        { title: 'Quantity', dataIndex: 'quantity', align: 'right' },
+      ]} />
+    </div>
+  </ExpandDetail>
+);
 
 export default function MessOrderDashboard() {
   const [orders, setOrders] = useState([]);
@@ -109,11 +125,12 @@ export default function MessOrderDashboard() {
             Each food’s student count is unique. A student with both an order and a mess-recorded extra counts once. Cancelled orders are excluded.
           </InfoNotice>
         </div>
-        <Table rowKey="key" dataSource={summary.rows} columns={columns} loading={loading} pagination={{ pageSize: 12 }} scroll={{ x: 880 }} locale={{ emptyText: 'No additional food selections for these filters.' }} />
+        <RegisterTable rowKey="key" dataSource={summary.rows} columns={columns} loading={loading} pagination={{ pageSize: 12 }} scroll={{ x: 880 }} locale={{ emptyText: 'No additional food selections for these filters.' }} />
       </section>
       <Drawer title="Manage additional food orders" size="large" open={manageOrdersOpen} destroyOnHidden
         onClose={() => !orderToCancel && setManageOrdersOpen(false)}>
-        <Table
+        <RegisterTable
+          detail={orderDetail}
           rowKey="id"
           size="small"
           dataSource={managedOrders}

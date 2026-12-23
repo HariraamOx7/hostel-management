@@ -1,0 +1,51 @@
+/* Record header: the app's white surface, with the journey on the blue tint used for the selected page. */
+.record-hero { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 16px; overflow: hidden; }
+.record-hero.is-tinted { background: var(--c-primary-tint); border-color: var(--c-info-border); }
+.record-hero.is-tinted .record-hero-text { border-left-color: var(--c-info-border); }
+.record-hero-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-24) var(--space-32); padding: var(--space-32); }
+.record-hero p, .record-hero h2 { margin: 0; }
+.record-hero-figure { display: grid; gap: var(--space-4); }
+.record-hero-figure strong { color: var(--c-text); font-size: 40px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.record-hero-figure span { color: var(--c-muted); font-size: var(--text-md); }
+.record-hero-text { flex: 1 1 260px; display: grid; justify-items: start; gap: var(--space-8); padding-left: var(--space-32); border-left: 1px solid var(--c-border); }
+.record-hero h2 { color: var(--c-text); font-size: var(--text-xl); font-weight: var(--weight-semibold); line-height: 1.35; }
+.record-hero-text p { color: var(--c-muted); }
+.record-hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-12); }
+
+/* Requirement to payment, joined by one line. */
+.journey { display: flex; margin: 0; padding: var(--space-24) var(--space-32); background: var(--c-primary-tint); border-top: 1px solid var(--c-info-border); list-style: none; }
+.journey li { position: relative; flex: 1 1 0; min-width: 0; display: grid; gap: var(--space-4); align-content: start; padding: 28px var(--space-12) 0 0; }
+.journey li::before { content: ''; position: absolute; top: 0; left: 0; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--c-border-strong); background: var(--c-surface); }
+.journey li:not(:last-child)::after { content: ''; position: absolute; top: 6px; left: 20px; right: 6px; height: 2px; background: var(--c-border-strong); }
+.journey li.is-done::before { background: var(--c-primary); border-color: var(--c-primary); }
+.journey li.is-done::after { background: var(--c-primary) !important; }
+.journey li.is-current::before { border-color: var(--c-primary); box-shadow: 0 0 0 4px var(--c-info-border); }
+.journey span { color: var(--c-muted); font-size: var(--text-sm); }
+.journey strong { color: var(--c-text); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.journey li.is-todo strong { color: var(--c-muted); font-weight: var(--weight-regular); }
+.journey a { color: var(--c-primary-deep); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  .record-hero-top { padding: var(--space-24) var(--space-16); }
+  .journey { padding: var(--space-16); }
+  .record-hero-figure strong { font-size: 34px; }
+  .record-hero-text { flex-basis: 100%; padding-left: 0; border-left: 0; }
+  .journey { flex-direction: column; gap: var(--space-12); }
+  .journey li { display: flex; justify-content: space-between; gap: var(--space-12); padding: 0 0 0 28px; }
+  .journey li::before { top: 3px; }
+  .journey li:not(:last-child)::after { top: 21px; bottom: -10px; left: 6px; right: auto; width: 2px; height: auto; }
+}
+
+/* Lanes: one light strip split into columns. It wraps instead of scrolling sideways. */
+.lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--c-info-border); border: 1px solid var(--c-info-border); border-radius: 16px; overflow: hidden; }
+/* Six groups sit three by two, or all in one row on a wide screen, so no cell is left empty. */
+.lanes:has(> :nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1200px) { .lanes, .lanes:has(> :nth-child(6)) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+.lanes button { display: grid; align-content: start; justify-items: start; gap: var(--space-4); min-width: 0; padding: var(--space-16); border: 0; border-bottom: 3px solid transparent; background: var(--c-primary-tint); text-align: left; cursor: pointer; font: inherit; color: var(--c-muted); }
+.lanes button:hover { background: var(--c-surface); }
+.lanes button[aria-selected='true'] { background: var(--c-surface); border-bottom-color: var(--c-primary); color: var(--c-primary); }
+.lanes span { font-weight: var(--weight-semibold); }
+.lanes strong { font-size: 28px; line-height: 1.1; color: var(--c-text); font-variant-numeric: tabular-nums; }
+.lanes .needs-work strong { color: var(--c-warning); }
+.lanes small { font-size: var(--text-sm); color: var(--c-muted); }
+.lanes button:focus-visible { outline: 2px solid var(--c-primary); outline-offset: -4px; }

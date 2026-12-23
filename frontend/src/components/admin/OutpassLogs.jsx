@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import { 
-  Card, Table, Tag, Input, Select, Button, Space, Typography, 
+  Card, Tag, Input, Select, Button, Space, Typography, 
   Switch, ConfigProvider, Row, Col, Statistic, Tooltip
 } from 'antd';
 import { message } from '../common/workspaceFeedback';
@@ -13,6 +13,8 @@ import { outpassAPI, adminAPI } from '../../services/api';
 import { WorkflowStepsTags } from '../common/WorkflowStageBadge';
 import { useNavigate } from 'react-router-dom';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail, { ExpandSection } from '../common/table/ExpandDetail';
 
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
@@ -145,25 +147,11 @@ const OutpassLogs = () => {
       )
     },
     {
-      title: 'Gate Logs',
-      key: 'gateLogs',
-      render: (_, record) => (
-        <Space direction="vertical" size={0}>
-          {record.exit_time && <Text className="text-[11px] text-indigo-600">Out: {moment(record.exit_time).format('lll')}</Text>}
-          {record.return_time && <Text className="text-[11px] text-emerald-600">In: {moment(record.return_time).format('lll')}</Text>}
-          {!record.exit_time && !record.return_time && <Text type="secondary" className="text-xs italic">No activity yet</Text>}
-        </Space>
-      )
-    },
-    {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
       render: (status, record) => (
-        <Space direction="vertical" size={4}>
-          {getStatusTag(status)}
-          <WorkflowStepsTags steps={record.ApprovalSteps} />
-        </Space>
+        getStatusTag(status)
       )
     }
   ];
@@ -250,7 +238,13 @@ const OutpassLogs = () => {
               </Row>
               </div>
 
-              <Table
+              <RegisterTable
+                detail={record => <ExpandDetail title={record.Student?.userName || 'Student'} meta={[{ label: 'Purpose', value: record.purpose }]}>
+                  <ExpandSection title="Gate logs">
+                    <p>{record.exit_time ? `Out: ${moment(record.exit_time).format('lll')}` : 'Not yet left'}{record.return_time && ` · In: ${moment(record.return_time).format('lll')}`}</p>
+                  </ExpandSection>
+                  <ExpandSection title="Approval steps"><WorkflowStepsTags steps={record.ApprovalSteps} /></ExpandSection>
+                </ExpandDetail>}
                 columns={columns}
                 dataSource={logs}
                 rowKey="id"

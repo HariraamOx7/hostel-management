@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import { App, Button, Input, Pagination, Space, Table } from 'antd';
+import { App, Button, Input, Pagination, Space } from 'antd';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -7,6 +7,7 @@ import InfoNotice from '../common/InfoNotice';
 import Alert from '../common/WorkspaceAlert';
 import { errorText, istDateTime } from './procurementFormat';
 import ProcPanel from './ProcPanel';
+import RegisterTable from '../common/table/RegisterTable';
 
 export default function ProcurementPilotFeedback({role,overview}){
   const {user}=useAuth(),location=useLocation(),{message}=App.useApp();
@@ -34,7 +35,7 @@ export default function ProcurementPilotFeedback({role,overview}){
       </div>
     </ProcPanel>
     <ProcPanel title="Pilot reports" open={logOpen} onClose={()=>setLogOpen(false)} footer={null} width={850}>
-      <div className="proc-form"><Table rowKey="id" dataSource={logs?.rows||[]} pagination={false} scroll={{x:650}} columns={[{title:'ID',dataIndex:'id'},{title:'Role',dataIndex:'role'},{title:'Page',dataIndex:'page'},{title:'Message',dataIndex:'message'},{title:'Date',render:(_,row)=>istDateTime(row.createdAt)}]}/>
+      <div className="proc-form"><RegisterTable rowKey="id" dataSource={logs?.rows||[]} pagination={false} scroll={{x:650}} columns={[{title:'ID',dataIndex:'id'},{title:'Role',dataIndex:'role'},{title:'Page',dataIndex:'page'},{title:'Message',dataIndex:'message'},{title:'Date',render:(_,row)=>istDateTime(row.createdAt)}]}/>
       <Pagination current={page} pageSize={25} total={logs?.total||0} showSizeChanger={false} onChange={setPage}/></div>
     </ProcPanel>
   </div>;

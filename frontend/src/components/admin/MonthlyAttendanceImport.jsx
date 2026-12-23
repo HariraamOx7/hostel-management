@@ -1,15 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, Select, Space, Table, Typography, Upload } from 'antd';
+import { Button, Card, Select, Space, Typography, Upload } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { MonthStringSelector } from '../common/MonthSelector';
 import Alert from '../common/WorkspaceAlert';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
-import { Download, FileSpreadsheet, Upload as UploadIcon } from 'lucide-react';
+import PageHint from '../common/PageHint';
+import './MonthlyAttendanceImport.css';
+import { Download, Upload as UploadIcon } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { adminAPI } from '../../services/api';
 import { initialBillingDate } from '../../utils/billingDate';
 import { makeAttendanceTemplate, parseAttendanceWorkbook } from '../../utils/monthlyAttendanceExcel';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 
@@ -84,26 +87,38 @@ export default function MonthlyAttendanceImport() {
   };
 
   return <section className="module-page" aria-labelledby="attendance-import-title">
-    <WorkspacePageHeader id="attendance-import-title" title="Monthly Attendance Import" icon={FileSpreadsheet}
+    <WorkspacePageHeader id="attendance-import-title" title="Monthly Attendance Import"
       description="Import monthly mess attendance totals for one hostel and month." />
+    <PageHint moreLabel="Format rules" more="The legacy Mess Days column stores monthly attendance totals only. It does not grant reductions or change billing. Use 0 explicitly for zero recorded days, keep roll numbers as text, and remove rows you are not importing. Maximum 1000 rows. Individual attendance dates are not inferred.">
+      Fixed format: Roll Number | Student Name | Mess Days
+    </PageHint>
     <Card className="mb-6">
-      <WorkspaceToolbar className="workspace-toolbar-labeled">
-        <div className="flex flex-col gap-1"><label htmlFor="attendance-hostel">Hostel</label>
-          <Select id="attendance-hostel" aria-label="Hostel" placeholder="Select hostel" value={hostelId} disabled={busy}
-            className="workspace-toolbar-filter" onChange={id => { setHostelId(id); reset(); }}
-            options={hostels.map(h => ({ label: h.name, value: h.id }))} /></div>
-        <div className="flex flex-col gap-1"><label htmlFor="attendance-month">Month</label>
-          <MonthStringSelector id="attendance-month" aria-label="Attendance month" value={month} disabled={busy} min="2000-01" max="2100-12"
-            onChange={value => { setMonth(value); reset(); }} /></div>
-        <div className="workspace-toolbar-actions">
-          <Button icon={<Download size={16} />} disabled={!hostelId || !month || busy} onClick={download}>Download Template</Button>
+      <ol className="import-steps">
+        <li>
+          <h3>Choose hostel and month</h3>
+          <div className="import-choices">
+            <div className="flex flex-col gap-1"><label htmlFor="attendance-hostel">Hostel</label>
+              <Select id="attendance-hostel" aria-label="Hostel" placeholder="Select hostel" value={hostelId} disabled={busy}
+                className="workspace-toolbar-filter" onChange={id => { setHostelId(id); reset(); }}
+                options={hostels.map(h => ({ label: h.name, value: h.id }))} /></div>
+            <div className="flex flex-col gap-1"><label htmlFor="attendance-month">Month</label>
+              <MonthStringSelector id="attendance-month" aria-label="Attendance month" value={month} disabled={busy} min="2000-01" max="2100-12"
+                onChange={value => { setMonth(value); reset(); }} /></div>
+          </div>
+        </li>
+        <li>
+          <h3>Download the template</h3>
+          <p>{hostelId ? 'It lists this hostel’s students; fill in their mess days.' : 'Choose a hostel first.'}</p>
+          <Button icon={<Download size={16} />} disabled={!hostelId || !month || busy} onClick={download}>Download template</Button>
+        </li>
+        <li>
+          <h3>Upload and check</h3>
+          <p>Nothing is saved until you confirm the preview.</p>
           <Upload beforeUpload={upload} accept=".xlsx" showUploadList={false} disabled={!hostelId || !month || busy}>
-            <Button type="primary" loading={busy} icon={<UploadIcon size={16} />} disabled={!hostelId || !month || busy}>Upload & Preview</Button>
+            <Button type="primary" loading={busy} icon={<UploadIcon size={16} />} disabled={!hostelId || !month || busy}>Upload and preview</Button>
           </Upload>
-        </div>
-      </WorkspaceToolbar>
-      <Alert persistent className="mt-5" type="info" showIcon message="Fixed format: Roll Number | Student Name | Mess Days"
-        description="The legacy Mess Days column stores monthly attendance totals only. It does not grant reductions or change billing. Use 0 explicitly for zero recorded days, keep roll numbers as text, and remove rows you are not importing. Maximum 1000 rows. Individual attendance dates are not inferred." />
+        </li>
+      </ol>
     </Card>
     {saved && <Alert className="mb-6" type="success" showIcon message={`Imported ${saved.totalRows} students · ${saved.totalManDays} man-days · Import #${saved.importId}`}
       description="Records are now available under Warden → Attendance → Monthly attendance → Legacy monthly totals. No reductions, bills, or emails were generated." />}
@@ -121,13 +136,13 @@ export default function MonthlyAttendanceImport() {
           <Button type="primary" loading={busy} disabled={!preview.valid || busy} onClick={save}>Confirm Import for {month}</Button>
         </div>
       </WorkspaceToolbar>
-      <Table rowKey="row" dataSource={showInvalidOnly ? preview.rows.filter(row => row.errors.length) : preview.rows} scroll={{ x: 800 }} pagination={{ pageSize: 10 }} columns={[
+      <RegisterTable rowKey="row" dataSource={showInvalidOnly ? preview.rows.filter(row => row.errors.length) : preview.rows} scroll={{ x: 800 }} pagination={{ pageSize: 10 }} columns={[
         { title: 'Excel Row', dataIndex: 'row', width: 100 }, { title: 'Roll Number', dataIndex: 'roll_number' },
         { title: 'Student Name', dataIndex: 'student_name' }, { title: 'Mess Days', dataIndex: 'mess_days', width: 110 },
         { title: 'Validation', key: 'validation', render: (_, row) => row.errors.length ? <Text type="danger">{row.errors.join(' ')}</Text> : <Text type="success">Valid</Text> }
       ]} />
     </Card>}
-    {hostelId && <Card title="Recent attendance imports"><Table size="small" rowKey="id" dataSource={history} scroll={{ x: 720 }} pagination={{ pageSize: 5 }} columns={[
+    {hostelId && <Card title="Recent attendance imports"><RegisterTable size="small" rowKey="id" dataSource={history} scroll={{ x: 720 }} pagination={{ pageSize: 5 }} columns={[
       { title: 'Import ID', dataIndex: 'id' }, { title: 'Month', render: (_, r) => `${r.year}-${String(r.month).padStart(2, '0')}` },
       { title: 'File', dataIndex: 'file_name' }, { title: 'Students', dataIndex: 'row_count' },
       { title: 'Man-Days', dataIndex: 'total_man_days' }, { title: 'Imported At', dataIndex: 'createdAt', render: value => new Date(value).toLocaleString() }

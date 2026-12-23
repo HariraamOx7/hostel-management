@@ -16,6 +16,8 @@ import StatusBadge from './StatusBadge';
 import Stepper from './Stepper';
 import Timeline from './Timeline';
 import './uiKitPage.css';
+import ExpandDetail from '../common/table/ExpandDetail';
+import RegisterTable from '../common/table/RegisterTable';
 
 const student = { id: 1, name: 'Arjun Krishnan', roll: 'SAMPLE-101', room: 'S-101' };
 const toneExamples = [
@@ -147,6 +149,11 @@ export default function UiKitPage() {
       <div className="kit-grid">
         <Panel title="Empty panel" empty={{ title: 'No gate passes are pending', reason: 'New requests will appear here.' }} />
         <Panel title="Unavailable panel" error="Could not load attendance." onRetry={recordDecision('Retried the sample report')} />
+        <Panel title="Record list with expand">
+          <RegisterTable rowKey="id" pagination={false} dataSource={[{ id: 1, name: 'Demo purchase', total: '₹2,240.00' }]}
+            columns={[{ title: 'Record', dataIndex: 'name' }, { title: 'Total', dataIndex: 'total', align: 'right' }]}
+            detail={record => <ExpandDetail title={record.name}><p>Line items appear here.</p></ExpandDetail>} />
+        </Panel>
         <Panel title="Empty table"><DataTable label="Sample requests" rows={[]} columns={columns} /></Panel>
         <Panel title="Empty state action"><EmptyState title="No results match your search" reason="Try a different roll number."
           action={<Button onClick={recordDecision('Cleared the sample filters')}>Clear filters</Button>} /></Panel>

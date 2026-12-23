@@ -1,8 +1,10 @@
 import SidePanel from '../common/SidePanel';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Card, Col, Button, Space, Tag, Modal, Input, Form, InputNumber, Select, Row, Table, Typography } from 'antd';
+import { Card, Col, Button, Space, Tag, Modal, Input, Form, InputNumber, Select, Row, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
-import { Plus, RefreshCw, Search, UserPlus } from 'lucide-react';
+import { Plus, Search, UserPlus } from 'lucide-react';
+import RowActions from '../common/RowActions';
+import RefreshButton from '../common/RefreshButton';
 import { adminAPI } from '../../services/api';
 import { availabilityOptions, categoryOptions, filterRooms, occupancyOptions, roomHasOccupants } from '../../utils/roomDirectory';
 import BulkRoomCreator from '../common/BulkRoomCreator';
@@ -11,6 +13,7 @@ import WorkspaceAlert from '../common/WorkspaceAlert';
 import SelectionOptions from '../common/SelectionOptions';
 import RoomAvailabilityModal, { RoomStatusBadges } from '../common/RoomAvailabilityModal';
 import RoomCategoryBar from '../common/RoomCategoryBar';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 
@@ -127,7 +130,7 @@ export default function ManageRooms({ active = true }) {
   return <Card>
     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-        <h2 className="text-base font-semibold text-slate-900 m-0">Room Directory</h2>
+        <h2 className="text-base font-semibold text-slate-900 m-0">Room directory</h2>
         {!loading && !error && (
           <Tag className="m-0 rounded-full border-slate-200 bg-slate-50 text-slate-600 font-medium">
             {hasFilters ? `${visibleRooms.length} of ${rooms.length}` : rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
@@ -135,13 +138,13 @@ export default function ManageRooms({ active = true }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button icon={<RefreshCw size={16} />} loading={loading} onClick={fetchData}>Refresh</Button>
-        <Button icon={<UserPlus size={16} />} disabled={loading || Boolean(error) || rooms.length === 0} onClick={() => openAssign()}>Assign Room</Button>
+        <RefreshButton loading={loading} onClick={fetchData} />
+        <Button icon={<UserPlus size={16} />} disabled={loading || Boolean(error) || rooms.length === 0} onClick={() => openAssign()}>Assign room</Button>
         <BulkRoomCreator isAdmin triggerType="default" onCreated={fetchData} />
-        <Button type="primary" icon={<Plus size={16} />} disabled={loading || Boolean(error)} onClick={() => openRoom()}>Add Room</Button>
+        <Button type="primary" icon={<Plus size={16} />} disabled={loading || Boolean(error)} onClick={() => openRoom()}>Add room</Button>
       </div>
     </div>
-    <div className="flex flex-wrap items-end gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80 mb-4">
+    <div className="filter-bar flex flex-wrap items-end gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80 mb-4">
       <Input className="w-full sm:w-64" aria-label="Search room number" placeholder="Search room number" allowClear
         prefix={<Search size={16} aria-hidden="true" />} value={search} onChange={event => updateFilter(setSearch)(event.target.value)} />
       <Select className="w-full sm:w-48" aria-label="Filter rooms by hostel" placeholder="All hostels" allowClear
@@ -170,19 +173,19 @@ export default function ManageRooms({ active = true }) {
     {error && <WorkspaceAlert type="error" showIcon title={error} className="mb-4" />}
     {adminAPI.setRoomCategories && <>
       <Button size="small" className="mb-3" disabled={loading || Boolean(error) || !visibleRooms.length}
-        onClick={() => setSelectedRoomIds(visibleRooms.map(room => room.id))}>Select Filtered Rooms</Button>
+        onClick={() => setSelectedRoomIds(visibleRooms.map(room => room.id))}>Select filtered rooms</Button>
       <RoomCategoryBar selectedRooms={selectedRooms} setRoomCategories={adminAPI.setRoomCategories}
         onClear={() => setSelectedRoomIds([])} onChanged={fetchData} />
     </>}
-    <Table rowKey="id" loading={loading} dataSource={visibleRooms} scroll={{ x: 1180 }}
+    <RegisterTable rowKey="id" loading={loading} dataSource={visibleRooms} scroll={{ x: 900 }}
       rowSelection={{ selectedRowKeys: selectedRoomIds, onChange: keys => setSelectedRoomIds(keys), preserveSelectedRowKeys: true }}
       pagination={{ defaultPageSize: 10, showSizeChanger: true, showTotal: (total, [first, last]) => <Text type="secondary" className="text-xs">{first}–{last} of {total} rooms</Text> }}
       locale={{ emptyText: error ? 'Rooms could not be loaded' : (hasFilters ? 'No rooms match your filters' : 'No rooms yet') }}
       columns={[
         { title: 'Room number', dataIndex: 'room_number', width: 130, render: value => <span className="font-semibold text-slate-900">{value}</span> },
-        { title: 'Hostel', key: 'hostel', render: (_, room) => room.Hostel?.name || '—' },
-        { title: 'Floor', dataIndex: 'floor', align: 'center', width: 90, render: value => value ?? '—' },
-        { title: 'Room type', key: 'type', render: (_, room) => room.RoomType?.name || '—' },
+        { title: 'Hostel', key: 'hostel', className: 'hide-phone cell-nowrap', render: (_, room) => room.Hostel?.name || '—' },
+        { title: 'Floor', dataIndex: 'floor', align: 'center', width: 72, className: 'hide-phone', render: value => value ?? '—' },
+        { title: 'Room type', key: 'type', className: 'hide-phone cell-nowrap', render: (_, room) => room.RoomType?.name || '—' },
         { title: 'Occupancy', key: 'occupancy', width: 160, render: (_, room) => {
           const used = getRoomUsedBeds(room);
           const capacity = getRoomCapacity(room);
@@ -197,22 +200,21 @@ export default function ManageRooms({ active = true }) {
             </div>
           );
         } },
-        { title: 'Status', key: 'status', width: 200, render: (_, room) => (
+        { title: 'Status', key: 'status', width: 140, className: 'hide-phone', render: (_, room) => (
           room.availability === 'unavailable' || room.room_category === 'staff'
             ? <RoomStatusBadges room={room} />
             : <Text type="secondary" className="text-xs">Available</Text>
         ) },
-        { title: 'Actions', key: 'actions', align: 'center', width: 340, render: (_, room) => <Space size="small">
-          <Button size="small" aria-label={`Assign student to room ${room.room_number}`} disabled={loading || Boolean(error) || room.availability === 'unavailable'}
-            title={room.availability === 'unavailable' ? 'This room is unavailable' : undefined} onClick={() => openAssign(room)}>Assign</Button>
-          <Button size="small" aria-label={`${room.availability === 'unavailable' ? 'Mark available' : 'Mark unavailable'}: room ${room.room_number}`}
-            disabled={loading || Boolean(error)} onClick={() => setAvailabilityRoom(room)}>
-            {room.availability === 'unavailable' ? 'Mark available' : 'Mark unavailable'}
-          </Button>
-          <Button size="small" aria-label={`Edit room ${room.room_number}`} disabled={loading || Boolean(error)} onClick={() => openRoom(room)}>Edit</Button>
-          <Button size="small" danger aria-label={`Delete room ${room.room_number}`} disabled={loading || Boolean(error) || roomHasOccupants(room)}
-            title={roomHasOccupants(room) ? 'Occupied rooms cannot be deleted' : undefined} onClick={() => deleteRoom(room)}>Delete</Button>
-        </Space> },
+        { title: 'Actions', key: 'actions', align: 'right', width: 128, render: (_, room) => <RowActions
+          label={`More actions for room ${room.room_number}`}
+          primary={{ label: 'Assign', ariaLabel: `Assign student to room ${room.room_number}`, disabled: loading || Boolean(error) || room.availability === 'unavailable',
+            title: room.availability === 'unavailable' ? 'This room is unavailable' : undefined, onClick: () => openAssign(room) }}
+          items={[
+            { key: 'availability', label: room.availability === 'unavailable' ? 'Mark available' : 'Mark unavailable', disabled: loading || Boolean(error), onClick: () => setAvailabilityRoom(room) },
+            { key: 'edit', label: 'Edit room', disabled: loading || Boolean(error), onClick: () => openRoom(room) },
+            { key: 'delete', label: 'Delete room', danger: true, disabled: loading || Boolean(error) || roomHasOccupants(room),
+              hint: roomHasOccupants(room) ? 'Occupied rooms cannot be deleted' : undefined, onClick: () => deleteRoom(room) },
+          ]} /> },
       ]} />
     <SidePanel title={editingId ? 'Edit Room' : 'Add Room'} open={isModalOpen} onCancel={() => setIsModalOpen(false)}
       onOk={() => form.submit()} okText={editingId ? 'Save changes' : 'Add room'} confirmLoading={saving} forceRender

@@ -54,22 +54,7 @@
 .proc-summary dd { margin: var(--space-4) 0 0; color: var(--c-text); font-size: var(--text-lg); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
 .proc-summary .is-lead dd { color: var(--c-primary-deep); font-size: var(--text-xl); font-weight: var(--weight-bold); }
 
-/* Overview: work on the left, an index of every queue on the right. */
-.proc-overview { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--space-24); align-items: start; }
-.proc-anchor { scroll-margin-top: 96px; }
-.proc-queue, .proc-records, .proc-lines, .proc-index ul { list-style: none; margin: 0; padding: 0; }
-.proc-queue li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-16); min-height: 44px; padding-block: var(--space-8); border-top: 1px solid var(--c-border); }
-.proc-queue li:first-child { border-top: 0; }
-.proc-queue a { color: var(--c-primary-deep); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
-.proc-queue a:hover { text-decoration: underline; }
-.proc-queue span { color: var(--c-muted); font-variant-numeric: tabular-nums; }
-.proc-index { position: sticky; top: 88px; }
-.proc-index h2 { margin: 0 0 var(--space-8); color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
-.proc-index li { display: flex; justify-content: space-between; gap: var(--space-12); min-height: 36px; align-items: center; color: var(--c-subtle); }
-.proc-index li strong { font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
-.proc-index li:has(a) strong { color: var(--c-text); font-weight: var(--weight-bold); }
-.proc-index a { color: var(--c-primary-deep); }
-.proc-index a:hover { text-decoration: underline; }
+.proc-records, .proc-lines { list-style: none; margin: 0; padding: 0; }
 
 /* Records in a list: what it is on the left, what you can do on the right. */
 .proc-records li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12) var(--space-24); padding-block: var(--space-16); border-top: 1px solid var(--c-border); }
@@ -131,11 +116,6 @@
 .proc-lines small { display: block; color: var(--c-muted); }
 .proc-lines .proc-lines-total { border-bottom: 0; font-weight: var(--weight-semibold); }
 
-@media (max-width: 1100px) {
-  .proc-overview { grid-template-columns: minmax(0, 1fr); }
-  .proc-index { position: static; order: -1; }
-  .proc-index ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-24); }
-}
 @media (max-width: 640px) {
   .proc-toolbar label, .proc-toolbar label:has(.ant-input-search) { flex: 1 1 100%; }
   .proc-area .workspace-context-heading h1 { font-size: var(--text-2xl); }
@@ -259,3 +239,170 @@
   .proc-record-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   .proc-preferences { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Lists: status tabs on the left, search on the right. */
+.proc-list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12) var(--space-24); margin-bottom: var(--space-16); }
+.proc-list-tools .ant-input-search { flex: 0 1 300px; }
+
+/* One lead figure, the rest on a quiet line. */
+
+/* Facts read value first: the label is quiet, the value carries the weight. */
+.proc-area .ui-facts dt, .proc-area .ui-facts .t-label { color: var(--c-muted); font-weight: var(--weight-regular); }
+.proc-area .ui-facts dd { color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+/* Room between the parts of a record. */
+.proc-area .proc-page { gap: var(--space-24); }
+.proc-area .proc-record-columns { gap: var(--space-24); }
+.proc-area .proc-stack { gap: var(--space-24); }
+.proc-area .proc-panel-body { gap: var(--space-24); }
+
+/* The one line a record is opened for. */
+.proc-area .standing-strip .proc-headline { font-size: var(--text-xl); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.proc-area .standing-strip .standing-strip-text p + p { margin-top: var(--space-4); font-size: var(--text-base); }
+.proc-area .proc-record-columns .proc-lines .proc-lines-total { padding-top: var(--space-12); font-size: var(--text-lg); font-weight: var(--weight-bold); }
+
+
+/* How far each item has come: dispatched in tint, accepted solid. */
+.proc-progress-track { position: relative; display: block; height: 6px; border-radius: 999px; background: var(--c-border); overflow: hidden; }
+.proc-progress-track :is(i, b) { position: absolute; inset: 0 auto 0 0; }
+.proc-progress-track i { background: var(--c-info-border); }
+.proc-progress-track b { background: var(--c-primary); }
+
+/* Shipments and receipts down one line. */
+.proc-timeline { margin: 0; padding: 0; list-style: none; }
+.proc-timeline > li { position: relative; display: grid; gap: var(--space-12); padding: 0 0 var(--space-24) 28px; }
+.proc-timeline > li:last-child { padding-bottom: 0; }
+.proc-timeline > li::before { content: ''; position: absolute; top: 6px; left: 0; width: 10px; height: 10px; border: 2px solid var(--c-primary); border-radius: 50%; background: var(--c-surface); }
+.proc-timeline > li.is-received::before { background: var(--c-primary); }
+.proc-timeline > li:not(:last-child)::after { content: ''; position: absolute; top: 20px; bottom: 4px; left: 4.5px; width: 1px; background: var(--c-border-strong); }
+
+/* The tools beside the tabs stay on one row. */
+.proc-area .proc-list-tools .proc-actions { flex-wrap: nowrap; align-items: center; }
+@media (max-width: 640px) { .proc-area .proc-list-tools .proc-actions { flex-wrap: wrap; } }
+
+/* How many of the invited suppliers have answered. */
+.proc-meter { display: grid; gap: var(--space-4); max-width: 110px; font-variant-numeric: tabular-nums; }
+.proc-meter-track { display: block; height: 4px; border-radius: 999px; background: var(--c-border); overflow: hidden; }
+.proc-meter-track i { display: block; height: 100%; background: var(--c-primary); }
+
+/* Money overview: the payable figure, then where the rest of it stands. */
+.proc-money-overview { display: grid; grid-template-columns: minmax(220px, auto) minmax(0, 1fr); gap: var(--space-32); align-items: center; padding: var(--space-24) var(--space-32); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 16px; }
+.proc-money-overview > p { display: grid; margin: 0; }
+.proc-money-overview > p span { color: var(--c-muted); }
+.proc-money-overview > p strong { font-size: 40px; line-height: 1.15; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.proc-money { display: grid; gap: var(--space-12); }
+.proc-money-track { display: flex; gap: 2px; height: 14px; border-radius: 999px; background: var(--c-border); overflow: hidden; }
+.proc-money-track i { flex-basis: 0; }
+.proc-money ul { display: flex; flex-wrap: wrap; gap: var(--space-12) var(--space-32); margin: 0; padding: 0; list-style: none; }
+.proc-money li { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: var(--space-8); align-items: center; }
+.proc-money li::before { content: ''; width: 10px; height: 10px; border-radius: 3px; }
+.proc-money li span { color: var(--c-muted); font-size: var(--text-sm); }
+.proc-money li strong { grid-column: 2; font-variant-numeric: tabular-nums; }
+.proc-money .is-paid::before, .proc-money-track .is-paid { background: var(--c-success); }
+.proc-money .is-credit::before, .proc-money-track .is-credit { background: var(--c-border-strong); }
+.proc-money .is-due::before, .proc-money-track .is-due { background: var(--c-primary); }
+.proc-money .is-pending::before, .proc-money-track .is-pending { background: var(--c-warning-border); }
+.proc-area .proc-money + .proc-lines { margin-top: var(--space-24); }
+
+/* The supplier's bill, read top to bottom like the paper one. */
+.proc-bill { display: grid; gap: var(--space-24); padding: var(--space-32); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 16px; }
+.proc-bill header { display: flex; flex-wrap: wrap; gap: var(--space-24) var(--space-48, 48px); padding-bottom: var(--space-24); border-bottom: 1px solid var(--c-border); }
+.proc-bill header div { display: grid; gap: var(--space-4); align-content: start; }
+.proc-bill header span { color: var(--c-muted); font-size: var(--text-sm); }
+.proc-bill header strong { font-size: var(--text-lg); }
+.proc-bill header .proc-bill-number { margin-left: auto; justify-items: end; }
+.proc-bill h2 { margin: 0; font-size: 26px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.proc-note { padding: var(--space-16) var(--space-24); background: var(--c-warning-bg); border: 1px solid var(--c-warning-border); border-radius: 12px; }
+.proc-note p { margin: 0; }
+@media (max-width: 720px) {
+  .proc-money-overview { grid-template-columns: minmax(0, 1fr); padding: var(--space-16); }
+  .proc-bill { padding: var(--space-16); }
+  .proc-bill header .proc-bill-number { margin-left: 0; justify-items: start; }
+}
+
+/* One wide track per ordered item. */
+.proc-tracks { margin: 0; padding: 0; list-style: none; }
+.proc-tracks li { display: grid; gap: var(--space-12); padding: var(--space-24) 0; border-bottom: 1px solid var(--c-border); }
+.proc-tracks li:first-child { padding-top: 0; }
+.proc-tracks .proc-progress-track { height: 12px; }
+.proc-track-head, .proc-tracks p { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-8) var(--space-16); margin: 0; }
+.proc-track-head strong { font-size: var(--text-lg); }
+.proc-track-head span { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.proc-tracks p { color: var(--c-muted); font-size: var(--text-sm); }
+
+/* Quote board: suppliers side by side, one item per row. */
+.proc-board-scroll { overflow-x: auto; }
+.proc-board { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.proc-board :is(th, td) { min-width: 160px; padding: var(--space-16); text-align: left; vertical-align: top; border-bottom: 1px solid var(--c-border); }
+.proc-board :is(th, td) > :is(strong, span) { display: block; }
+.proc-board span { color: var(--c-muted); font-size: var(--text-sm); font-weight: var(--weight-regular); }
+.proc-board thead th { background: var(--c-panel); font-size: var(--text-md); }
+.proc-board :is(th, td):first-child { position: sticky; left: 0; background: var(--c-surface); }
+.proc-board thead th:first-child { background: var(--c-panel); }
+.proc-board td strong { font-size: var(--text-xl); }
+.proc-board td.is-lowest { background: var(--c-success-bg); }
+.proc-board td.is-lowest span { color: var(--c-success); font-weight: var(--weight-semibold); }
+.proc-board tfoot :is(th, td) { border-bottom: 0; }
+.proc-board tfoot td strong { font-size: var(--text-md); }
+
+.proc-bill-check { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.proc-cell { display: grid; gap: 2px; }
+.proc-cell small { color: var(--c-muted); font-size: var(--text-sm); }
+.proc-cell small.proc-late { color: var(--c-warning); font-weight: var(--weight-semibold); }
+.proc-settlement { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: var(--space-24); align-items: start; }
+
+/* Everything that happened to the bill, oldest first. */
+.proc-history { margin: 0; padding: 0; list-style: none; }
+.proc-history li { position: relative; display: flex; justify-content: space-between; gap: var(--space-16); padding: 0 0 var(--space-24) 28px; }
+.proc-history li:last-child { padding-bottom: 0; }
+.proc-history li::before { content: ''; position: absolute; top: 5px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--c-border-strong); }
+.proc-history li:not(:last-child)::after { content: ''; position: absolute; top: 21px; bottom: 4px; left: 5.5px; width: 1px; background: var(--c-border-strong); }
+.proc-history li.is-paid::before, .proc-history li.is-approved::before { background: var(--c-success); }
+.proc-history li.is-held::before { background: var(--c-warning); }
+.proc-history li.is-voided::before { background: var(--c-danger); }
+.proc-history div { display: grid; gap: var(--space-4); min-width: 0; }
+.proc-history span { color: var(--c-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.proc-history b { font-size: var(--text-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* A shipment or receipt heading, and what happened to each delivered item. */
+.proc-event { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-16); }
+.proc-event h3 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.proc-event span { color: var(--c-muted); font-size: var(--text-sm); }
+.proc-event .proc-rating { color: var(--c-warning); font-size: 16px; letter-spacing: 2px; }
+.proc-rating i { color: var(--c-border-strong); font-style: normal; }
+.proc-timeline p { margin: 0; }
+.proc-remark { padding: var(--space-12) var(--space-16); background: var(--c-canvas); border-radius: 8px; }
+.proc-outcomes { display: grid; gap: var(--space-24); margin: 0; padding: 0; list-style: none; }
+.proc-outcomes li { display: grid; gap: var(--space-12); }
+.proc-outcome-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-8); font-size: var(--text-md); }
+.proc-outcomes dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-12); margin: 0; }
+.proc-outcomes dl div { padding: var(--space-12) var(--space-16); border: 1px solid; border-radius: 12px; align-content: start; display: grid; gap: 2px; }
+.proc-outcomes dt { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.proc-outcomes dd { margin: 0; font-size: 24px; font-weight: var(--weight-bold); color: var(--c-text); font-variant-numeric: tabular-nums; }
+.proc-outcomes dd small { font-size: var(--text-sm); font-weight: var(--weight-regular); color: var(--c-muted); }
+.proc-outcomes dd.proc-outcome-reason { font-size: var(--text-sm); font-weight: var(--weight-regular); color: var(--c-muted); }
+.proc-outcomes .is-accepted { background: var(--c-success-bg); border-color: var(--c-success-border); color: var(--c-success); }
+.proc-outcomes .is-refused { background: var(--c-danger-bg); border-color: var(--c-danger-border); color: var(--c-danger); }
+.proc-outcomes .is-short { background: var(--c-warning-bg); border-color: var(--c-warning-border); color: var(--c-warning); }
+.proc-outcomes .is-returned { background: var(--c-panel); border-color: var(--c-border-strong); color: var(--c-muted); }
+.proc-attachments { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); padding-top: var(--space-4); }
+.proc-upload { position: relative; display: inline-flex; align-items: center; height: 40px; padding: 0 var(--space-16); border: 1px dashed var(--c-border-strong); border-radius: 12px; cursor: pointer; font-weight: var(--weight-semibold); }
+.proc-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.proc-upload:focus-within { outline: 2px solid var(--c-primary); outline-offset: 3px; }
+
+/* Search and filters share one row; the open filters take the full width below it. */
+.proc-area .table-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12); margin-bottom: var(--space-16); }
+.proc-area .table-filters > .workspace-toolbar { flex: 1 1 260px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); min-width: 0; margin: 0; padding: 0; }
+.proc-area .table-filters .table-search { flex: 1 1 220px; width: auto; max-width: 420px; height: 40px; }
+.proc-area .table-filters > .report-preview { flex: 0 0 auto; margin-left: auto; }
+.proc-area .table-filters:has(details[open]) > .report-preview { flex: 1 1 100%; margin-left: 0; }
+.proc-area .table-filters .report-filter-panel { margin: 0; }
+.proc-area .table-filters .report-filter-panel > summary { min-height: 40px; box-sizing: border-box; padding-block: 0; gap: var(--space-16); }
+.proc-area .table-filters .report-filter-panel[open] > summary { min-height: 44px; border-bottom: 1px solid var(--c-border); border-radius: var(--ui-radius-surface) var(--ui-radius-surface) 0 0; margin-bottom: var(--space-12); }
+@media (max-width: 640px) { .proc-area .table-filters > .report-preview { flex: 1 1 100%; } }
+
+/* Status tabs wrap rather than scroll sideways, so no scrollbar strip appears. */
+.proc-area .status-tabs { flex-wrap: wrap; overflow: visible; max-width: 100%; margin-bottom: var(--space-12); }
+
+/* A wide table scrolls inside its own panel, never the whole page, and record numbers stay on one line. */
+.proc-area .ant-card-body { position: relative; }
+.proc-area .ui-table-row-link { white-space: nowrap; }

@@ -2,7 +2,7 @@ import SidePanel from '../common/SidePanel';
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Input, Modal, Select, Space, Table, Tag } from 'antd';
+import { Input, Modal, Select, Space, Tag } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import StudentRequestPage from './StudentRequestPage';
 import StudentApplicationDetails from './StudentApplicationDetails';
@@ -12,6 +12,7 @@ import { fetchMyHostelWorkflowSettings } from '../../services/workflowSettingsCl
 import { approvedReduction, categoryInfo, reductionCategories, reductionStatus } from '../../utils/reductionOptions';
 import ReductionEvidence from '../common/ReductionEvidence';
 import { WorkflowStepsTags } from '../common/WorkflowStageBadge';
+import RegisterTable from '../common/table/RegisterTable';
 
 const empty = { category: '', from_date: '', to_date: '', reason: '', activity: '' };
 export default function MessReductionApplication() {
@@ -141,7 +142,7 @@ export default function MessReductionApplication() {
       ]} />
       <Button onClick={load} loading={loading}>Refresh</Button>
     </>}>
-      <Table rowKey="id" loading={loading} dataSource={visibleRows} scroll={{ x: 900 }} pagination={requestPagination} columns={[
+      <RegisterTable rowKey="id" loading={loading} dataSource={visibleRows} scroll={{ x: 900 }} pagination={requestPagination} columns={[
       { title: 'Category', key: 'category', render: (_, row) => <>{categoryInfo(row.category)?.label || 'Legacy request'}<div>#{row.id}</div></> },
       { title: 'Start → end date', key: 'period', render: (_, row) => <>{row.from_date} → {row.to_date}<div>{row.requested_days} days</div></> },
       { title: 'Status', key: 'status', render: (_, row) => <><Tag color={approvedReduction(row) ? 'green' : row.status === 'pending_admin' ? 'gold' : 'default'}>{reductionStatus(row)}</Tag><div>{row.admin_remarks || row.warden_remarks}</div></> },

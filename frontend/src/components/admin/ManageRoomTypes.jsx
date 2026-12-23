@@ -1,10 +1,13 @@
 import SidePanel from '../common/SidePanel';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Card, Button, Space, Modal, Input, Form, InputNumber, Table, Select, Tag, Typography } from 'antd';
+import { Card, Button, Space, Modal, Input, Form, InputNumber, Select, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
+import RowActions from '../common/RowActions';
+import RefreshButton from '../common/RefreshButton';
 import { adminAPI } from '../../services/api';
 import WorkspaceAlert from '../common/WorkspaceAlert';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 
@@ -97,44 +100,30 @@ export default function ManageRoomTypes({ active = true }) {
   };
 
   return <Card>
-    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-        <h2 className="text-base font-semibold text-slate-900 m-0">Room Types</h2>
-        {!loading && !error && (
-          <Tag className="m-0 rounded-full border-slate-200 bg-slate-50 text-slate-600 font-medium">
-            {hasFilters ? `${visibleTypes.length} of ${roomTypes.length}` : roomTypes.length} {roomTypes.length === 1 ? 'type' : 'types'}
-          </Tag>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button icon={<RefreshCw size={16} />} loading={loading} onClick={fetchData}>Refresh</Button>
-        <Button type="primary" icon={<Plus size={16} />} disabled={actionsDisabled} onClick={() => openRoomType()}>Add Room Type</Button>
-      </div>
-    </div>
-    <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80 mb-4">
-      <Input className="w-full sm:w-72" aria-label="Search room types" placeholder="Search by room type or description" allowClear
+    <div className="filter-bar flex flex-wrap items-center gap-3 mb-4">
+      <Input style={{ width: 288, maxWidth: '100%' }} aria-label="Search room types" placeholder="Search by room type or description" allowClear
         prefix={<Search size={16} aria-hidden="true" />} value={search} onChange={event => setSearch(event.target.value)} />
       <Select className="w-full sm:w-48" aria-label="Filter room types by hostel" placeholder="All hostels" allowClear
         value={hostelFilter} onChange={setHostelFilter} options={hostelOptions} />
-      {hasFilters && (
-        <Button type="link" size="small" className="ml-auto px-1" onClick={clearFilters}>
-          Clear filters
-        </Button>
-      )}
+      {hasFilters && <Button type="link" size="small" className="px-1" onClick={clearFilters}>Clear filters</Button>}
+      <div className="flex items-center gap-2 ml-auto">
+        <RefreshButton loading={loading} onClick={fetchData} />
+        <Button type="primary" icon={<Plus size={16} />} disabled={actionsDisabled} onClick={() => openRoomType()}>Add room type</Button>
+      </div>
     </div>
     {error && <WorkspaceAlert type="error" showIcon title={error} className="mb-4" />}
-    <Table rowKey="id" loading={loading} dataSource={visibleTypes} scroll={{ x: 680 }}
+    <RegisterTable rowKey="id" loading={loading} dataSource={visibleTypes} scroll={{ x: 680 }}
       pagination={{ defaultPageSize: 10, showSizeChanger: true, showTotal: (total, [first, last]) => <Text type="secondary" className="text-xs">{first}–{last} of {total} room types</Text> }}
       locale={{ emptyText: error ? 'Room types could not be loaded' : (hasFilters ? 'No room types match your filters' : 'No room types yet') }}
       columns={[
         { title: 'Room type', dataIndex: 'name', render: value => <span className="font-semibold text-slate-900">{value}</span> },
         { title: 'Hostel', key: 'hostel', render: (_, type) => namesByHostel.get(Number(type.hostel_id)) || '—' },
         { title: 'Capacity', dataIndex: 'capacity', align: 'center', width: 110, render: value => <Tag className="m-0">{value} {Number(value) === 1 ? 'bed' : 'beds'}</Tag> },
-        { title: 'Description', dataIndex: 'description', render: value => value || '—' },
-        { title: 'Actions', key: 'actions', align: 'center', width: 156, render: (_, type) => <Space size="small">
-          <Button size="small" aria-label={`Edit room type ${type.name}`} disabled={actionsDisabled} onClick={() => openRoomType(type)}>Edit</Button>
-          <Button size="small" danger aria-label={`Delete room type ${type.name}`} disabled={actionsDisabled} onClick={() => deleteRoomType(type)}>Delete</Button>
-        </Space> },
+        { title: 'Description', dataIndex: 'description', className: 'hide-phone', render: (value, type) => value && !value.startsWith(type.name) ? value : '—' },
+        { title: 'Actions', key: 'actions', align: 'right', width: 112, render: (_, type) => <RowActions
+          label={`More actions for room type ${type.name}`}
+          primary={{ label: 'Edit', ariaLabel: `Edit room type ${type.name}`, disabled: actionsDisabled, onClick: () => openRoomType(type) }}
+          items={[{ key: 'delete', label: 'Delete room type', danger: true, disabled: actionsDisabled, onClick: () => deleteRoomType(type) }]} /> },
       ]} />
     <SidePanel title={editingId ? 'Edit Room Type' : 'Add Room Type'} open={isModalOpen} onCancel={() => setIsModalOpen(false)}
       onOk={() => form.submit()} okText={editingId ? 'Save changes' : 'Add room type'} confirmLoading={saving} forceRender

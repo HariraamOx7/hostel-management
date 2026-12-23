@@ -1,10 +1,11 @@
 import MomentMonthSelector from '../common/MomentMonthSelector';
 import React, { useState, useEffect } from 'react';
-import { Card, Table, Spin, Typography, Tag, Select, Row, Col, Statistic } from 'antd';
+import { Card, Spin, Typography, Tag, Select, Row, Col, Statistic } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { CheckCircle, XCircle, Clock, Calendar } from 'lucide-react';
 import { studentAPI } from '../../services/api';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Title, Text } = Typography;
 
@@ -172,7 +173,7 @@ const StudentMessHistory = () => {
         )}
       </Card>
 
-      <Table
+      <RegisterTable
         dataSource={charges}
         columns={columns}
         rowKey="id"

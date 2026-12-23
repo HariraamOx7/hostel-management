@@ -1,0 +1,33 @@
+/* Requirements: the request windows as spans of time, then the history by status. */
+.rq { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; container-type: inline-size; }
+.rq > .ui-panel { margin: 0; }
+.rq-windows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-12); }
+.rq-window { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12) var(--space-24); align-items: center; padding: var(--space-16); border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); }
+.rq-window p, .rq-window h3 { margin: 0; }
+.rq-window-name { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-8); min-width: 0; }
+.rq-window-name h3 { color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.rq-window-name p, .rq-window-time span, .rq-ends { color: var(--c-muted); font-size: var(--text-sm); }
+.rq-window-time { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.rq-window-time strong { color: var(--c-text); font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.rq-track { display: block; height: 8px; border-radius: 999px; background: var(--c-canvas); overflow: hidden; }
+.rq-track i { display: block; height: 100%; border-radius: 999px; background: var(--c-border-strong); }
+.rq-ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4) var(--space-12); font-variant-numeric: tabular-nums; }
+.rq-window-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); }
+/* The window that accepts requests now stands out from the rest. */
+.rq-window.is-open, .rq-window.is-closing { background: var(--c-primary-tint); border-color: var(--c-info-border); }
+.rq-window.is-open .rq-track, .rq-window.is-closing .rq-track { background: var(--c-surface); }
+.rq-window.is-open .rq-track i { background: var(--c-primary); }
+.rq-window.is-closing .rq-track i { background: var(--c-warning); }
+.rq-window.is-closing strong { color: var(--c-warning); }
+
+/* Room for three columns: name, timeline, then the buttons stacked beside them. */
+@container (min-width: 600px) {
+  .rq-window { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) max-content; }
+  .rq-window-actions { flex-direction: column; align-items: stretch; }
+}
+
+/* On a phone the panel buttons drop below the title instead of squeezing it. */
+@container (max-width: 480px) {
+  .rq .ant-card-head-wrapper { flex-wrap: wrap; row-gap: var(--space-8); padding-block: var(--space-12); }
+  .rq .ant-card-extra { margin-inline-start: 0; }
+}

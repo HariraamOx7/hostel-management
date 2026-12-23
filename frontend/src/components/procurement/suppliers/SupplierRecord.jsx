@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Checkbox, Input, Select, Skeleton } from 'antd';
-import { Check, Circle } from 'lucide-react';
+import { Check, Circle, Copy, Globe, Mail, Phone, UserRound } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../../services/api';
 import Alert from '../../common/WorkspaceAlert';
 import ProcPanel from '../ProcPanel';
 import confirmAction from '../../common/confirmAction';
-import EmptyState from '../../ui/EmptyState';
 import WorkspaceContextHeader from '../../common/WorkspaceContextHeader';
 import FactList from '../../ui/FactList';
 import Panel from '../../ui/Panel';
@@ -17,6 +16,7 @@ import { ADMIN_FIELDS, SECTIONS, suppliersPath } from './supplierFields';
 import SupplierForm from './SupplierForm';
 import { SignInDetails, SignInFields, temporaryPassword, usePrecheck, usernameFrom } from './SupplierSignIn';
 import './suppliers.css';
+import './SupplierRecord.css';
 
 const EVENT_LABELS = {
   created: 'Added by the college', profile_created: 'Profile created', edited: 'Details edited',
@@ -25,6 +25,21 @@ const EVENT_LABELS = {
   bank_viewed: 'Bank details viewed', account_created: 'Account created by the college',
 };
 const when = istDateTime;
+const ADDRESS = ['address_line1', 'address_line2', 'city', 'state', 'pin', 'country'];
+const webAddress = value => /^https?:\/\//i.test(value) ? value : `https://${value}`;
+
+/* One labelled fact. Identifiers that get typed into other portals can be copied. */
+function Field({ label, value, copy, wide }) {
+  const [copied, setCopied] = useState(false);
+  const copyValue = () => navigator.clipboard?.writeText(value).then(() => setCopied(true), () => {});
+  return <div className={`sr-field${wide ? ' wide' : ''}`}>
+    <dt>{label}</dt>
+    <dd className={value ? undefined : 'empty'}>{value || 'Not provided'}
+      {copy && value && <Button type="text" size="small" aria-label={copied ? `${label} copied` : `Copy ${label}`}
+        icon={copied ? <Check size={14}/> : <Copy size={14}/>} onClick={copyValue}/>}
+    </dd>
+  </div>;
+}
 
 export default function SupplierRecord({ supplierId, inventories = [] }) {
   const navigate = useNavigate(), location = useLocation();
@@ -33,6 +48,7 @@ export default function SupplierRecord({ supplierId, inventories = [] }) {
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState(null); // 'edit' | 'seller' | 'inventories' | 'return' | 'deactivate'
   const [bank, setBank] = useState(null);
+  const [allHistory, setAllHistory] = useState(false);
 
   const load = useCallback(async () => {
     try { setSupplier((await api.get(`/procurement/suppliers/${supplierId}`)).data.data); setProblem(''); }
@@ -65,6 +81,15 @@ export default function SupplierRecord({ supplierId, inventories = [] }) {
     pending_profile: supplier.legacy ? 'An older record. Create its profile to start.' : 'Waiting for the supplier to complete its profile.',
     needs_changes: 'Returned. Waiting for the supplier to correct its details.',
   }[supplier.status];
+  const { fields } = supplier;
+  const done = supplier.checklist.length - blockers.length;
+  const showChecks = blockers.length > 0 || supplier.status !== 'active';
+  const contacts = [
+    { label: 'Contact person', Icon: UserRound, value: fields.owner_name },
+    { label: 'Mobile number', Icon: Phone, value: fields.contact_phone, href: `tel:${fields.contact_phone}` },
+    { label: 'Email', Icon: Mail, value: supplier.contact_email, href: `mailto:${supplier.contact_email}` },
+    { label: 'Website', Icon: Globe, value: fields.website, href: fields.website && webAddress(fields.website), external: true },
+  ];
   const actions = <div className="supplier-actions">
     {supplier.legacy && <Button type="primary" loading={busy} onClick={() => run(() => api.post('/procurement/suppliers', { supplier_id: supplier.supplier_id }))}>Create profile</Button>}
     {canActivate && <Button type="primary" loading={busy} disabled={blockers.length > 0}
@@ -78,63 +103,98 @@ export default function SupplierRecord({ supplierId, inventories = [] }) {
     {problem && <Alert persistent type="error" showIcon title={problem}/>}
     {supplier.review_note && supplier.status !== 'active' && <Alert persistent type="warning" showIcon title={supplier.review_note}/>}
 
-    <section className="supplier-standing" aria-label="Supplier status">
-      <StatusBadge dot tone={state.tone}>{state.label}</StatusBadge><p>{standing}</p>{actions}
+    <section className="sr-summary" aria-label="Supplier status">
+      <div className="sr-standing">
+        <StatusBadge dot tone={state.tone}>{state.label}</StatusBadge>
+        <p>{standing}</p>
+        {actions}
+      </div>
+      {showChecks && supplier.checklist.length > 0 && <div className="sr-checks">
+        <strong>{done} of {supplier.checklist.length} checks done</strong>
+        <ul id="supplier-activation-blockers" aria-label="Before this supplier can quote">
+          {supplier.checklist.map(item => <li key={item.key} className={item.ok ? 'ok' : 'todo'}>
+            {item.ok ? <Check size={14} aria-label="Done"/> : <Circle size={14} aria-label="Not done"/>}{item.label}
+          </li>)}
+        </ul>
+      </div>}
+      <dl className="sr-contact">
+        {contacts.map(({ label, Icon, value, href, external }) => <div key={label}>
+          <Icon size={18} aria-hidden="true"/>
+          <dt>{label}</dt>
+          <dd>{!value ? '—' : href ? <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{value}</a> : value}</dd>
+        </div>)}
+      </dl>
     </section>
-    {blockers.length > 0 && <Panel title="Before this supplier can quote">
-      <ul id="supplier-activation-blockers" className="supplier-checklist">
-        {supplier.checklist.map(item => <li key={item.key} className={item.ok ? 'ok' : 'todo'}>
-          {item.ok ? <Check size={16} aria-label="Done"/> : <Circle size={16} aria-label="Not done"/>}{item.label}
-        </li>)}
-      </ul>
-    </Panel>}
 
-    <div className="supplier-columns">
-      <div className="proc-stack">
-        <Panel title="Business details" extra={<Button onClick={() => setPanel('edit')}>Edit</Button>}>
-          <div className="supplier-facts">
-            {[['Business', [{ label: 'Business name', value: supplier.fields.legal_name || supplier.name }, { label: 'Contact person', value: supplier.fields.owner_name },
-                { label: 'Mobile number', value: supplier.fields.contact_phone }, { label: 'Email', value: supplier.contact_email }, { label: 'Website', value: supplier.fields.website }]],
-              ['Address', [{ label: 'Address', value: ['address_line1', 'address_line2', 'city', 'state', 'pin', 'country'].map(name => supplier.fields[name]).filter(Boolean).join(', ') }]],
-              ['Tax and registration', [{ label: 'GST number', value: supplier.fields.gst }, { label: 'PAN', value: supplier.fields.pan },
-                { label: 'Registration number', value: supplier.fields.registration_no }, { label: 'Trade or FSSAI licence', value: supplier.fields.license_no }]],
-              ['Delivery and terms', [{ label: 'Delivery area', value: supplier.fields.delivery_area }, { label: 'Delivery time', value: supplier.fields.delivery_time },
-                { label: 'Minimum order', value: supplier.fields.minimum_order ? currency(supplier.fields.minimum_order) : null }, { label: 'Payment terms', value: supplier.fields.payment_terms }]],
-            ].map(([title, items]) => <section key={title}><h3>{title}</h3><FactList items={items.map(item => ({ ...item, value: item.value || '—' }))}/></section>)}
-          </div>
-        </Panel>
-        <Panel title="Seller record" extra={!supplier.seller && !supplier.legacy && <Button onClick={() => setPanel('seller')}>Link seller</Button>}>
-          {supplier.seller ? <FactList items={[{ label: 'Seller', value: supplier.seller.name }, { label: 'Address', value: supplier.seller.address },
-            { label: 'Phone', value: supplier.seller.contact_number }]}/> : <EmptyState title="Not linked yet" reason="Purchases and stock use this record, so link it before activating."/>}
-        </Panel>
-      </div>
-      <div className="proc-stack">
-        <Panel title="Inventories" count={supplier.inventories.length} extra={supplier.seller && <Button onClick={() => setPanel('inventories')}>Assign</Button>}>
-          {supplier.inventories.length ? <ul className="supplier-list">{supplier.inventories.map(row => <li key={row.id}>{row.name}</li>)}</ul>
-            : <p className="proc-muted">None assigned. A supplier only sees requirements for the inventories assigned here.</p>}
-        </Panel>
-        <Panel title="Accounts" count={supplier.accounts.length} extra={!supplier.accounts.length && !supplier.legacy && <Button onClick={() => setPanel('account')}>Create account</Button>}>
-          {supplier.accounts.length ? <ul className="supplier-list">{supplier.accounts.map(row => <li key={row.user_id}><FactList items={[{ label: 'Username', value: row.username || row.name }, { label: 'Email', value: row.email }]}/></li>)}</ul>
-            : <p className="proc-muted">No account yet. Create one so the supplier can sign in and complete its profile.</p>}
-        </Panel>
-        <Panel title="Bank details">
-          {!supplier.bank.account_masked ? <p className="proc-muted">Not provided.</p> : <div className="proc-panel-body">
-            <FactList items={bank ? [{ label: 'Bank', value: supplier.bank.bank_name }, { label: 'Holder', value: bank.holder }, { label: 'Account number', value: bank.account_number }, { label: 'IFSC', value: bank.ifsc }, { label: 'UPI', value: bank.upi }]
-              : [{ label: 'Bank', value: supplier.bank.bank_name }, { label: 'Account number', value: supplier.bank.account_masked }]}/>
-            {!bank && <div><Button loading={busy} onClick={() => run(async () => setBank((await api.get(`/procurement/suppliers/${supplierId}/bank`)).data.data))}>View full details</Button></div>}
-            <small className="proc-muted">Viewing is recorded in the history.</small>
-          </div>}
-        </Panel>
-      </div>
+    <div className="sr-columns">
+      <Panel title="Business details" extra={<Button onClick={() => setPanel('edit')}>Edit</Button>}>
+        <div className="sr-ledger">
+          <section>
+            <h3>Tax and registration</h3>
+            <dl>
+              {fields.legal_name && fields.legal_name !== supplier.name && <Field label="Business name" value={fields.legal_name} wide/>}
+              <Field label="GST number" value={fields.gst} copy/>
+              <Field label="PAN" value={fields.pan} copy/>
+              <Field label="Registration number" value={fields.registration_no} copy/>
+              <Field label="Trade or FSSAI licence" value={fields.license_no} copy/>
+            </dl>
+          </section>
+          <section>
+            <h3>Address</h3>
+            <dl><Field label="Registered address" value={ADDRESS.map(name => fields[name]).filter(Boolean).join(', ')} wide/></dl>
+          </section>
+          <section>
+            <h3>Delivery and terms</h3>
+            <dl>
+              <Field label="Delivery area" value={fields.delivery_area}/>
+              <Field label="Delivery time" value={fields.delivery_time}/>
+              <Field label="Minimum order" value={fields.minimum_order ? currency(fields.minimum_order) : null}/>
+              <Field label="Payment terms" value={fields.payment_terms}/>
+            </dl>
+          </section>
+        </div>
+      </Panel>
+
+      <Panel title="Supply setup">
+        <div className="sr-rail">
+          <section>
+            <header><h3>Seller record</h3>{!supplier.seller && !supplier.legacy && <Button onClick={() => setPanel('seller')}>Link seller</Button>}</header>
+            {supplier.seller ? <p><strong>{supplier.seller.name}</strong>{[supplier.seller.address, supplier.seller.contact_number].filter(Boolean).join(' · ')}</p>
+              : <p>Not linked yet. Purchases and stock use this record, so link it before activating.</p>}
+          </section>
+          <section>
+            <header><h3>Inventories ({names})</h3>{supplier.seller && <Button onClick={() => setPanel('inventories')}>Assign</Button>}</header>
+            {names ? <ul>{supplier.inventories.map(row => <li key={row.id}><strong>{row.name}</strong></li>)}</ul>
+              : <p>None assigned. A supplier only sees requirements for the inventories assigned here.</p>}
+          </section>
+          <section>
+            <header><h3>Accounts ({supplier.accounts.length})</h3>{!supplier.accounts.length && !supplier.legacy && <Button onClick={() => setPanel('account')}>Create account</Button>}</header>
+            {supplier.accounts.length ? <ul>{supplier.accounts.map(row => <li key={row.user_id}><strong>{row.username || row.name}</strong>{row.email}</li>)}</ul>
+              : <p>No account yet. Create one so the supplier can sign in and complete its profile.</p>}
+          </section>
+          <section>
+            <header><h3>Bank details</h3>{supplier.bank.account_masked && !bank && <Button loading={busy}
+              onClick={() => run(async () => setBank((await api.get(`/procurement/suppliers/${supplierId}/bank`)).data.data))}>View full details</Button>}</header>
+            {!supplier.bank.account_masked ? <p>Not provided.</p> : <>
+              {bank ? <FactList items={[{ label: 'Bank', value: supplier.bank.bank_name }, { label: 'Holder', value: bank.holder }, { label: 'Account number', value: bank.account_number }, { label: 'IFSC', value: bank.ifsc }, { label: 'UPI', value: bank.upi }]}/>
+                : <p><strong>{supplier.bank.account_masked}</strong>{supplier.bank.bank_name}</p>}
+              <small>Viewing is recorded in the history.</small>
+            </>}
+          </section>
+        </div>
+      </Panel>
     </div>
 
     <Panel title="History" empty={supplier.events.length ? undefined : { title: 'No history yet' }}>
-      <ul className="supplier-history">{supplier.events.map(event => <li key={event.id}>
-        <time dateTime={event.at}>{when(event.at)}</time><span>{EVENT_LABELS[event.action] || event.action}{event.actor ? ` by ${event.actor}` : ''}{event.detail?.reason ? `: ${event.detail.reason}` : ''}</span>
-      </li>)}</ul>
+      <ol className="sr-history">{(allHistory ? supplier.events : supplier.events.slice(0, 5)).map(event => <li key={event.id}>
+        <span>{EVENT_LABELS[event.action] || event.action}{event.actor ? ` by ${event.actor}` : ''}{event.detail?.reason ? `: ${event.detail.reason}` : ''}</span>
+        <time dateTime={event.at}>{when(event.at)}</time>
+      </li>)}</ol>
+      {supplier.events.length > 5 && <Button type="link" aria-expanded={allHistory} onClick={() => setAllHistory(value => !value)}>
+        {allHistory ? 'Show recent only' : `Show all ${supplier.events.length}`}</Button>}
     </Panel>
 
-    <section className="supplier-danger" aria-label="Remove access">
+    <section className="sr-danger" aria-label="Remove access">
       {supplier.status === 'active' && <div className="proc-danger-row"><p><strong>Deactivate this supplier.</strong> It loses access straight away. Orders and history stay.</p><Button danger onClick={() => setPanel('deactivate')}>Deactivate</Button></div>}
       <div className="proc-danger-row"><p><strong>Remove this supplier.</strong> Only possible while it has no orders, bills or accounts.</p><Button danger type="text" onClick={remove}>Remove supplier</Button></div>
     </section>

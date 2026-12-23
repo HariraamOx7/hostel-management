@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Input, Modal, Space, Table, Tag, Select, Button, Checkbox } from 'antd';
+import { Input, Modal, Space, Tag, Select, Button, Checkbox } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import Alert from '../common/WorkspaceAlert';
 import { adminAPI } from '../../services/api';
+import RegisterTable from '../common/table/RegisterTable';
 
 export default function BatchAllocationReview({ open, onClose, onApplied }) {
   const [preview, setPreview] = useState({ rows: [], token: '' });
@@ -39,7 +40,7 @@ export default function BatchAllocationReview({ open, onClose, onApplied }) {
       <Button disabled={saving || !selected.length} onClick={() => setSelected([])}>Clear selection</Button>
       <span>{selectedCount} of {eligibleIds.length} eligible students selected across all pages ({data.length} matching students).</span>
     </Space>
-    <Table rowKey="student_id" loading={loading} dataSource={data} scroll={{ x: 1100, y: 420 }} pagination={{
+    <RegisterTable rowKey="student_id" loading={loading} dataSource={data} scroll={{ x: 1100, y: 420 }} pagination={{
       current: currentPage, pageSize, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100],
       onChange: (page, size) => { setCurrentPage(size === pageSize ? page : 1); setPageSize(size); },
       showTotal: total => `${total} matching students`

@@ -53,7 +53,7 @@ it('bulk marks only the rooms visible after admin filters are applied', async ()
   fireEvent.click(availability.getByRole('radio', { name: 'Available' }));
   expect(screen.queryByRole('cell', { name: 'A-102' })).not.toBeInTheDocument();
   expect(screen.queryByRole('cell', { name: 'A-103' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Select Filtered Rooms' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select filtered rooms' }));
   fireEvent.click(screen.getByRole('button', { name: 'Mark as staff rooms' }));
   await waitFor(() => expect(adminAPI.setRoomCategories).toHaveBeenCalledExactlyOnceWith({ room_ids: [4], room_category: 'staff' }));
 }, 120000);
@@ -83,11 +83,14 @@ it('keeps room type editing and protects occupied rooms in the filtered director
   await waitFor(() => expect(adminAPI.updateRoomType).toHaveBeenCalledWith(7, expect.objectContaining({ name: 'Twin', hostel_id: 3 })), { timeout: 5000 });
 
   fireEvent.click(screen.getByRole('tab', { name: 'Rooms' }));
-  expect(await screen.findByRole('button', { name: 'Delete room A-102' })).toBeDisabled();
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions for room A-102' }));
+  expect(await screen.findByRole('menuitem', { name: /Delete room/ })).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for room A-102' }));
   const search = screen.getByRole('textbox', { name: 'Search room number' });
   fireEvent.change(search, { target: { value: '101' } });
   expect(screen.queryByRole('cell', { name: 'A-102' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete room A-101' }));
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for room A-101' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete room' }));
   expect(confirmation).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete room A-101?' }));
   expect(adminAPI.deleteBulkRooms).not.toHaveBeenCalled();
 

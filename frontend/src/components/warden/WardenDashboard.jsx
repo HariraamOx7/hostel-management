@@ -26,6 +26,7 @@ import {
 import api, { wardenAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import StudentNameLink from './StudentNameLink';
+import RegisterTable from '../common/table/RegisterTable';
 
 ChartJS.register(
   CategoryScale, LinearScale, BarElement, ChartTitle,
@@ -510,13 +511,13 @@ const WardenDashboard = () => {
                   {
                     key: 'allocation-conflicts',
                     label: `Allocation Conflicts (${erpSync.allocationConflicts?.length || 0})`,
-                    children: <Table dataSource={erpSync.allocationConflicts || []} rowKey="id" pagination={{ pageSize: 5 }} columns={[{ title: 'Roll Number', dataIndex: 'roll_number' }, { title: 'Student', dataIndex: 'name' }, { title: 'Needs Attention', dataIndex: 'reason' }]} />
+                    children: <RegisterTable dataSource={erpSync.allocationConflicts || []} rowKey="id" pagination={{ pageSize: 5 }} columns={[{ title: 'Roll Number', dataIndex: 'roll_number' }, { title: 'Student', dataIndex: 'name' }, { title: 'Needs Attention', dataIndex: 'reason' }]} />
                   },
                   {
                     key: 'new',
                     label: `New Hostellers (${erpSync.newCount})`,
                     children: (
-                      <Table
+                      <RegisterTable
                         columns={newStudentsColumns}
                         dataSource={erpSync.newStudents || []}
                         rowKey="id"
@@ -530,7 +531,7 @@ const WardenDashboard = () => {
                     key: 'updated',
                     label: `Modified Records (${erpSync.updatedCount})`,
                     children: (
-                      <Table
+                      <RegisterTable
                         columns={updatedStudentsColumns}
                         dataSource={erpSync.updatedStudents || []}
                         rowKey="id"

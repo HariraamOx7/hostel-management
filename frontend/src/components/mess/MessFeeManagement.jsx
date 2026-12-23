@@ -6,13 +6,16 @@ import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import { useScopeDraft, useScopeForm, useWorkspaceScope } from '../common/WorkspaceScope';
 import { PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Descriptions, Drawer, Tag, Card, Table, Space, Typography, Row, Col, Form, Select, InputNumber, Input, Divider, ConfigProvider, Skeleton, Badge, Tooltip } from 'antd';
+import { Tag, Card, Space, Typography, Row, Col, Form, Select, InputNumber, Input, Divider, ConfigProvider, Skeleton, Badge, Tooltip } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import InfoNotice from '../common/InfoNotice';
 import { Plus, Mail, Search } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import moment from 'moment';
 import { initialBillingDate } from '../../utils/billingDate';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
+import BillStatement from './BillStatement';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -46,7 +49,6 @@ const MessFeeManagement = () => {
   const scope = useWorkspaceScope();
   const request = useRef(0);
   const [error, setError] = useState('');
-  const [selectedBill, setSelectedBill] = useState(null);
   const [finalized, setFinalized] = useState(false);
   const [ratesLocked, setRatesLocked] = useState(false);
   const [issuedCount, setIssuedCount] = useState(0);
@@ -92,7 +94,6 @@ const MessFeeManagement = () => {
     const sequence = ++request.current;
     setLoading(true);
     setError('');
-    setSelectedBill(null);
     try {
       const month = selectedDate.format('M');
       const year = selectedDate.format('YYYY');
@@ -213,10 +214,10 @@ const MessFeeManagement = () => {
     } finally { setManualSaving(false); }
   };
 
+  const billContext = bill => [bill.hostel_name || scope?.name, selectedDate.format('MMMM YYYY'), bill.regNo].filter(Boolean).join(' · ');
+  const statement = bill => <BillStatement bill={bill} workbook={workbookStatement} money={money} />;
+
   const columns = [
-    { title: 'Breakdown', key: 'breakdown', width: 120, render: (_, row) => (
-      <Button onClick={() => setSelectedBill(row)} aria-label={`View bill for ${studentName(row)}`}>View</Button>
-    ) },
     { title: 'S.No.', key: 'sno', render: (_, __, i) => (currentPage - 1) * pageSize + i + 1, width: 70, fixed: 'left' },
     { 
       title: 'Student Name', 
@@ -324,11 +325,12 @@ const MessFeeManagement = () => {
           </WorkspaceToolbar>
           <div className="px-3 pb-2.5">
             <InfoNotice size="inline" closeLabel="Dismiss note">
-              {workbookStatement ? 'Amounts and rounding come from the September mess bill workbook.' : historicalImport ? 'Recorded amounts and rounding are preserved. Legacy breakdowns are not reconstructed.' : 'Review a student’s bill to see the recorded amounts and rounding.'}
+              {workbookStatement ? 'Amounts and rounding come from the September mess bill workbook.' : historicalImport ? 'Recorded amounts and rounding are preserved. Legacy breakdowns are not reconstructed.' : 'Open a student’s row to see the recorded amounts and rounding.'}
             </InfoNotice>
           </div>
           {loading ? <FeeSkeleton /> : !error && (
-            <Table
+            <RegisterTable
+              detail={bill => <ExpandDetail title={studentName(bill)} meta={[{ label: 'Bill', value: billContext(bill) }]}>{statement(bill)}</ExpandDetail>}
               columns={columns.map(column => ({ ...column,
                 onHeaderCell: () => ({ style: { whiteSpace: 'normal', overflowWrap: 'break-word' } }),
                 ...(column.dataIndex ? { sorter: (a, b) => {
@@ -350,7 +352,7 @@ const MessFeeManagement = () => {
               locale={{ emptyText: searchText.trim() ? 'No students match your search' : 'No students available for this month' }}
               rowKey="studentId" 
               tableLayout="fixed"
-              scroll={{ x: columns.reduce((total, column) => total + column.width, 0) }}
+              scroll={{ x: columns.reduce((total, column) => total + column.width, 56) }}
               pagination={{ 
                 current: currentPage, pageSize: pageSize,
                 onChange: (p, s) => { setCurrentPage(p); setPageSize(s); },
@@ -361,34 +363,6 @@ const MessFeeManagement = () => {
           )}
         </div>
 
-        <Drawer title={selectedBill && studentName(selectedBill)} open={Boolean(selectedBill)} onClose={() => setSelectedBill(null)}>
-          {selectedBill && <>
-            <Typography.Paragraph>{[selectedBill.hostel_name || scope?.name, selectedDate.format('MMMM YYYY'), selectedBill.regNo].filter(Boolean).join(' · ')}</Typography.Paragraph>
-            {selectedBill.breakdownUnavailable ? (
-              <Alert persistent type="info" showIcon title="The recorded bill contains the payable total." />
-            ) : (
-              <Descriptions column={1} items={[
-                ['Eligible days before reductions', selectedBill.baseDays ?? 'Unavailable'],
-                ['Approved reduction days', selectedBill.approvedReductionDays ?? 'Unavailable'],
-                ['Billable days', selectedBill.messDays ?? 'Unavailable'],
-                ...(workbookStatement ? [
-                  ['Daily mess rate (includes water)', money(selectedBill.dailyRate)],
-                  ['Mess charge', money(selectedBill.messAmount)],
-                ] : [
-                  ['Daily food rate', money(selectedBill.dailyRate)],
-                  ['Food charge', money(selectedBill.messAmount)],
-                  ['Water charge', money(selectedBill.waterCharges)],
-                ]),
-                ['Other charges', selectedBill.additionalAmount == null || selectedBill.waterCharges == null ? 'Unavailable' : money(Number(selectedBill.additionalAmount) - Number(selectedBill.waterCharges))],
-                ['Bed charge', money(selectedBill.bedCharges)],
-                ['Newspaper charge', money(selectedBill.hinduIndianExpress)],
-                ['Before rounding', money(selectedBill.total)],
-                ['Rounding adjustment', money(selectedBill.roundingUp)],
-              ].map(([label, children]) => ({ key: label, label, children }))} />
-            )}
-            <Typography.Title level={5}>Payable amount · {money(selectedBill.finalAmount)}</Typography.Title>
-          </>}
-        </Drawer>
 
         {/* Manual Fee Modal */}
         <Modal permissionAction="create" 

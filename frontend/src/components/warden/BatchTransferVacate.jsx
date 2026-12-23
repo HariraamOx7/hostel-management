@@ -7,7 +7,6 @@ import {
   Modal,
   Select,
   Space,
-  Table,
   Tabs,
   Tag,
   Typography} from 'antd';
@@ -27,6 +26,7 @@ import {
   FILL_STRATEGY_OPTIONS,
   RULE_ENFORCEMENT_OPTIONS,
 } from '../../../../shared/roomAllocationRules';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 
@@ -426,7 +426,7 @@ const BatchTransferVacate = () => {
           ['Total remaining dues', `₹${Number(preview.summary.totalRemainingDues).toLocaleString('en-IN')}`],
         ]} />
       )}
-      <Table
+      <RegisterTable
         rowKey="student_id"
         size="small"
         scroll={{ x: 580 }}
@@ -700,7 +700,7 @@ const BatchTransferVacate = () => {
                   </Button>
                 </div>
               </WorkspaceToolbar>
-              <Table
+              <RegisterTable
                 size="small"
                 scroll={{ x: 680 }}
                 loading={loading}

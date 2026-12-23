@@ -15,7 +15,7 @@ import Input from '../../components/common/Input';
 import Touchable from '../../components/common/Touchable';
 import { Text } from '../../components/common/ReferenceDesign';
 import colors from '../../theme/colors';
-import { Badge, heading, label, rowLayout, spacing, tripTime, tripDuration, DurationMarker, TravelTimes } from './ExitUI';
+import { Badge, heading, label, rowLayout, spacing, tripTime, tripDuration, TravelTimes } from './ExitUI';
 
 export const styles = StyleSheet.create({
   section: { gap:16, padding:16 },
@@ -91,7 +91,7 @@ export function RequestCard({row,onPress,review=false}) {
       <View style={card.title}>
         <View style={card.icon}><MapPin size={20} color={colors.primary}/></View>
         <View style={{flex:1,minWidth:0,gap:2}}>
-          <Text numberOfLines={1} style={card.destination}>{capital(row.trip.destination)||'Trip'}</Text>
+          <Text numberOfLines={1} style={card.destination}>{capital(row.trip.destination)||'Exit'}</Text>
           <Text numberOfLines={1} style={card.subtitle}>{subtitle}</Text>
         </View>
         <Badge compact domain="exit" status={row.status}/>
@@ -112,12 +112,12 @@ const notes={
   student:{
     'Overdue':'Your expected return time has passed. Check in at the hostel as soon as you arrive.',
     'Correction required':'An approver asked for a correction. See Applications below.',
-    'Checkout expired':'This trip was not checked out in time. Submit a new request if you still need to leave.',
+    'Checkout expired':'This exit was not checked out in time. Submit a new request if you still need to leave.',
   },
   staff:{
     'Overdue':'The expected return time has passed and the student has not checked in.',
     'Correction required':'Waiting for the student to upload a corrected document.',
-    'Checkout expired':'The student did not check out in time, so this trip has closed.',
+    'Checkout expired':'The student did not check out in time, so this exit has closed.',
   },
 };
 const initials=name=>String(name||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join('').toUpperCase()||'?';
@@ -255,19 +255,19 @@ export function RequestList({info,navigation}) {
     </View>
     {!info.ready&&<Text style={styles.warning}>{info.message||'New requests are unavailable for this hostel.'}</Text>}
     {showFilter&&<Segments scrollable value={active} onChange={setFilter} items={[['All','All'],...statuses.map(value=>[value,value])]}/>}
-    {!!info.draft&&active==='All'&&<Touchable accessibilityRole="button" accessibilityLabel={'Continue draft to '+(info.draft.destination||'an unfinished trip')}
+    {!!info.draft&&active==='All'&&<Touchable accessibilityRole="button" accessibilityLabel={'Continue draft to '+(info.draft.destination||'an unfinished exit')}
       onPress={()=>navigation.navigate('ExitApply')} style={card.draft}>
       <View style={[card.icon,{backgroundColor:colors.card}]}><Route size={20} color={colors.primary}/></View>
       <View style={{flex:1,minWidth:0,gap:2}}>
         <Text style={card.caption}>DRAFT · NOT SUBMITTED</Text>
-        <Text numberOfLines={1} style={card.time}>{capital(info.draft.destination)||'Trip details incomplete'}</Text>
+        <Text numberOfLines={1} style={card.time}>{capital(info.draft.destination)||'Exit details incomplete'}</Text>
       </View>
       <Text style={card.link}>Continue</Text><ChevronRight size={17} color={colors.primary}/>
     </Touchable>}
     {rows.map(row=><RequestCard key={row.id} row={row} onPress={()=>navigation.navigate('ExitStudentDetail',{id:row.id})}/>)}
     {!info.draft&&!rows.length&&<Card style={[styles.center,{paddingVertical:32}]}>
-      <Route size={32} color={colors.primary}/><Text style={heading}>No trips submitted yet</Text>
-      <Text style={[styles.muted,{textAlign:'center'}]}>Your trip dates, approval progress and return status will appear here.</Text>
+      <Route size={32} color={colors.primary}/><Text style={heading}>No exits submitted yet</Text>
+      <Text style={[styles.muted,{textAlign:'center'}]}>Your exit dates, approval progress and return status will appear here.</Text>
     </Card>}
   </>;
 }
@@ -275,7 +275,7 @@ export function RequestList({info,navigation}) {
 export function Progress({step}) {
   return <View style={spacing}>
     <View style={styles.between}>
-      <Text style={heading}>{['Trip details','Review and submit'][step]}</Text>
+      <Text style={heading}>{['Exit details','Review and submit'][step]}</Text>
       <Text style={styles.link}>Step {step+1} of 2</Text>
     </View>
     <View style={rowLayout}>{[0,1].map(i=><View key={i} style={{flex:1,height:5,borderRadius:3,backgroundColor:i<=step?colors.primary:colors.border}}/>)}</View>
@@ -329,45 +329,137 @@ function DateField({title,value,initial='',onChange,busy,required,sameDay=false}
   </View>;
 }
 
-export function TripFields({trip,update,busy,purposes,validate,guide}) {
+const passTime=value=>{
+  const date=new Date(value.replace(' ','T')+'+05:30');
+  if(!value||!Number.isFinite(date.getTime()))return null;
+  const format=options=>date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',...options});
+  return [format({hour:'numeric',minute:'2-digit',hour12:true}),format({weekday:'short',day:'numeric',month:'short'})];
+};
+
+// The trip drawn as a boarding pass: a navy live preview while filling, a white summary at review.
+export function TripPass({trip,light=false,onEdit,children}) {
+  const strong={color:light?colors.text:colors.card};
+  const soft={color:light?colors.mutedText:colors.highlightDescription};
   const duration=tripDuration({depart:trip.depart.replace(' ','T'),returnAt:trip.returnAt.replace(' ','T')});
+  const dash={flex:1,minWidth:8,borderTopWidth:2,borderStyle:'dashed',borderColor:light?colors.borderStrong:colors.dutyOnDark};
+  return <Card style={[pass.card,!light&&pass.dark]}>
+    <View style={pass.head}>
+      <View style={{flex:1,minWidth:0,gap:2}}>
+        {!light&&<Text style={[pass.caption,soft]}>Your exit pass</Text>}
+        <Text accessibilityRole="header" style={[pass.place,strong]}>{capital(trip.destination)||'Where to?'}</Text>
+        {!!trip.purpose&&<Text style={[pass.caption,soft]}>{trip.purpose}</Text>}
+      </View>
+      {!!onEdit&&<Touchable accessibilityRole="button" accessibilityLabel="Edit exit details" onPress={onEdit} style={pass.edit}>
+        <Text style={card.link}>Edit</Text>
+      </Touchable>}
+    </View>
+    <View style={pass.times}>
+      {[['Leave',trip.depart],['Return',trip.returnAt]].map(([name,value],index)=>{
+        const [time,date]=passTime(value)||['--:--','Not set'];
+        return <React.Fragment key={name}>
+          {index===1&&<View style={pass.path}>
+            <View style={dash}/>
+            {duration!=='—'&&<Text style={pass.duration}>{duration}</Text>}
+            <View style={dash}/>
+          </View>}
+          <View accessible accessibilityLabel={name+' '+time+' '+date} style={{alignItems:index?'flex-end':'flex-start'}}>
+            <Text style={[pass.time,strong]}>{time}</Text>
+            <Text style={[pass.caption,soft]}>{date}</Text>
+          </View>
+        </React.Fragment>;
+      })}
+    </View>
+    {children}
+  </Card>;
+}
+
+// Approvers in the order each application reaches them, merged across applications.
+export function approvalPath(applications) {
+  const path=new Map();
+  for(const item of applications){
+    if(!item.approvers||/^(No |Follows )/.test(item.approvers))continue;
+    item.approvers.split('→').forEach((stage,index)=>stage.split('+').map(name=>name.trim()).filter(Boolean).forEach(name=>{
+      const entry=path.get(name)||{name,stage:0,items:[]};
+      entry.stage=Math.max(entry.stage,index);entry.items.push(item.name);path.set(name,entry);
+    }));
+  }
+  const rows=[...path.values()].sort((a,b)=>a.stage-b.stage);
+  const stages=[...new Set(rows.map(row=>row.stage))];
+  return rows.map(row=>({...row,step:stages.indexOf(row.stage)+1}));
+}
+
+export function ApprovalPath({applications}) {
+  const rows=approvalPath(applications);
+  if(!rows.length)return null;
+  return <Card style={styles.section}>
+    <Text accessibilityRole="header" style={sectionTitle}>Approval path</Text>
+    {rows.map(row=><View key={row.name} style={pass.step}>
+      <View style={pass.number}><Text style={card.link}>{row.step}</Text></View>
+      <View style={{flex:1,minWidth:0,gap:2}}>
+        <Text style={label}>{row.name}</Text>
+        <Text style={styles.muted}>{row.items.join(' · ')}</Text>
+      </View>
+    </View>)}
+  </Card>;
+}
+
+const typeIcons={checkout_only:DoorOpen,checkout_and_gate_pass:Route};
+export function TripFields({trip,update,busy,purposes,validate,guide}) {
+  const choosePurpose=value=>{if(value!==trip.purpose)update('purpose',value);};
+  const field=([key,title,hint,example])=>
+    <FormField key={key} label={title} hint={hint} error={validate&&!trip[key].trim()?title+" is required":""}>
+      <Input style={[styles.field,styles.input]} accessibilityLabel={title} accessibilityHint={hint} editable={!busy} placeholder={example}
+        keyboardType={key==='contact'?'phone-pad':'default'} multiline={key==='reason'}
+        value={trip[key]} onChangeText={value=>update(key,value)}/>
+    </FormField>;
   return <>
-    <Card style={styles.section}>
-      <Text style={heading}>Request type</Text>
+    <TripPass trip={trip}/>
+    <View style={pass.tiles}>
       {Object.entries(exitRequestTypes).map(([value,title])=>{
         const checked=trip.requestType===value;
-        return <Touchable key={value} accessibilityRole="radio" accessibilityState={{checked}} disabled={busy}
-          onPress={()=>{if(!checked)update('requestType',value);}} style={[styles.field,{flexDirection:'row',alignItems:'center',gap:12,padding:14,minHeight:54},checked&&{backgroundColor:colors.primarySoft,borderColor:colors.primary}]}>
-          <View style={{width:20,height:20,borderRadius:10,borderWidth:checked?2:1,borderColor:checked?colors.primary:colors.borderStrong,alignItems:'center',justifyContent:'center'}}>
-            {checked&&<View style={{width:10,height:10,borderRadius:5,backgroundColor:colors.primary}}/>}
-          </View>
-          <Text style={[label,{flex:1},checked&&{color:colors.primary}]}>{title}</Text>
+        const Icon=typeIcons[value]||Route;
+        return <Touchable key={value} accessibilityRole="radio" accessibilityState={{checked}} accessibilityLabel={title} disabled={busy}
+          onPress={()=>{if(!checked)update('requestType',value);}} style={[pass.tile,checked&&pass.tileOn]}>
+          <Icon size={22} color={checked?colors.primary:colors.mutedText}/>
+          <Text style={[label,checked&&{color:colors.primary}]}>{title}</Text>
         </Touchable>;
       })}
-    </Card>
+    </View>
+    <Text accessibilityRole="header" style={sectionTitle}>When</Text>
     <Card style={styles.section}>
-      <View style={rowLayout}><CalendarClock size={21} color={colors.primary}/><Text style={heading}>Travel schedule</Text></View>
-      <Text style={styles.muted}>India time (IST)</Text>
       <DateField required={validate} title="Departure time" sameDay busy={busy} value={trip.depart} onChange={value=>update('depart',value)}/>
-      {duration!=='—'&&<DurationMarker duration={duration}/>}
       <DateField required={validate} title="Expected return" busy={busy} value={trip.returnAt} initial={trip.depart} onChange={value=>update('returnAt',value)}/>
-      <View style={{gap:6}}><Text style={label}>Purpose</Text><InlineError message={validate&&!trip.purpose?"Select a purpose":""}/>
-        <Dropdown accessibilityLabel="Purpose" placeholder="Select purpose" value={trip.purpose} disabled={busy}
-          options={purposes.map(value=>[value,value])}
-          onChange={value=>{if(value!==trip.purpose)update('purpose',value);}}/>
-      </View>
+      <Text style={styles.muted}>India time (IST)</Text>
     </Card>
     <Card style={styles.section}>
-      <View style={rowLayout}><MapPin size={21} color={colors.primary}/><Text style={heading}>Visit details</Text></View>
+      <View style={{gap:8}}><Text style={label}>Purpose</Text><InlineError message={validate&&!trip.purpose?"Select a purpose":""}/>
+        <Dropdown accessibilityLabel="Purpose" placeholder="Select purpose" value={trip.purpose} disabled={busy}
+          options={purposes.map(value=>[value,value])} onChange={choosePurpose}/>
+      </View>
+      {field(['reason','Reason','Briefly explain why you need to leave. Approvers read this.','e.g. Family function at home'])}
+    </Card>
+    <Card style={styles.section}>
       {[['destination','Destination','The town or place you are visiting.','e.g. Madurai'],
-        ['contact','Contact number','A number the hostel can reach you on during the trip.','10-digit mobile number'],
-        ['reason','Reason','Briefly explain why you need to leave. Approvers read this.','e.g. Family function at home']].map(([key,title,hint,example])=>
-        <FormField key={key} label={title} hint={hint} error={validate&&!trip[key].trim()?title+" is required":""}>
-          <Input style={[styles.field,styles.input]} accessibilityLabel={title} accessibilityHint={hint} editable={!busy} placeholder={example}
-            keyboardType={key==='contact'?'phone-pad':'default'} multiline={key==='reason'}
-            value={trip[key]} onChangeText={value=>update(key,value)}/>
-        </FormField>)}
+        ['contact','Contact number','A number the hostel can reach you on while you are away.','10-digit mobile number']].map(field)}
     </Card>
     {guide}
   </>;
 }
+
+const pass=StyleSheet.create({
+  card:{padding:16,gap:14,borderRadius:16},
+  dark:{backgroundColor:colors.primaryDark,borderColor:colors.primaryDark},
+  head:{flexDirection:'row',alignItems:'flex-start',gap:12},
+  place:{fontSize:22,lineHeight:28,fontWeight:'700'},
+  caption:{fontSize:12,lineHeight:16,color:colors.mutedText},
+  edit:{minHeight:44,minWidth:56,alignItems:'center',justifyContent:'center',borderRadius:999,backgroundColor:colors.primarySoft},
+  times:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8},
+  time:{fontSize:20,lineHeight:26,fontWeight:'700'},
+  path:{flex:1,minWidth:56,flexDirection:'row',alignItems:'center',gap:4},
+  duration:{fontSize:11,fontWeight:'700',color:colors.primary,backgroundColor:colors.primarySoft,borderRadius:999,paddingHorizontal:8,paddingVertical:3,overflow:'hidden'},
+  step:{flexDirection:'row',alignItems:'center',gap:12},
+  number:{width:30,height:30,borderRadius:15,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center'},
+  tiles:{flexDirection:'row',gap:10},
+  tile:{flex:1,minHeight:96,gap:6,padding:14,borderRadius:14,borderWidth:2,borderColor:colors.border,backgroundColor:colors.card},
+  tileOn:{borderColor:colors.primary,backgroundColor:colors.primarySoft},
+});

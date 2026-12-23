@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Button, Card, Checkbox, Empty, Pagination, Progress, Select, Space, Table, Tabs, Tag, Typography, Descriptions, Skeleton,
+  Button, Card, Checkbox, Empty, Pagination, Progress, Select, Space, Tabs, Tag, Typography, Descriptions, Skeleton,
 } from 'antd';
 import Alert from './WorkspaceAlert';
 import { Bar, Doughnut } from 'react-chartjs-2';
@@ -11,8 +11,10 @@ import RoomCategoryBar from './RoomCategoryBar';
 import RoomOccupants from './RoomOccupants';
 import OccupancyDrillFilters, { emptyDrillFilters } from './OccupancyDrillFilters';
 import RoomOccupancyLists from './RoomOccupancyLists';
+import FloorMap from './FloorMap';
 import AssignResidentToRoomModal from './AssignResidentToRoomModal';
 import StudentNameLink from '../warden/StudentNameLink';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 
@@ -95,6 +97,7 @@ const RoomOccupancyAnalysis = ({
   assignment = null,
   onRoomsChanged = null,
   title = 'Room occupancy analysis',
+  defaultTab = null,
 }) => {
   const [availabilityRoom, setAvailabilityRoom] = useState(null);
   const [assignmentRoom, setAssignmentRoom] = useState(null);
@@ -447,12 +450,18 @@ const RoomOccupancyAnalysis = ({
   ];
 
   const tabItems = [
+    ...(defaultTab === 'map' && fetchRoomDetails ? [{
+      key: 'map',
+      label: 'Floor map',
+      children: <FloorMap fetchRoomDetails={fetchRoomDetails} hostelId={activeHostelFilter} revision={listRevision}
+        active={(activeTab ?? defaultTab) === 'map'} onSelect={setInspectedRoom} />,
+    }] : []),
     ...(showHostelBreakdown && byHostel.length > 0
       ? [{
           key: 'hostels',
           label: `By Hostel (${byHostel.length})`,
           children: (
-            <Table
+            <RegisterTable
               size="small"
               rowKey={(r) => String(r.hostelId)}
               dataSource={byHostel}
@@ -467,7 +476,7 @@ const RoomOccupancyAnalysis = ({
       key: 'types',
       label: `By Room Type (${scopedTypes.length})`,
       children: scopedTypes.length ? (
-        <Table
+        <RegisterTable
           size="small"
           rowKey={(r) => `${r.hostelId}-${r.roomTypeId}`}
           dataSource={scopedTypes}
@@ -483,7 +492,7 @@ const RoomOccupancyAnalysis = ({
       key: 'batches',
       label: `Student Allotment by Batch (${scopedBatches.length})`,
       children: scopedBatches.length ? (
-        <Table
+        <RegisterTable
           size="small"
           rowKey={(r) => `${r.hostelId}-${r.sessionId ?? 'none'}`}
           dataSource={scopedBatches}
@@ -505,6 +514,14 @@ const RoomOccupancyAnalysis = ({
         view={item.key} active={activeTab === item.key} revision={listRevision} />,
     })) : []),
   ];
+
+  const tabs = (analysis || fetchRoomDetails) && (
+        <Tabs
+          activeKey={activeTab ?? defaultTab ?? (showHostelBreakdown && byHostel.length > 0 ? 'hostels' : 'types')}
+          onChange={setActiveTab}
+          items={tabItems}
+        />
+  );
 
   return (
     <Card
@@ -576,6 +593,8 @@ const RoomOccupancyAnalysis = ({
           </button>
         ))}
       </div>
+
+      {defaultTab === 'map' && tabs}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
         <div className="lg:col-span-5 p-4 rounded-lg border border-slate-200 bg-white">
@@ -684,13 +703,7 @@ const RoomOccupancyAnalysis = ({
         </div>
       </div>
 
-      {(analysis || fetchRoomDetails) && (
-        <Tabs
-          activeKey={activeTab ?? (showHostelBreakdown && byHostel.length > 0 ? 'hostels' : 'types')}
-          onChange={setActiveTab}
-          items={tabItems}
-        />
-      )}
+      {defaultTab !== 'map' && tabs}
 
       <SidePanel className="occupancy-side-panel"
         title={
@@ -756,7 +769,7 @@ const RoomOccupancyAnalysis = ({
               </div>
             </article>)}
           {drillRooms.length > 10 && <Pagination current={drillPage} pageSize={10} total={drillRooms.length} onChange={setDrillPage} showSizeChanger={false} size="small"/>}
-        </div> : <Table
+        </div> : <RegisterTable
           rowSelection={setRoomCategories ? { selectedRowKeys: selectedRoomIds, onChange: setSelectedRoomIds } : undefined}
           size="small"
           loading={drillLoading}

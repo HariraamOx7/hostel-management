@@ -10,7 +10,7 @@
 .request-review .ant-drawer-body,
 .request-review .ant-drawer-footer { padding: 24px 28px; }
 
-.request-review .ant-drawer-header { margin: 0; border-bottom: 1px solid #e4eaf2; }
+.request-review .ant-drawer-header { flex: none; margin: 0; border-bottom: 1px solid #e4eaf2; }
 .request-review .ant-drawer-close { inset-block-start: 22px; inset-inline-end: 22px; }
 .request-review-heading { padding-inline-end: 32px; color: #17263c; font-size: 23px; font-weight: 650; line-height: 1.3; }
 .request-review-status { margin-top: 10px; }

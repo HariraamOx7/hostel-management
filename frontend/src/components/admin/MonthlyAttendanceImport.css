@@ -1,0 +1,7 @@
+/* A real sequence, so it is numbered. */
+.import-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-24); margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.import-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-8); counter-increment: step; }
+.import-steps h3 { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.import-steps h3::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--c-primary); border-radius: 50%; color: var(--c-primary); font-size: var(--text-base); }
+.import-steps p { margin: 0; color: var(--c-muted); }
+.import-choices { display: flex; flex-wrap: wrap; gap: var(--space-12); }

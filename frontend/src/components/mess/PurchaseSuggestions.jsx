@@ -2,7 +2,7 @@ import MonthSelector from '../common/MonthSelector';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import { exportWorkbook } from '../../utils/reportExport';
 import React, { useEffect, useState } from 'react';
-import { Table, Tag } from 'antd';
+import { Tag } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { PackageSearch } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -10,6 +10,7 @@ import * as XLSX from 'xlsx';
 import { messAPI } from '../../services/api';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { MessEmpty } from './MessPageDesign';
+import RegisterTable from '../common/table/RegisterTable';
 
 const formatQuantity = (value, unit) => `${Number(value).toFixed(2)}${unit ? ` ${unit}` : ''}`;
 
@@ -97,7 +98,7 @@ const PurchaseSuggestions = ({ onReceiveItem, receiveDisabled, onRequest }) => {
         </div>
       </WorkspaceToolbar>
       <div className="mess-order-table">
-        <Table rowKey="item_id" rowSelection={onRequest ? { selectedRowKeys: selected, onChange: setSelected } : undefined} columns={columns} dataSource={data} loading={loading} pagination={false} scroll={{ x: 600 }}
+        <RegisterTable rowKey="item_id" rowSelection={onRequest ? { selectedRowKeys: selected, onChange: setSelected } : undefined} columns={columns} dataSource={data} loading={loading} pagination={false} scroll={{ x: 600 }}
           locale={{ emptyText: <MessEmpty icon={PackageSearch} title="No purchase suggestions" description="There are no stock replenishment suggestions for this month." /> }} />
       </div>
     </section>

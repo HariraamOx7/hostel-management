@@ -8,7 +8,7 @@ import SupplierProfilePage from './SupplierProfilePage';
 import api from '../../../services/api';
 
 vi.mock('../../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
-vi.mock('../../../context/PermissionContext', () => ({ usePermissions: () => ({ can: () => true, refresh: vi.fn() }) }));
+vi.mock('../../../context/PermissionContext', async importOriginal => ({ ...await importOriginal(),  usePermissions: () => ({ can: () => true, refresh: vi.fn() }) }));
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });

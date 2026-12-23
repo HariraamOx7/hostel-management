@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Empty, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, Empty, Modal, Select, Space, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { ArrowUpRight } from 'lucide-react';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
@@ -10,6 +10,7 @@ import {
   RULE_ENFORCEMENT_OPTIONS,
 } from '../../../../shared/roomAllocationRules';
 import { compareRoomPositions, renderRoomRangeOption, roomRangeOption } from './roomRangeOptions';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 
@@ -220,7 +221,7 @@ const PromoteBatchPanel = ({ batchOptions, batchesLoading, onPromoted }) => {
           </div>
         )}
       </div>
-      <Table
+      <RegisterTable
         rowKey="student_id"
         size="small"
         scroll={{ x: 580 }}

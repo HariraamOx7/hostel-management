@@ -6,6 +6,7 @@ import { message } from '../common/workspaceFeedback';
 import { PlusOutlined, SyncOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { messAPI } from '../../services/api';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -157,12 +158,12 @@ const CreditTokenManager = () => {
               </Space>
             }
           >
-            <Table columns={entryColumns} dataSource={recentEntries} rowKey="id" loading={tableLoading} size="small" pagination={{ pageSize: 10 }} scroll={{ x: 800 }}/>
+            <RegisterTable columns={entryColumns} dataSource={recentEntries} rowKey="id" loading={tableLoading} size="small" pagination={{ pageSize: 10 }} scroll={{ x: 800 }}/>
           </Card>
         </Col>
         <Col xs={24} lg={8}>
           <Card title="Manage Concerns" extra={<Button onClick={() => openConcernModal()}>Add Concern</Button>}>
-              <Table columns={concernColumns} dataSource={concerns} rowKey="id" size="small" pagination={{ pageSize: 5 }}/>
+              <RegisterTable columns={concernColumns} dataSource={concerns} rowKey="id" size="small" pagination={{ pageSize: 5 }}/>
           </Card>
         </Col>
       </Row>

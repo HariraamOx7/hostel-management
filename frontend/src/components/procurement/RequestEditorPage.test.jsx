@@ -7,7 +7,7 @@ import api from '../../services/api';
 
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 const permissions = vi.hoisted(() => ({ can: () => true }));
-vi.mock('../../context/PermissionContext', () => ({ usePermissions: () => permissions }));
+vi.mock('../../context/PermissionContext', async importOriginal => ({ ...await importOriginal(),  usePermissions: () => permissions }));
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });

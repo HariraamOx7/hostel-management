@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, Modal, Select, Table, Tabs, Tag } from 'antd';
+import { Button, Input, Modal, Select, Tabs, Tag } from 'antd';
 import api from '../../services/api';
 import Alert from '../common/WorkspaceAlert';
 import { noticeCategories, noticeChannels, noticeFrequencies } from '../../../../shared/exitNoticePreferences.js';
 import './ApprovalPreview.css';
+import RegisterTable from '../common/table/RegisterTable';
 
 const url='/exit-notices';
 const emptyAudience={hostelIds:[],roles:[]};
@@ -135,7 +136,7 @@ export default function ExitNotices({ composer=false }) {
         </section>
         <Button htmlType="submit" type="primary" disabled={missing} loading={busy}>Preview notice</Button>
       </form>}
-      {tab==='sent'&&<Table rowKey="id" dataSource={sent} loading={busy} size="small" scroll={{x:660}} columns={[
+      {tab==='sent'&&<RegisterTable rowKey="id" dataSource={sent} loading={busy} size="small" scroll={{x:660}} columns={[
         {title:'Subject',dataIndex:'subject'},
         {title:'Sender',dataIndex:'sender_name'},
         {title:'Delivery time (IST)',dataIndex:'scheduled_at',render:showTime},

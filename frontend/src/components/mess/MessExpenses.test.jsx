@@ -105,7 +105,7 @@ afterEach(() => { cleanup(); message.destroy(); });
 afterAll(() => vi.unstubAllGlobals());
 const choose = async (label, option) => {
   if (label.startsWith('Filter by')) {
-    const summary = screen.getByText('Filters', { selector: 'summary' });
+    const summary = screen.getByText('Filters').closest('summary');
     if (!summary.parentElement.open) fireEvent.click(summary);
   }
   const control = screen.getByRole('combobox', { name: label });
@@ -142,7 +142,7 @@ it('filters the expense preview and print by the person who recorded it', async 
 it('sorts expense rows and combines search, category, hostel, and date filters with a matching total', async () => {
   const { container } = render(<MessExpenses />);
   await screen.findByText('Cylinder refill');
-  fireEvent.click(screen.getByText('Filters', { selector: 'summary' }));
+  fireEvent.click(screen.getByText('Filters').closest('summary'));
   expect(notesInOrder()[0]).toContain('Van fuel');
   fireEvent.click(screen.getByRole('columnheader', { name: /Amount/ }));
   expect(notesInOrder()[0]).toContain('Service charge');

@@ -200,21 +200,11 @@
 .mess-order-report { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 /* Purchases register */
-.mess-purchase-table .ant-table-thead > tr > th::before { display: none; }
-.mess-design .mess-purchase-table .ant-table-thead > tr > th { padding-block: 11px; background: #f8fafc; font-size: 12px; font-weight: 600; }
-.mess-design .mess-purchase-table .ant-table-tbody > tr.purchase-row > td { height: 64px; cursor: pointer; transition: background-color 120ms ease-out; border-bottom: 0.5px solid #edf2f7; }
-.mess-design .mess-purchase-table .ant-table-tbody > tr.purchase-row:hover > td { background: #eff6ff; }
-.mess-design .mess-purchase-table .ant-table-tbody > tr.purchase-row:has([aria-expanded="true"]) > td { background: #f4f7fb; border-bottom-color: transparent; }
-.purchase-filter-label { color: #475569; font-size: 12px; line-height: 18px; font-weight: 600; }
-.purchase-supplier { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.purchase-supplier strong { font-size: 14px; }
+.purchase-supplier { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .purchase-supplier small { color: var(--mess-muted); font-size: 12px; }
 .purchase-supplier .mess-order-reference { font-size: 12px; background: var(--mess-surface); }
 .purchase-items { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .purchase-more { padding: 1px 8px; border-radius: 9999px; background: #edf2f8; color: var(--mess-muted); font-size: 12px; white-space: nowrap; }
-.mess-order-toolbar .purchase-summary { margin: 0 0 0 auto; color: var(--mess-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.purchase-summary strong { color: var(--mess-ink); }
-.purchase-summary strong + strong { margin-left: 16px; }
 .mess-purchase-table .mess-order-report { padding: 5px 10px; border: 1px solid var(--mess-border); border-radius: 8px; background: var(--mess-surface); font-weight: 600; }
 .mess-purchase-table .mess-order-report:hover { border-color: #2563eb; }
 .mess-order-empty { display: grid; place-items: center; min-height: 116px; padding: 16px; border-radius: var(--ui-radius-compact); color: var(--mess-ink); background: var(--mess-subtle); font-weight: 600; }

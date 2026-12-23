@@ -1,0 +1,27 @@
+.procurement-setup { display: grid; gap: var(--space-24); }
+.procurement-setup p { margin: 0; color: var(--c-muted); }
+.setup-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); padding: var(--space-16); border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-canvas); cursor: pointer; }
+.setup-switch.is-on { background: var(--c-panel); border-color: var(--c-primary); }
+.setup-switch > span:first-child { display: grid; gap: var(--space-4); color: var(--c-muted); }
+.setup-switch strong { color: var(--c-text); font-size: var(--text-md); }
+.setup-progress { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-8); }
+.setup-progress h4 { margin: 0; color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.setup-progress div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-4); width: 100%; }
+.setup-progress i { height: 6px; border-radius: 3px; background: var(--c-border); }
+.setup-progress i.done { background: var(--c-success); }
+.procurement-setup ol { margin: 0; padding: 0; list-style: none; }
+.procurement-setup li { position: relative; display: flex; gap: var(--space-12); padding-bottom: var(--space-16); }
+/* The rail joins the steps into one sequence. */
+.procurement-setup li:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 30px; bottom: 2px; width: 2px; background: var(--c-border); }
+.procurement-setup li > div { display: grid; justify-items: start; gap: var(--space-4); padding-top: 3px; min-width: 0; }
+.setup-mark { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--c-border); border-radius: 50%; background: var(--c-surface); color: var(--c-muted); font-size: var(--text-base); font-weight: var(--weight-semibold); }
+.procurement-setup .is-done .setup-mark { border-color: var(--c-success); background: var(--c-success); color: var(--c-surface); }
+.procurement-setup .is-next .setup-mark { border-color: var(--c-primary); color: var(--c-primary); }
+.setup-label { color: var(--c-text); font-weight: var(--weight-medium); }
+.procurement-setup .is-next .setup-label { font-weight: var(--weight-semibold); }
+.procurement-setup .is-done .setup-label, .procurement-setup .is-locked .setup-label { color: var(--c-muted); font-weight: var(--weight-regular, 400); }
+.setup-action { display: inline-flex; align-items: center; gap: var(--space-4); margin-top: var(--space-4); min-height: 32px; font-weight: var(--weight-medium); }
+.procurement-setup .is-next .setup-action { padding: 0 var(--space-12); border-radius: var(--ui-radius-compact); background: var(--c-primary); color: var(--c-surface); }
+.procurement-setup .is-next .setup-action:hover { background: var(--c-primary-deep); }
+.setup-action:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.setup-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

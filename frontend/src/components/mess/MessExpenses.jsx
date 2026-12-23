@@ -3,10 +3,10 @@ import { MessPageHeader } from './MessPageDesign';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { PermissionButton as Button, PermissionPopconfirm as Popconfirm } from '../common/PermissionControls';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Col, Form, Input, InputNumber, List, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import { Col, Form, Input, InputNumber, List, Row, Select, Space, Tag, Typography } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
-import { ChevronDown, Download, Edit3, LayoutGrid, Plus, Printer, RefreshCw, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Download, Edit3, LayoutGrid, Plus, Printer, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react';
 import moment from 'moment';
 import { DatePicker } from '../common/MomentPickers';
 import { messAPI } from '../../services/api';
@@ -16,6 +16,8 @@ import { exportWorkbook, printTables } from '../../utils/reportExport';
 import { reportViewDescription } from '../../utils/reportView';
 import '../common/ReportPreview.css';
 import './MessExpenses.css';
+import FilterPanel from '../common/table/FilterPanel';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value) || 0);
@@ -199,11 +201,7 @@ export default function MessExpenses() {
           <Button permissionAction="export" icon={<Download size={15} />} disabled={loading || Boolean(loadError) || !visibleExpenses.length} onClick={exportExpenses}>Export</Button>
         </div>
       </div>
-      <details className="expense-filter-panel report-filter-panel"><summary>
-        <span className="report-filter-heading"><SlidersHorizontal size={15} aria-hidden="true" /></span>Filters
-        {activeFilterCount > 0 && <span className="report-active-count">{activeFilterCount} active</span>}
-        <ChevronDown size={16} className="report-filter-chevron" aria-hidden="true" />
-      </summary>
+      <FilterPanel title="Filters" className="expense-filter-panel" activeCount={activeFilterCount}>
       <div className="report-sort-controls">
         <div className="report-sort-field"><span>Sort by</span><Select aria-label="Sort expenses by" allowClear placeholder="Original order" value={sort.field}
           options={columns.filter(column => column.sorter).map(column => ({ value: column.key, label: column.title }))}
@@ -219,8 +217,8 @@ export default function MessExpenses() {
         <div className="expense-filter"><label htmlFor="expense-recorder-filter">Recorded by</label><Select id="expense-recorder-filter" aria-label="Filter by recorded by" placeholder="All people" allowClear showSearch optionFilterProp="label" options={recorderOptions} value={filters.recordedBy} onChange={value => updateFilter('recordedBy', value)} /></div>
         <div className="expense-filter"><label htmlFor="expense-min">Minimum amount (₹)</label><InputNumber id="expense-min" min={0} value={filters.min} onChange={value => updateFilter('min', value)} /></div>
         <div className="expense-filter"><label htmlFor="expense-max">Maximum amount (₹)</label><InputNumber id="expense-max" min={0} value={filters.max} onChange={value => updateFilter('max', value)} /></div>
-      </div></details>
-      <Table size="middle" rowKey="id" dataSource={visibleExpenses} columns={columns} loading={loading} scroll={{ x: hostelOptions.length ? 1120 : 950 }}
+      </div></FilterPanel>
+      <RegisterTable size="middle" rowKey="id" dataSource={visibleExpenses} columns={columns} loading={loading} scroll={{ x: hostelOptions.length ? 1120 : 950 }}
         pagination={{ current: page, pageSize, showSizeChanger: true, pageSizeOptions: [10, 20, 50], showTotal: count => `${count} expenses` }}
         onChange={(pagination, _columnFilters, sorter) => { setPage(pagination.current); setPageSize(pagination.pageSize); setSort({ field: sorter.columnKey, order: sorter.order }); }}
         locale={{ emptyText: dailyExpenses.length ? 'No expenses match your filters.' : 'No daily expenses recorded yet.' }} />

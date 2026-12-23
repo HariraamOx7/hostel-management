@@ -1,11 +1,12 @@
 import MomentMonthSelector from '../common/MomentMonthSelector';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Typography, Button, Space, Select, ConfigProvider, Tag, Table } from 'antd';
+import { Typography, Button, Space, Select, ConfigProvider, Tag } from 'antd';
 import { CheckCircle2, XCircle, Clock, RefreshCw, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import WorkspaceContextHeader from '../common/WorkspaceContextHeader';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import { studentAPI } from '../../services/api';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 
@@ -128,7 +129,7 @@ const TransactionHistory = () => {
               ]} />
             <Button icon={<RefreshCw size={16} />} onClick={fetchTransactions} loading={loading}>Refresh</Button>
           </div>
-          <Table columns={columns} dataSource={filteredTransactions} rowKey="id" loading={loading} scroll={{ x: 620 }}
+          <RegisterTable columns={columns} dataSource={filteredTransactions} rowKey="id" loading={loading} scroll={{ x: 620 }}
             pagination={{ pageSize: 8 }} locale={{ emptyText: `No transactions found for ${selectedDate.format('MMMM YYYY')}.` }} />
         </section>
       </div>

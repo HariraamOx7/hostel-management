@@ -15,6 +15,7 @@ import {
   UtensilsCrossed, LayoutGrid
 } from 'lucide-react';
 import { messAPI } from '../../services/api';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -436,7 +437,7 @@ const EnhancedMenuManagement = () => {
             background: T.surface, border: `1px solid ${T.border}`,
             borderRadius: cornerRadius.surface, boxShadow: T.shadow, overflow: 'hidden',
           }}>
-            <Table
+            <RegisterTable
               className="pm-table"
               columns={columns}
               dataSource={menus}

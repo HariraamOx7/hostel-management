@@ -13,7 +13,8 @@ export function reportView(rows, { search = '', filters = {}, sort = {} } = {}) 
     if (query && !Object.values(row).some(value => reportText(value).toLowerCase().includes(query))) return false;
     return Object.entries(filters).every(([key, filter]) => {
       const value = row[key];
-      if (filter.values?.length && !filter.values.includes(reportText(value))) return false;
+      // A field may hold several values (a purchase has many items): any match counts.
+      if (filter.values?.length && !(Array.isArray(value) ? value : [value]).some(entry => filter.values.includes(reportText(entry)))) return false;
       if (filter.min !== '' && filter.min != null && (value == null || value === '' || Number(value) < Number(filter.min))) return false;
       if (filter.max !== '' && filter.max != null && (value == null || value === '' || Number(value) > Number(filter.max))) return false;
       const date = reportText(value).slice(0, 10);

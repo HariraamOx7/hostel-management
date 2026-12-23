@@ -1,13 +1,14 @@
 import { PermissionButton as Button } from './PermissionControls';
 import React, { useMemo, useState } from 'react';
 import { Dropdown, Input, Select, Table, Typography } from 'antd';
-import { ChevronDown, Download, Printer, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Download, Printer, RotateCcw, Search } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { exportWorkbook, printTables } from '../../utils/reportExport';
 import { reportFieldType, reportKeys, reportText, reportView, reportViewDescription } from '../../utils/reportView';
 import { managementFormats } from '../../../../shared/managementReports.js';
 import './ReportPreview.css';
 import InfoNotice from './InfoNotice';
+import FilterPanel from './table/FilterPanel';
 
 export default function ReportPreview({ rows, title, metadata = [], label = key => key, filename = 'Report.xlsx', disabled = false, compact = false, formatValue = reportText, searchPlaceholder = 'Search report', initialSearch = '', downloadReport = null, downloading = false, canDownload = true, serverPage = false }) {
   const [search, setSearch] = useState(initialSearch);
@@ -65,11 +66,7 @@ export default function ReportPreview({ rows, title, metadata = [], label = key 
       </div>
     </div>
     {!compact && <div className="report-sort-controls report-standalone-sort">{sortingControls}</div>}
-    <details className="report-filter-panel"><summary>
-      <span className="report-filter-heading"><SlidersHorizontal size={15} aria-hidden="true" /><span>{compact ? 'Filters & sorting' : 'Column filters'}</span>
-        {activeCount > 0 && <span className="report-active-count">{activeCount} active</span>}</span>
-      <ChevronDown size={16} className="report-filter-chevron" aria-hidden="true" />
-    </summary>
+    <FilterPanel title={compact ? 'Filters & sorting' : 'Column filters'} activeCount={activeCount}>
       {compact && <div className="report-sort-controls">{sortingControls}</div>}
       <div className="report-filter-grid">
         {keys.map(key => {
@@ -85,7 +82,7 @@ export default function ReportPreview({ rows, title, metadata = [], label = key 
           </div>;
         })}
       </div>
-    </details>
+    </FilterPanel>
     {invalidRange !== undefined && <p id={rangeErrorId} role="alert">
       {label(invalidRange)} · {filters[invalidRange].from ? 'End date must be on or after the start date.' : 'Maximum must be at least the minimum.'}
     </p>}

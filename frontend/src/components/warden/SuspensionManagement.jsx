@@ -8,13 +8,14 @@ import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import { useWardenHostelName, wardenListPagination } from './WardenWorkspace';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Table, Tag, Input, Select, Typography, Row, Col, Space, Divider, Descriptions, ConfigProvider, Form } from 'antd';
+import { Tag, Input, Select, Typography, Row, Col, Space, Divider, Descriptions, ConfigProvider, Form } from 'antd';
 import { 
   Plus, User, CheckCircle2, AlertCircle, XCircle, Search, RefreshCw, ShieldCheck
 } from 'lucide-react';
 import { wardenAPI } from '../../services/api';
 import moment from 'moment';
 import StudentNameLink from './StudentNameLink';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -141,7 +142,7 @@ const SuspensionManagement = () => {
               prefix={<Search size={16} aria-hidden="true" />} value={searchTerm} onChange={event => setSearchTerm(event.target.value)} allowClear />
           </WorkspaceToolbar>
           {loadError && <WorkspaceAlert type="error" showIcon title={loadError} className="mb-4" />}
-          <Table rowKey="id" columns={columns} dataSource={loadError ? [] : filteredSuspensions} loading={loading} scroll={{ x: 660 }}
+          <RegisterTable rowKey="id" columns={columns} dataSource={loadError ? [] : filteredSuspensions} loading={loading} scroll={{ x: 660 }}
             pagination={wardenListPagination(8, 'suspensions')}
             locale={{ emptyText: loadError ? 'Suspensions could not be loaded' : searchTerm.trim() ? 'No suspensions match your search'
               : <div className="warden-empty"><ShieldCheck size={30} aria-hidden="true" /><strong>No suspensions recorded</strong><p>This hostel has no suspension records.</p></div> }} />

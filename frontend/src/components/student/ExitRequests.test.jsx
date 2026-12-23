@@ -35,7 +35,7 @@ test('prototype evaluates a trip, submits one request and cancels it', async () 
   const clock=vi.spyOn(Date,'now').mockReturnValue(Date.parse('2099-01-10T02:00:00Z'));
   try {
     render(<ExitPreview/>);
-    await screen.findByText('No trips submitted yet');
+    await screen.findByText('No exits submitted yet');
     const click = async name => {
       const button=screen.getByText(name).closest('button');
       await waitFor(()=>expect(button).toBeEnabled());
@@ -49,7 +49,7 @@ test('prototype evaluates a trip, submits one request and cancels it', async () 
     }
     await click('Continue');
     await screen.findByText('Checkout');
-    expect(screen.getByRole('region',{name:'Applications for this trip'})).not.toHaveTextContent('Gate pass');
+    expect(screen.getByRole('region',{name:'Applications for this exit'})).not.toHaveTextContent('Gate pass');
     await click('Back');
     fireEvent.click(screen.getByRole('radio',{name:'Checkout + Gate pass',exact:true}));
     await click('Continue');
@@ -57,7 +57,7 @@ test('prototype evaluates a trip, submits one request and cancels it', async () 
     fireEvent.click(include);
     expect(include).toBeChecked();
     await screen.findByText(/Estimated absence/);
-    const included=screen.getByRole('region',{name:/Applications for this trip/});
+    const included=screen.getByRole('region',{name:/Applications for this exit/});
     expect(included).toHaveTextContent('Checkout');
     expect(included).toHaveTextContent('Gate pass');
     expect(included).toHaveTextContent('Approval by Tutor → Warden');

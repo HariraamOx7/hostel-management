@@ -1,0 +1,21 @@
+.floor-map { display: grid; gap: var(--space-24); }
+.floor-map-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); color: var(--c-muted); }
+.floor-map-bar label { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--c-text); cursor: pointer; }
+.floor-legend { display: flex; gap: var(--space-16); margin: 0; padding: 0; list-style: none; }
+.floor-legend li { display: inline-flex; align-items: center; gap: var(--space-4); }
+.floor-map i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1.5px solid var(--c-primary); }
+.floor-map i.taken { background: var(--c-primary); }
+.floor-map i.closed { border-color: var(--c-muted); background: repeating-linear-gradient(45deg, var(--c-muted) 0 1.5px, transparent 1.5px 3.5px); }
+.floor-map section > header { display: flex; align-items: baseline; gap: var(--space-12); margin-bottom: var(--space-12); }
+.floor-map h4 { margin: 0; color: var(--c-text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.floor-map header span { color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.floor-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-12); padding-block: var(--space-12); border-top: 1px solid var(--c-border); }
+.floor-row h5 { margin: 0; padding-top: var(--space-8); color: var(--c-muted); font-size: var(--text-base); font-weight: var(--weight-medium); }
+.floor-row ul { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.floor-room { display: grid; justify-items: start; gap: var(--space-4); min-width: 80px; max-width: 112px; padding: var(--space-8); border: 1px solid var(--c-border); border-radius: var(--ui-radius-compact); background: var(--c-surface); color: var(--c-text); font: inherit; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; cursor: pointer; }
+.floor-room:hover { border-color: var(--c-primary); }
+.floor-room:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.floor-room.is-unavailable { background: var(--c-canvas); color: var(--c-muted); }
+.floor-beds { display: flex; flex-wrap: wrap; gap: 3px; }
+.floor-none { margin: 0; color: var(--c-muted); }
+@media (max-width: 640px) { .floor-row { grid-template-columns: minmax(0, 1fr); } }

@@ -1,6 +1,6 @@
 import SidePanel from '../common/SidePanel';
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Card, Col, Form, Input, Modal, Row, Select, Space, Table } from 'antd';
+import { Button, Card, Col, Form, Input, Modal, Row, Select, Space } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { KeyRound, Lock, Mail, Pencil, Plus, RefreshCw, Search, Trash2, User, Users } from 'lucide-react';
 import { normalizeRole, OVERSIGHT_COLLEGES } from '../../../../shared/roles.js';
@@ -10,6 +10,8 @@ import ChangePasswordPanel from './ChangePasswordPanel';
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail, { ExpandSection } from '../common/table/ExpandDetail';
 
 const CREATE_ROLE = 'create-role';
 const requiresHostel = (role) => ['warden', 'mess', 'staff'].includes(normalizeRole(role));
@@ -261,10 +263,7 @@ export default function CreateUser() {
     { title: 'Assignment', key: 'hostel', render: (_, account) => {
       const scope = account.oversight_scope;
       if (!scope) return account.Hostel?.name || '—';
-      return <div className="whitespace-normal">
-        <strong>{scope.colleges.map(value => value.toUpperCase()).join(' + ')}</strong>
-        <div>{scope.hostelIds.length ? scope.hostelIds.map(id => hostels.find(hostel => hostel.id === id)?.name || `Hostel ${id}`).join(', ') : 'Across assigned colleges’ hostels'}</div>
-      </div>;
+      return <strong>{scope.colleges.map(value => value.toUpperCase()).join(' + ')}</strong>;
     } },
     { title: 'Actions', key: 'actions', align: 'center', width: 170, className: 'manage-user-actions', render: (_, account) => (
       <Space>
@@ -298,7 +297,11 @@ export default function CreateUser() {
         </WorkspaceToolbar>
         {fieldsError && <WorkspaceAlert type="error" showIcon message={fieldsError} action={<Button onClick={loadFields}>Retry</Button>} className="mb-4" />}
         {listError && <WorkspaceAlert type="error" showIcon message={listError} action={<Button onClick={loadUsers}>Retry</Button>} className="mb-4" />}
-        <Table rowKey="userId" columns={columns} dataSource={visibleUsers} loading={listLoading} scroll={{ x: 900 }}
+        <RegisterTable canExpand={account => Boolean(account.oversight_scope)}
+          detail={account => <ExpandDetail title={account.userName} meta={[{ label: 'Colleges', value: account.oversight_scope.colleges.map(value => value.toUpperCase()).join(' + ') }]}>
+            <ExpandSection title="Assigned hostels"><p>{account.oversight_scope.hostelIds.length ? account.oversight_scope.hostelIds.map(id => hostels.find(hostel => hostel.id === id)?.name || `Hostel ${id}`).join(', ') : 'Across assigned colleges’ hostels'}</p></ExpandSection>
+          </ExpandDetail>}
+          rowKey="userId" columns={columns} dataSource={visibleUsers} loading={listLoading} scroll={{ x: 900 }}
           pagination={{ defaultPageSize: 10, showSizeChanger: true, showTotal: (total) => `${total} ${total === 1 ? 'user' : 'users'}` }}
           locale={{ emptyText: listError ? 'Users could not be loaded' : (searchText || roleFilter || hostelFilter ? 'No users match your filters' : 'No active users') }} />
       </Card>

@@ -5,7 +5,7 @@ import StudentRequestPage from './StudentRequestPage';
 import StudentApplicationDetails, { requestTimestamp } from './StudentApplicationDetails';
 import { RequestPanel, requestPagination } from '../common/RequestQueue';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Table, Tag, Input, Form, Space, Typography, ConfigProvider, Empty, QRCode } from 'antd';
+import { Tag, Input, Form, Space, Typography, ConfigProvider, Empty, QRCode } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import InfoNotice from '../common/InfoNotice';
 import { 
@@ -16,6 +16,7 @@ import { outpassAPI } from '../../services/api';
 import { fetchMyHostelWorkflowSettings } from '../../services/workflowSettingsClient';
 import { WorkflowStepsTags, pendingPreApprovalSummary } from '../common/WorkflowStageBadge';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text, Paragraph } = Typography;
 const combineDateAndTime = (date, time) => {
@@ -203,7 +204,7 @@ const StudentOutpass = () => {
               label: 'Request history',
               children: (
                 <RequestPanel title="Gate pass history" count={history.length}>
-                  <Table columns={columns} dataSource={history} rowKey="id" loading={loading}
+                  <RegisterTable columns={columns} dataSource={history} rowKey="id" loading={loading}
                     scroll={{ x: 970 }} pagination={requestPagination} />
                 </RequestPanel>
               ),

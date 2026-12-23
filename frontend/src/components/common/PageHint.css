@@ -1,0 +1,5 @@
+.page-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-12); margin-bottom: var(--space-16); color: var(--c-muted); }
+.page-hint p { margin: 0; }
+.page-hint summary { cursor: pointer; color: var(--c-primary); font-weight: var(--weight-medium); }
+.page-hint details[open] { flex-basis: 100%; }
+.page-hint details > div { max-width: 72ch; margin-top: var(--space-8); padding: var(--space-12) var(--space-16); border-radius: var(--ui-radius-compact); background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-text); }

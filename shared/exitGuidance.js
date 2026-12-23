@@ -18,7 +18,7 @@ export function collegeGuide(p) {
   return {
     weekdays: range(p.start, p.end),
     saturday: p.start < p.saturday ? range(p.start, p.saturday) : 'No classes',
-    rule: 'Tutor approval is needed if any part of your trip overlaps college hours, including your return day.',
+    rule: 'Tutor approval is needed if any part of your exit overlaps college hours, including your return day.',
     exceptions: 'Holidays and vacations are excluded. Sundays count only when marked as working days.',
   };
 }
@@ -45,7 +45,7 @@ export function approvalGuide(p, input, student, evaluation = evaluateExit(p, in
   const end = tutorDate && new Date(tutorDate + 'T00:00Z').getUTCDay() === 6 ? p.saturday : p.end;
   const when = tutorDate && dateLabel(tutorDate) + ' · ' + range(p.start, end);
   const tutorReason = !when
-    ? 'Your trip falls outside scheduled college hours.'
+    ? 'Your exit falls outside scheduled college hours.'
     : (input.returnAt.startsWith(tutorDate) && input.returnAt.slice(11) > p.start && input.returnAt.slice(11) < end
         ? 'Your return falls within college hours on '
         : input.depart.startsWith(tutorDate) && time >= p.start
@@ -62,7 +62,7 @@ export function approvalGuide(p, input, student, evaluation = evaluateExit(p, in
       if (extra)
         why =
           input.purpose +
-          ' qualifies because your trip exceeds ' +
+          ' qualifies because your exit exceeds ' +
           p.minimum +
           ' ' +
           (p.minimum === 1 ? 'day' : 'days') +
@@ -83,7 +83,7 @@ export function approvalGuide(p, input, student, evaluation = evaluateExit(p, in
           ? others.join(' and ') +
             (others.length === 1 ? ' reviews' : ' review') +
             ' checkout under your hostel’s standard policy.'
-          : 'Checkout is required for every trip.';
+          : 'Checkout is required for every exit.';
       }
       return {
         name: i.name,

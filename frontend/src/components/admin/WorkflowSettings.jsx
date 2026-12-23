@@ -13,7 +13,6 @@ import {
   Space,
   Spin,
   Switch,
-  Table,
   Tabs,
   Tag,
   TimePicker,
@@ -29,6 +28,7 @@ import {
   REDUCTION_CATEGORY_KEYS,
   normalizeWorkflowSettings,
 } from '../../../../shared/workflowSettings.js';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text, Title } = Typography;
 
@@ -497,7 +497,7 @@ export default function WorkflowSettings() {
               label: <TabLabel icon={History} text={`Change Log (${history.length})`} />,
               children: (
                 <Card className="rounded-surface">
-                  <Table
+                  <RegisterTable
                     rowKey="id"
                     dataSource={history}
                     pagination={{ pageSize: 8 }}

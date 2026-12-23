@@ -75,13 +75,15 @@ it('shows separate student and staff tables and transfers a staff member to an e
   expect(staffPanel.queryByText('Existing Student')).not.toBeInTheDocument();
   expect(staffPanel.queryByRole('columnheader', { name: 'Course / Batch' })).not.toBeInTheDocument();
   expect(staffPanel.queryByRole('button', { name: 'Fetch from IMS' })).not.toBeInTheDocument();
-  fireEvent.click(staffRow.getByRole('button', { name: 'View Profile' }));
-  const profile = within(await screen.findByRole('dialog', { name: 'Staff Profile' }));
+  fireEvent.click(staffRow.getByRole('button', { name: 'View profile' }));
+  const profile = within((await screen.findByText('Staff Profile', {}, { timeout: 15000 })).closest('[role="dialog"]'));
   expect(profile.getByText('ST70')).toBeInTheDocument();
   expect(wardenAPI.getStudentProfileRecords).not.toHaveBeenCalled();
   await act(async () => { fireEvent.click(profile.getByRole('button', { name: 'Close Profile' })); });
 
-  await act(async () => { fireEvent.click(staffRow.getByRole('button', { name: 'Transfer' })); });
+  fireEvent.click(staffRow.getByRole('button', { name: /More actions for/ }));
+  const transferItem = await screen.findByRole('menuitem', { name: /Transfer/ });
+  await act(async () => { fireEvent.click(transferItem); });
   const confirm = await screen.findByRole('button', { name: 'Confirm Transfer' }, { timeout: 10000 });
   const transfer = within(confirm.closest('[role="dialog"]'));
   expect(transfer.getByText('Transfer Staff Member · Staff Resident')).toBeInTheDocument();
@@ -181,7 +183,7 @@ it('shows monthly attendance under the selected student’s profile', async () =
   ] } });
   render(<ManageStudents />);
   const row = within(await screen.findByRole('row', { name: /Existing Student/ }, { timeout: 5000 }));
-  fireEvent.click(row.getByRole('button', { name: 'View Profile' }));
+  fireEvent.click(row.getByRole('button', { name: 'View profile' }));
   const profile = within(await screen.findByRole('dialog'));
   const details = within(profile.getByRole('region', { name: 'Student profile details' }));
   expect(profile.getByRole('heading', { name: 'Existing Student' })).toBeInTheDocument();

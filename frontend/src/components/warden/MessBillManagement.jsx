@@ -1,7 +1,7 @@
 import MomentMonthSelector from '../common/MomentMonthSelector';
 import { PermissionNativeButton, PermissionPopconfirm as Popconfirm, PermissionButton as Button } from '../common/PermissionControls';
 import React, { useState, useEffect, useRef } from 'react';
-import { Button as RetryButton, Card, Table, Row, Col, Tag, Typography, Tooltip, Spin, Collapse, Badge, Empty } from 'antd';
+import { Button as RetryButton, Card, Table, Row, Col, Tag, Typography, Tooltip, Spin, Badge, Empty } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import Alert from '../common/WorkspaceAlert';
 import InfoNotice from '../common/InfoNotice';
@@ -10,14 +10,15 @@ import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import { useWardenHostelName } from './WardenWorkspace';
 import {
   CheckCircle, XCircle, AlertTriangle,
-  RefreshCw, Coffee, Calculator, Clock, ChevronDown
+  RefreshCw, Coffee, Calculator
 } from 'lucide-react';
 import { wardenAPI, messAPI } from '../../services/api';
 import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
 import moment from 'moment';
 import StudentNameLink from './StudentNameLink';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 const { Title, Text } = Typography;
-const { Panel } = Collapse;
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MessBillManagement = () => {
   const hostelName = useWardenHostelName();
@@ -382,41 +383,24 @@ function MonthlyRegister({ staff, hostelName, selectedMonth, setSelectedMonth })
       )
     },
     {
-      title: 'Meal Details',
+      title: 'Meals',
       key: 'meals',
-      render: (_, record) => (
-        record.meals.length > 0 ? (
-          <Collapse
-            ghost
-            expandIcon={({ isActive }) => (
-              <ChevronDown size={16} className={`transition-transform ${isActive ? 'rotate-180' : ''}`} />
-            )}
-          >
-            <Panel header={`View ${record.meals.length} meals`} key="1">
-              <ul className="space-y-2">
-                {record.meals.map((meal, index) => (
-                  <li key={index} className="text-sm">
-                    <div className="flex items-center">
-                      <div className="flex items-center min-w-40">
-                        <Clock size={12} className="mr-1" />
-                        <span className="capitalize">{meal.meal_time}</span>
-                      </div>
-                      <div className="ml-4">
-                        <span className="text-blue-600 font-medium">₹{meal.cost.toFixed(2)}</span>
-                      </div>
-                    </div>
-                    <div className="text-gray-500 text-xs ml-4 mt-1">{meal.menu_name}</div>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          </Collapse>
-        ) : (
-          <span className="text-gray-500">-</span>
-        )
-      )
+      render: (_, record) => record.meals.length
+        ? `${record.meals.length} ${record.meals.length === 1 ? 'meal' : 'meals'}`
+        : <span className="text-gray-500">-</span>
     }
   ];
+  const mealDetail = day => (
+    <ExpandDetail title={`Meals served on ${moment(day.date).format('DD MMM YYYY')}`} meta={[{ label: 'Daily rate', value: `₹${day.total_cost.toFixed(2)}` }]}>
+      <div>
+        <Table size="small" pagination={false} rowKey={meal => `${meal.meal_time}:${meal.menu_name}`} dataSource={day.meals} columns={[
+          { title: 'Meal', dataIndex: 'meal_time', render: value => <span className="capitalize">{value}</span> },
+          { title: 'Menu', dataIndex: 'menu_name' },
+          { title: 'Cost per serving', dataIndex: 'cost', align: 'right', render: value => `₹${value.toFixed(2)}` },
+        ]} />
+      </div>
+    </ExpandDetail>
+  );
   const handleMonthChange = (value) => {
     setSelectedMonth(value || moment());
   };
@@ -511,7 +495,7 @@ function MonthlyRegister({ staff, hostelName, selectedMonth, setSelectedMonth })
         <Col xs={24} lg={16}>
           <Card title="Daily Rate Details">
             {calculatingCosts ? <Spin /> : costError ? <Empty description="Meal costs unavailable" /> : dailyCosts.some(day => day.total_cost > 0) ? (
-              <Table columns={dailyCostColumns} dataSource={dailyCosts} rowKey="date" size="small" scroll={{ x: 560, y: 350 }} pagination={false} />
+              <RegisterTable detail={mealDetail} canExpand={day => day.meals.length > 0} columns={dailyCostColumns} dataSource={dailyCosts} rowKey="date" size="small" scroll={{ x: 560, y: 350 }} pagination={false} />
             ) : <Empty description="No served menus found for this month" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           </Card>
         </Col>
@@ -523,7 +507,7 @@ function MonthlyRegister({ staff, hostelName, selectedMonth, setSelectedMonth })
           ['Unpaid bills', summary.pendingBills, `₹${summary.pendingAmount.toFixed(2)}`],
           ['Collected', summary.paidBills, `₹${summary.paidAmount.toFixed(2)}`],
         ]} />}
-        <Table
+        <RegisterTable
           columns={columns}
           dataSource={billError ? [] : messBills}
           rowKey="id"

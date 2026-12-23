@@ -1,12 +1,13 @@
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Form, Input, Select, Table, Tag, Typography } from 'antd';
+import { Button, Form, Input, Select, Tag, Typography } from 'antd';
 import { Pencil, Plus, RefreshCw, Ruler, Search, Trash2 } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import WorkspaceAlert from '../common/WorkspaceAlert';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { PermissionButton, PermissionModal } from '../common/PermissionControls';
+import RegisterTable from '../common/table/RegisterTable';
 
 const types = [
   { value: 'weight', label: 'Weight' },
@@ -114,7 +115,7 @@ export default function UOMManagement() {
         </Typography.Text>}
       </WorkspaceToolbar>
       {error && <div className="workspace-data-content"><WorkspaceAlert type="error" showIcon title={error} /></div>}
-      <Table size="small" tableLayout="fixed" rowKey="id" columns={columns} dataSource={visibleUnits} loading={loading} scroll={{ x: 620 }}
+      <RegisterTable size="small" tableLayout="fixed" rowKey="id" columns={columns} dataSource={visibleUnits} loading={loading} scroll={{ x: 620 }}
         locale={{ emptyText: error ? 'Units could not be loaded' : (query || type ? 'No units match your filters' : 'No units yet') }}
         pagination={{ pageSize: 10, hideOnSinglePage: true }} />
     </section>

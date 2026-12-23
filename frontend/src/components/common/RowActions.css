@@ -1,0 +1,5 @@
+.row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-4); white-space: nowrap; }
+.row-actions .row-actions-more { width: 32px; min-width: 32px; padding: 0; }
+.row-menu-item { display: grid; min-width: 160px; }
+.row-menu-item small { color: var(--c-muted); font-size: var(--text-sm); }
+@media (max-width: 767px) { .row-actions .ant-btn { min-height: 40px; } .row-actions .row-actions-more { width: 40px; min-width: 40px; } }

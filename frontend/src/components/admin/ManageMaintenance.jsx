@@ -2,11 +2,12 @@ import SidePanel from '../common/SidePanel';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import InfoNotice from '../common/InfoNotice';
-import { Typography, Row, Col, Button, Space, Select, ConfigProvider, Tag, Input, Form, Table } from 'antd';
+import { Typography, Row, Col, Button, Space, Select, ConfigProvider, Tag, Input, Form } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { Wrench, Plus, CheckCircle2, AlertCircle, XCircle, User, RefreshCw, Search, ShieldAlert, Info, Clock, Activity } from 'lucide-react';
 import { adminAPI } from '../../services/api';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
@@ -168,7 +169,7 @@ const ManageMaintenance = () => {
             ['Resolved', maintenance.filter(row => row.status === 'completed').length],
             ['Urgent', maintenance.filter(row => row.priority === 'urgent').length],
           ]} />}
-          <Table rowKey="id" columns={columns} dataSource={filteredData} loading={loading} scroll={{ x: 760 }}
+          <RegisterTable rowKey="id" columns={columns} dataSource={filteredData} loading={loading} scroll={{ x: 760 }}
             pagination={{ pageSize: 8, showSizeChanger: false }} locale={{ emptyText: 'No maintenance records found.' }} />
         </section>
 

@@ -9,6 +9,8 @@ import api from '../../services/api';
 import { usePermissions } from '../../context/PermissionContext';
 import { ACTION_LABELS, ROLE_LABELS, SCREENS, defaultPermissions, normalizeActions, permissionChanges, permissionLevel, screenById } from '../../../../shared/permissions.js';
 import './ScreenPermissions.css';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const labels = { hidden: 'Hidden', view: 'View', manage: 'Manage', custom: 'Custom' };
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -85,7 +87,7 @@ export default function ScreenPermissions({ navigationGuard }) {
         options={Object.entries(labels).map(([value, text]) => ({ value, label: text, disabled: value === 'custom' && s.actions.length === 1 }))} />;
     },
   }));
-  const expandedRow = s => <div className="permission-actions">
+  const expandedRow = s => <ExpandDetail title={s.label} meta={[{ label: 'Module', value: s.group }]}><div className="permission-actions">
     <Typography.Paragraph>{s.note || 'Choose the actions this role can perform on this screen.'} Enabling an action also enables View. Clearing View clears every action.</Typography.Paragraph>
     <Table size="small" pagination={false} rowKey="action" dataSource={s.actions.map(action => ({ action }))}
       scroll={{ x: 1250 }} columns={[
@@ -98,7 +100,7 @@ export default function ScreenPermissions({ navigationGuard }) {
             }} />,
         })),
       ]} />
-  </div>;
+  </div></ExpandDetail>;
   const changeColumns = [
     { title: 'Role', dataIndex: 'role', render: role => role === 'lapc' ? 'Student (legacy LAPC)' : ROLE_LABELS[role] || role },
     { title: 'Screen', dataIndex: 'screen', render: id => screenById[id]?.label || id },
@@ -131,9 +133,9 @@ export default function ScreenPermissions({ navigationGuard }) {
             <Button disabled={!draft || saving}>Reset {ROLE_LABELS[bulkRole]} to defaults</Button>
           </Popconfirm>
         </WorkspaceToolbar>
-        <Table rowKey="id" loading={loading} dataSource={rows} pagination={{ defaultPageSize: 15, showSizeChanger: true, pageSizeOptions: [15, 30, 60], showTotal: total => `${total} screen groups` }} scroll={{ x: 1450, y: 550 }}
+        <RegisterTable rowKey="id" loading={loading} dataSource={rows} pagination={{ defaultPageSize: 15, showSizeChanger: true, pageSizeOptions: [15, 30, 60], showTotal: total => `${total} screen groups` }} scroll={{ x: 1450, y: 550 }}
           columns={[{ title: 'Screen', key: 'screen', width: 300, fixed: 'left', render: (_, s) => <span><strong>{s.label}</strong><small className="permission-user-count">{s.group}</small></span> }, ...roleColumns]}
-          expandable={{ expandedRowKeys: expanded, onExpandedRowsChange: setExpanded, expandedRowRender: expandedRow }} />
+          detail={expandedRow} expandable={{ expandedRowKeys: expanded, onExpandedRowsChange: setExpanded }} />
         <div className="permission-save-bar"><Typography.Text role="status">{changes.length ? `${changes.length} unsaved role/screen changes` : 'All changes saved'} · Revision {saved?.revision ?? '—'}</Typography.Text>
           <Popconfirm title="Discard permission changes?" okText="Discard" cancelText="Stay"
             onConfirm={() => { setDraft(clone(saved.grants)); setReason(''); }}>
@@ -141,12 +143,12 @@ export default function ScreenPermissions({ navigationGuard }) {
           </Popconfirm>
         </div>
       </Card> },
-      { key: 'history', label: 'Change history', children: <Card><Table rowKey="id" loading={historyLoading} dataSource={history.rows} scroll={{ x: 700 }}
+      { key: 'history', label: 'Change history', children: <Card><RegisterTable rowKey="id" loading={historyLoading} dataSource={history.rows} scroll={{ x: 700 }}
         pagination={{ current: historyPage, pageSize: 20, total: history.count, showSizeChanger: false, onChange: loadHistory }}
         columns={[{ title: 'Revision', dataIndex: 'revision' }, { title: 'Changed by', dataIndex: 'actor_name' },
           { title: 'When', dataIndex: 'createdAt', render: value => new Date(value).toLocaleString() }, { title: 'Reason', dataIndex: 'reason' },
           { title: 'Changes', render: (_, row) => row.changes.length }]}
-        expandable={{ expandedRowRender: row => <Table rowKey={entry => `${entry.role}:${entry.screen}`} dataSource={row.changes} columns={changeColumns} pagination={false} /> }} /></Card> },
+        detail={row => <ExpandDetail title={`Revision ${row.revision}`} meta={[{ label: 'Changed by', value: row.actor_name }]}><Table size="small" rowKey={entry => `${entry.role}:${entry.screen}`} dataSource={row.changes} columns={changeColumns} pagination={false} /></ExpandDetail>} /></Card> },
     ]} />
     <Modal title="Review permission changes" open={review} width={1000} onCancel={() => { if (!saving) setReview(false); }} onOk={save}
       okText="Save Changes" confirmLoading={saving} okButtonProps={{ disabled: !reason.trim() || !changes.length }} cancelButtonProps={{ disabled: saving }} closable={!saving} mask={{ closable: !saving }}>

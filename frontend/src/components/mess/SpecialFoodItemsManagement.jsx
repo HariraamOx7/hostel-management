@@ -1,12 +1,13 @@
 import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button, PermissionPopconfirm as Popconfirm } from '../common/PermissionControls';
 import React, { useEffect, useState } from 'react';
-import { Card, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
+import { Card, Form, Input, InputNumber, Select, Space, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import { Plus, Edit3, Trash2 } from 'lucide-react';
 import { messAPI } from '../../services/api';
 import AdditionalFoodStudentReport from './AdditionalFoodStudentReport';
 import SelectionOptions from '../common/SelectionOptions';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Title, Text } = Typography;
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -83,7 +84,7 @@ export default function SpecialFoodItemsManagement() {
       <div><Title level={2}>Additional Food</Title><Text type="secondary">Create food available on a recurring weekly day.</Text></div>
       <Space wrap><AdditionalFoodStudentReport /><Button permissionAction="create" type="primary" icon={<Plus size={18} />} onClick={() => edit()}>Create Additional Food</Button></Space>
     </div>
-    <Card><Table rowKey="id" dataSource={items} columns={columns} loading={loading} scroll={{ x: 650 }} /></Card>
+    <Card><RegisterTable rowKey="id" dataSource={items} columns={columns} loading={loading} scroll={{ x: 650 }} /></Card>
     <SidePanel title={editing ? 'Edit Additional Food' : 'Create Additional Food'} open={open} onCancel={() => !saving && setOpen(false)} footer={null} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} initialValues={{ is_available: true }}>
         <Form.Item label="Name" name="name" rules={[{ required: true, whitespace: true, message: 'Enter a food name.' }]}><Input maxLength={255} /></Form.Item>

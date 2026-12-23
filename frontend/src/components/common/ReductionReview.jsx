@@ -8,7 +8,7 @@ import { Check, RefreshCw } from 'lucide-react';
 import { useScopeDraft } from './WorkspaceScope';
 import { PermissionButton as Button } from './PermissionControls';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Input, Select, Space, Table, Tag } from 'antd';
+import { Input, Select, Space, Tag } from 'antd';
 import Alert from './WorkspaceAlert';
 import { adminAPI, reductionAPI } from '../../services/api';
 import { useStaffWorkspace } from '../../context/StaffWorkspaceContext';
@@ -17,6 +17,7 @@ import ReductionEvidence from './ReductionEvidence';
 import { WorkflowStepsTags, pendingPreApprovalSummary } from './WorkflowStageBadge';
 import { reductionApprovalAction } from '../../../../shared/workflowSettings.js';
 import StudentNameLink from '../warden/StudentNameLink';
+import RegisterTable from '../common/table/RegisterTable';
 
 const pendingReduction = row => ['pending_admin', 'needs_correction'].includes(row.status);
 
@@ -101,7 +102,7 @@ export default function ReductionReview({ role: screenRole }) {
       <Button icon={<RefreshCw size={16} />} onClick={load} loading={loading}>Refresh</Button>
       </>}>
       {loadError ? <div className="request-queue-message"><Alert type="error" showIcon title={loadError} action={<Button onClick={load}>Retry</Button>} /></div>
-        : <Table locale={{ emptyText: 'No reduction requests match these filters.' }} dataSource={visible} rowKey="id" columns={columns}
+        : <RegisterTable locale={{ emptyText: 'No reduction requests match these filters.' }} dataSource={visible} rowKey="id" columns={columns}
             pagination={requestPagination} loading={loading} scroll={{ x: 1020 }} />}
     </RequestQueue>
     <RequestReviewDialog open={Boolean(selected)} title={selected ? `Review reduction request #${selected.id}` : 'Review reduction request'}

@@ -9,6 +9,8 @@ import {
 } from '@ant-design/icons';
 import { messAPI } from '../../services/api';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const { TabPane } = Tabs;
 const { RangePicker } = DatePicker;
@@ -296,7 +298,12 @@ const FoodOrdersManagement = () => {
         />
       </Space>
 
-      <Table
+      <RegisterTable
+        detail={order => (
+          <ExpandDetail title={`Order #${order.id}`} meta={[{ label: 'Student', value: order.Student?.userName || 'Unknown' }]}>
+            {renderOrderItems(order.FoodOrderItems || [])}
+          </ExpandDetail>
+        )}
         columns={columns}
         dataSource={orders}
         loading={loading}

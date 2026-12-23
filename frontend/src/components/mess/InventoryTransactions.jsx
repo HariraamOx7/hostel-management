@@ -7,6 +7,7 @@ import { message } from '../common/workspaceFeedback';
 import { SearchOutlined, ReloadOutlined } from '@ant-design/icons';
 import { messAPI } from '../../services/api';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Option } = Select;
 const { RangePicker } = DatePicker;
@@ -259,7 +260,7 @@ const InventoryTransactions = () => {
       </div>
       
       <Spin spinning={loading}>
-        <Table
+        <RegisterTable
           dataSource={transactions}
           columns={columns}
           rowKey="id"

@@ -7,7 +7,7 @@ export const PROCUREMENT_PAGES = {
 };
 
 // Pages that are reached from a list rather than the sidebar.
-const HIDDEN_PAGES = { mess: ['requirements/new', 'requirements/revise','orders/detail','invoices/detail'], admin: ['suppliers/detail', 'rounds/new', 'rounds/detail','rounds/compare','orders/detail','invoices/detail','reports'], supplier: ['opportunities/detail','orders/detail','invoices/detail'] };
+const HIDDEN_PAGES = { mess: ['invoices/new', 'requirements/new', 'requirements/revise','orders/detail','invoices/detail'], admin: ['invoices/new', 'suppliers/detail', 'rounds/new', 'rounds/detail','rounds/compare','orders/detail','invoices/detail','reports'], supplier: ['opportunities/detail','orders/detail','invoices/detail'] };
 const REVISE = /^requirements\/(\d+)\/revise$/;
 const SUPPLIER = /^suppliers\/(\d+)$/;
 

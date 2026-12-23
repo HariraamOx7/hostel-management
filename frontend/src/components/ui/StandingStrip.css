@@ -1,0 +1,5 @@
+.standing-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12) var(--space-16); padding: var(--space-16); border: 1px solid var(--c-border); border-radius: var(--ui-radius-surface); background: var(--c-surface); }
+.standing-strip-text { flex: 1 1 240px; min-width: 0; color: var(--c-text); font-size: var(--text-md); overflow-wrap: anywhere; }
+.standing-strip-text p { margin: 0; }
+.standing-strip-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.standing-strip-actions:empty { display: none; }

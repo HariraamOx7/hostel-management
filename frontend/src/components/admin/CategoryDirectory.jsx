@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Empty, Form, Input, Modal, Skeleton, Table, Typography } from 'antd';
+import { Empty, Form, Input, Modal, Skeleton, Typography } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { Archive, Pencil, Plus, RefreshCw, Search } from 'lucide-react';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import { PermissionButton as Button } from '../common/PermissionControls';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { Text } = Typography;
 const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -110,7 +111,7 @@ export default function CategoryDirectory({ title, description, categoryLabel, i
               : <Button permissionAction="create" onClick={() => open('create')}>Create category</Button>}
           </Empty>
         ) : (
-          <Table size="small" tableLayout="fixed" rowKey="id" dataSource={visible} scroll={{ x: 580 }} pagination={{ pageSize: 12, hideOnSinglePage: true }}
+          <RegisterTable size="small" tableLayout="fixed" rowKey="id" dataSource={visible} scroll={{ x: 580 }} pagination={{ pageSize: 12, hideOnSinglePage: true }}
             columns={[
               { title: 'Category', key: 'category', className: 'configuration-table-name', render: (_, category) => <>
                 <Text strong>{category.name}</Text>

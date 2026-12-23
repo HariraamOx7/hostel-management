@@ -138,7 +138,7 @@ function evaluatePolicy(config, input, student, now) {
   result[1]='Disabled';
   if (input.requestType !== undefined) result[2]=input.requestType==='checkout_and_gate_pass'?'Required':'Disabled';
   const tutorDate=firstWorkingDay(config,input,dayType);
-  if (tutorDate) reasons.push('Checkout needs tutor approval because this trip overlaps college hours on '+tutorDate+'.');
+  if (tutorDate) reasons.push('Checkout needs tutor approval because this exit overlaps college hours on '+tutorDate+'.');
   reasons.push(eligible?'Reduction duration and category match.':'Reduction needs an eligible purpose and more than '+config.minimum+' days.');
   let restrictionMessage='';
   for (const restriction of restrictions) {

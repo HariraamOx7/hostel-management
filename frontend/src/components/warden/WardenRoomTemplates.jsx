@@ -1,12 +1,13 @@
 import SidePanel from '../common/SidePanel';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useState } from 'react';
-import { Form, Input, InputNumber, Modal, Table } from 'antd';
+import { Form, Input, InputNumber, Modal } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
 import { wardenAPI } from '../../services/api';
 import { Layers, Pencil, Trash2 } from 'lucide-react';
 import { useScopeForm } from '../common/WorkspaceScope';
+import RegisterTable from '../common/table/RegisterTable';
 
 export default function WardenRoomTemplates() {
   const [form] = Form.useForm();
@@ -99,7 +100,7 @@ export default function WardenRoomTemplates() {
         </div>
       </Form>
       <h3 className="font-semibold mt-5 mb-3">Existing Templates</h3>
-      <Table size="small" rowKey="id" dataSource={templates} loading={loading} scroll={{ x: 620 }} pagination={{ pageSize: 5 }} columns={[
+      <RegisterTable size="small" rowKey="id" dataSource={templates} loading={loading} scroll={{ x: 620 }} pagination={{ pageSize: 5 }} columns={[
         { title: 'Template Name', dataIndex: 'name' },
         { title: 'Capacity', dataIndex: 'capacity' },
         { title: 'Description', dataIndex: 'description' },

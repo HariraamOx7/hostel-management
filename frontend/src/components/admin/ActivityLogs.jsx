@@ -8,6 +8,8 @@ import { Activity, ArrowLeftRight, Download, Eye, Pencil, RefreshCw, RotateCcw, 
 import { useNavigate } from 'react-router-dom';
 import { adminAPI } from '../../services/api';
 import './AdminWorkspace.css';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const { Title, Text } = Typography;
 const statuses = {completed:'green',pending:'gold',partial:'orange',failed:'red',reverted:'default'};
@@ -144,7 +146,7 @@ export default function ActivityLogs() {
         </div>
       </WorkspaceToolbar>
       {loadError && <Alert type="error" showIcon title={loadError} className="mb-4" />}
-      <Table rowKey="id" loading={loading} columns={columns} dataSource={rows} scroll={{x:1000}}
+      <RegisterTable rowKey="id" loading={loading} columns={columns} dataSource={rows} scroll={{x:1000}}
         pagination={{current:page,pageSize:20,total,showSizeChanger:false,onChange:setPage,showTotal:value=>`${value} activities`}}
         locale={{emptyText:loadError ? 'Activities could not be loaded' : hasFilters ? 'No activities match your filters' : 'No activities yet'}} />
     </Card>
@@ -172,13 +174,13 @@ export default function ActivityLogs() {
           <h3>{detail.total} recorded {detail.total === 1 ? 'change' : 'changes'}</h3>
           {detail.changes.length > 0 && <p>Expand a row to compare before and after.</p>}
         </div>
-        <Table className="activity-detail-table" size="small" rowKey="id" dataSource={detail.changes}
+        <RegisterTable className="activity-detail-table" size="small" rowKey="id" dataSource={detail.changes}
           scroll={detail.changes.length ? {x:600} : undefined} pagination={detail.changes.length > 10 ? {pageSize:10} : false}
           locale={{ emptyText: <div className="activity-detail-empty">
             <strong>No recorded changes</strong>
             <p>This operation did not capture any record-level changes.</p>
           </div> }}
-          expandable={detail.changes.length ? {expandedRowRender:row=><FieldDiff row={row}/>} : undefined} columns={[
+          detail={detail.changes.length ? row=><ExpandDetail title={`${labels(row.model_name)} · ${row.record_key}`} meta={[{label:'Change',value:labels(row.action)}]}><FieldDiff row={row}/></ExpandDetail> : undefined} columns={[
             {title:'Record',dataIndex:'model_name',render:(value,row)=><div><Text strong>{labels(value)}</Text><div className="text-xs text-slate-500">{row.record_key}{row.hostel_id?` · Hostel ${row.hostel_id}`:''}</div></div>},
             {title:'Change',dataIndex:'action',render:value=><Tag>{labels(value)}</Tag>},
             {title:'Fields',dataIndex:'changed_fields',render:fields=><span className="text-xs">{fields.filter(field=>!['createdAt','updatedAt'].includes(field)).map(labels).join(', ')}</span>},
@@ -201,7 +203,7 @@ export default function ActivityLogs() {
       okText="Confirm reversal" confirmLoading={working} okButtonProps={{danger:true,disabled:!preview?.allowed||reason.trim().length<5}} width={760}>
       {preview&&<Space orientation="vertical" size={16} style={{width:'100%'}}>
         <Alert showIcon type={preview.allowed?'warning':'error'} title={preview.allowed?`Revert ${preview.changes.length} affected records together`:'This activity cannot be automatically reverted'} description={preview.blockers.join(' ')||'All changes will succeed together or be rolled back. The original log will remain.'}/>
-        <Table size="small" rowKey="id" pagination={{pageSize:5}} dataSource={preview.changes} expandable={{expandedRowRender:row=><FieldDiff row={{...row,before_values:row.current_values,after_values:row.before_values}}/>}} columns={[
+        <RegisterTable size="small" rowKey="id" pagination={{pageSize:5}} dataSource={preview.changes} detail={row=><ExpandDetail title={`${row.model_name} · ${row.record_key}`}><FieldDiff row={{...row,before_values:row.current_values,after_values:row.before_values}}/></ExpandDetail>} columns={[
           {title:'Record',dataIndex:'model_name'},{title:'Key',dataIndex:'record_key'},{title:'Reversal',dataIndex:'reversal_action'},
         ]}/>
         {preview.allowed&&<Input.TextArea aria-label="Reason for reversal" placeholder="Explain why this activity should be reverted (at least 5 characters)" value={reason} onChange={event=>setReason(event.target.value)} maxLength={500} showCount rows={3}/>}

@@ -1942,8 +1942,14 @@ export const getComplaints = async (req, res) => {
          ]
       });
 
+      // One complaint asked for by id also carries its history, with who made each change.
       if(req.query.id && complaints.length){
-        const latest=await ComplaintEvent.findOne({where:{complaint_id:complaints[0].id},order:[['id','DESC']]});
+        const events=await ComplaintEvent.findAll({where:{complaint_id:complaints[0].id},order:[['id','ASC']]});
+        const actorIds=[...new Set(events.map(event=>event.actor_id).filter(Boolean))];
+        const actors=actorIds.length ? await User.findAll({where:{userId:actorIds},attributes:['userId','userName']}) : [];
+        const names=new Map(actors.map(actor=>[actor.userId,actor.userName]));
+        complaints[0].setDataValue('events',events.map(event=>({status:event.status,note:event.note,at:event.created_at,actor:names.get(event.actor_id)||null})));
+        const latest=events.at(-1);
         if(latest?.status==='submitted')complaints[0].setDataValue('reopen_note',latest.note);
       }
       res.json({ success: true, data: complaints });

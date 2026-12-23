@@ -10,7 +10,7 @@ import SupplierRecord from './suppliers/SupplierRecord';
 import api from '../../services/api';
 
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
-vi.mock('../../context/PermissionContext', () => ({ usePermissions: () => ({ can: () => true }) }));
+vi.mock('../../context/PermissionContext', async importOriginal => ({ ...await importOriginal(),  usePermissions: () => ({ can: () => true }) }));
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
@@ -28,7 +28,7 @@ it('orders the overview by urgency, hides the repeated deliveries queue and tidi
     { key: 'matching', label: 'Invoices to match', count: 0, rows: [] }] } } });
   mount(<ProcurementOverview inventoryId={1}/>);
   expect(await screen.findByRole('heading', { name: 'Deliveries to receive (1)' })).toBeInTheDocument();
-  expect(screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)).toEqual(['Deliveries to receive (1)', 'Payments due (1)', 'All queues']);
+  expect(screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)).toEqual(['2 things need you', 'Deliveries to receive (1)', 'Payments due (1)']);
   expect(screen.queryByText('Orders on the way')).not.toBeInTheDocument();
   expect(screen.getByText('₹1,592')).toBeInTheDocument();
   expect(queueDetail('Closes 23/12/2026')).toBe('Closes 23 Dec 2026');
@@ -53,14 +53,13 @@ it('records a complete invoice', async () => {
   api.get.mockImplementation(url => Promise.resolve({ data: { data: url.endsWith('/invoice-match')
     ? { lines: [{ id: 4, item_name: 'Rice', unit: 'kg', receipt_code: 'GRN-1', available: 10, order_rate: 100 }] } : finance } }));
   api.post.mockResolvedValue({ data: { data: { id: 8 } } });
-  render(<MemoryRouter initialEntries={['/procurement/invoices?order_id=3']}><App><FinanceWorkspace page="invoices" role="admin"/></App></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button', { name: 'Record invoice' }));
-  fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '10' } });
-  fireEvent.change(screen.getByLabelText('Tax %'), { target: { value: '5' } });
+  render(<MemoryRouter initialEntries={['/procurement/invoices?order_id=3']}><App><FinanceWorkspace page="invoices/new" role="admin"/></App></MemoryRouter>);
+  fireEvent.change(await screen.findByLabelText('Quantity for Rice'), { target: { value: '10' } });
+  fireEvent.change(screen.getByLabelText('Tax % for Rice'), { target: { value: '5' } });
   fireEvent.change(screen.getByLabelText('Supplier invoice number'), { target: { value: 'S-1' } });
   fireEvent.change(screen.getByLabelText('Buyer name'), { target: { value: 'College' } });
   fireEvent.change(screen.getByLabelText('Buyer billing address'), { target: { value: 'Town' } });
-  expect(screen.getByText('Invoice total').parentElement).toHaveTextContent('₹1,050.00');
+  expect(screen.getByText('Invoice total', { exact: true }).parentElement).toHaveTextContent('₹1,050.00');
   fireEvent.click(screen.getByRole('button', { name: 'Record for matching' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/procurement/orders/3/invoices', expect.objectContaining({ invoice_number: 'S-1',
     lines: [{ receipt_line_id: 4, invoice_rate: 100, quantity: 10, tax_rate: 5 }] })));
@@ -70,7 +69,8 @@ it('totals the listed orders and names the next step', async () => {
   const order = (id, status, total) => ({ id, code: 'PO-' + id, supplier_name: 'Vendor', inventory_id: 1, inventory_name: 'Boys', status, total, lines: [{}], expected_at: '2099-01-01T00:00:00Z' });
   api.get.mockResolvedValue({ data: { data: [order(1, 'dispatched', 500), order(2, 'received', 250)] } });
   mount(<ManagedOrdersWorkspace page="orders" role="mess" inventoryId={1}/>);
-  expect(await screen.findByText('₹750.00')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('tab', { name: 'All (2)' }));
+  expect(screen.getByText('₹750.00')).toBeInTheDocument();
   expect(screen.getByText('Receive goods')).toBeInTheDocument();
   expect(screen.getByText('No action')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'PO-1' })).toHaveAttribute('href', '/procurement/orders/1');

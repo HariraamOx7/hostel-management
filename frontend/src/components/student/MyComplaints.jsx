@@ -1,7 +1,7 @@
 import { useWorkspaceFeedback } from '../common/workspaceFeedback';
 import { PermissionButton as Button } from '../common/PermissionControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { Input, Select, Space, Tag, Typography } from 'antd';
 import { RefreshCw } from 'lucide-react';
 import Alert from '../common/WorkspaceAlert';
 import StudentRequestPage from './StudentRequestPage';
@@ -10,6 +10,8 @@ import ComplaintPhotos from '../common/ComplaintPhotos';
 import { studentAPI } from '../../services/api';
 import { useSearchParams } from 'react-router-dom';
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const { Text, Paragraph } = Typography;
 
@@ -356,7 +358,7 @@ export default function MyComplaints() {
           </>
         }
       >
-        <Table
+        <RegisterTable
           rowKey="id"
           loading={loading}
           dataSource={filteredComplaints}
@@ -411,8 +413,8 @@ export default function MyComplaints() {
               render: (_, row) => <ComplaintPhotos role="student" complaint={row} />,
             },
           ]}
-          expandable={{
-            expandedRowRender: row => (
+          detail={row => (
+              <ExpandDetail title={row.subject} meta={[{ label: 'Complaint', value: `#CMP-${row.id}` }]}>
               <div className="space-y-2">
                 <Paragraph style={{ marginBottom: 4 }}>{row.description}</Paragraph>
                 {row.AssignedTo && <Text type="secondary">Assigned to: {row.AssignedTo.userName}</Text>}
@@ -428,8 +430,8 @@ export default function MyComplaints() {
                   </div>
                 )}
               </div>
-            ),
-          }}
+              </ExpandDetail>
+          )}
         />
       </RequestPanel>
     </div>

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Table } from 'antd';
+import { Button } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import api from '../../services/api';
 import '../workflow/ApprovalPreview.css';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail from '../common/table/ExpandDetail';
 
 const counters=[
   ['enrolled','Enrolled'],['inside','Currently in hostel'],['outside','Outside'],
@@ -37,27 +39,29 @@ export default function ExitMessStrength() {
     {data&&<div className="ap-stack">
       <section className="ap-card">
         <h3>Hostel presence</h3>
-        <Table rowKey="name" size="small" pagination={false} scroll={{x:560}}
+        <RegisterTable rowKey="name" size="small" pagination={false} scroll={{x:560}}
           columns={[{title:'Hostel',dataIndex:'name'},...columns]}
           dataSource={[...data.hostels,{name:'Total',...data.totals}]}/>
         <p>Currently in hostel includes enrolled students with no movement recorded.</p>
       </section>
       <section className="ap-card"><h3>Today’s meal projections</h3>
         <p>Projections start from residents with verified hostel movement.</p>
-        <Table rowKey="label" size="small" pagination={false} scroll={{x:520}} dataSource={data.meals}
+        <RegisterTable rowKey="label" size="small" pagination={false} scroll={{x:520}} dataSource={data.meals}
           columns={[{title:'Meal',dataIndex:'label'},{title:'Time (IST)',dataIndex:'time'},
             {title:'Projected verified presence',render:(_,row)=>row.passed?'Time passed':row.projected}]}
-          expandable={{rowExpandable:row=>!row.passed,expandedRowRender:row=>
-            <p>{row.departures} expected to leave · {row.returns} expected to return before this meal.</p>}}/>
+          canExpand={row=>!row.passed} detail={row=>
+            <ExpandDetail title={row.label} meta={[{label:'Time (IST)',value:row.time}]}>
+              <p>{row.departures} expected to leave · {row.returns} expected to return before this meal.</p>
+            </ExpandDetail>}/>
       </section>
       <section className="ap-card"><h3>Reduction estimates</h3>
-        <Table rowKey="id" size="small" pagination={{pageSize:8}} scroll={{x:570}} dataSource={data.reductions}
+        <RegisterTable rowKey="id" size="small" pagination={{pageSize:8}} scroll={{x:570}} dataSource={data.reductions}
           columns={[{title:'Request',render:(_,row)=>'EX-'+row.id},{title:'Requested days',dataIndex:'requestedDays'},
             {title:'Verified days',render:(_,row)=>row.actualDays??'—'},{title:'Estimated days',dataIndex:'candidateDays'}]}
-          expandable={{expandedRowRender:row=><div>
+          detail={row=><ExpandDetail title={'EX-'+row.id}>
             <p>{row.reason}</p>
             <p>{row.checkoutAt&&'Checkout '+asTime(row.checkoutAt)}{row.checkinAt&&' · Check-in '+asTime(row.checkinAt)}</p>
-          </div>}}/>
+          </ExpandDetail>}/>
       </section>
     </div>}
   </main>;

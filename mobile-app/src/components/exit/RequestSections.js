@@ -28,14 +28,14 @@ export function TripContact({ trip, place = false }) {
   const destination = place && trip.destination ? [trip.destination, trip.purpose].filter(Boolean).join(' · ') : '';
   if (!phone && !reason && !destination) return null;
   return <Card style={s.card}>
-    <SectionTitle title="Trip details" />
+    <SectionTitle title="Exit details" />
     {!!destination && <View style={s.field}>
       <Text style={s.caption}>Going to</Text>
       <Text selectable style={s.value}>{destination}</Text>
     </View>}
     {!!phone && <View style={[s.field, s.contactRow]}>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={s.caption}>Contact during the trip</Text>
+        <Text style={s.caption}>Contact during the exit</Text>
         <Text selectable style={s.phone}>{phone}</Text>
       </View>
       <Touchable accessibilityRole="button" accessibilityLabel={'Call ' + phone}

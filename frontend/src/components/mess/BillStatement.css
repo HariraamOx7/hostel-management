@@ -1,0 +1,17 @@
+/* One student's bill as a short statement: labels left, figures right. */
+.bill-statement { container-type: inline-size; color: #1e293b; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bill-statement-groups { display: grid; gap: 16px; padding-top: 12px; }
+.bill-statement h5 { margin: 0 0 4px; color: #475569; font-size: 12px; font-weight: 600; }
+.bill-statement dl { margin: 0; }
+.bill-statement dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 5px 0; border-bottom: 0.5px solid #e2e8f0; }
+.bill-statement dt { color: #475569; }
+.bill-statement dd { margin: 0; font-weight: 600; text-align: right; white-space: nowrap; }
+.bill-statement .bill-statement-total { margin-top: 12px; }
+.bill-statement .bill-statement-total > div { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; font-size: 15px; }
+.bill-statement .bill-statement-total dt { color: #1e293b; font-weight: 600; }
+.bill-statement .bill-statement-total dd { font-weight: 700; }
+
+/* Side by side when there is room (the expanded row), stacked in the drawer and on phones. */
+@container (min-width: 620px) {
+  .bill-statement-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+}

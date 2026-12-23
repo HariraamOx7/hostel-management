@@ -2,15 +2,19 @@ import SidePanel from '../common/SidePanel';
 import InventoryProcurementPanel from './InventoryProcurementPanel';
 import MonthSelector from '../common/MonthSelector';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, Card, Form, Input, Modal, Select, Space, Tag, Typography } from 'antd';
 import { message } from '../common/workspaceFeedback';
-import { Boxes, Plus, RefreshCw, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
+import RowActions from '../common/RowActions';
+import RefreshButton from '../common/RefreshButton';
 import Alert from '../common/WorkspaceAlert';
 import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import SelectionOptions from '../common/SelectionOptions';
 import dayjs from 'dayjs';
 import { adminAPI, inventoryAPI } from '../../services/api';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail, { ExpandSection } from '../common/table/ExpandDetail';
 
 export default function ManageInventories() {
   const [inventories, setInventories] = useState([]);
@@ -79,37 +83,36 @@ export default function ManageInventories() {
   );
 
   return <section className="module-page" aria-labelledby="manage-inventories-title">
-    <WorkspacePageHeader id="manage-inventories-title" title="Manage Inventories" icon={Boxes}
+    <WorkspacePageHeader id="manage-inventories-title" title="Manage Inventories"
       description="Assign hostels to inventories and manage their billing policies." />
     <Card>
       <WorkspaceToolbar className="mb-4">
         <Input aria-label="Search inventories" className="workspace-search" prefix={<Search size={16} aria-hidden="true" />}
           placeholder="Search by inventory or hostel" allowClear value={search} onChange={event => setSearch(event.target.value)} />
         <div className="workspace-toolbar-actions">
-          <Button onClick={load} loading={loading} icon={<RefreshCw size={16} />}>Refresh</Button>
+          <RefreshButton onClick={load} loading={loading} />
           <Button type="primary" onClick={() => open()} icon={<Plus size={16} />}>Create inventory</Button>
         </div>
       </WorkspaceToolbar>
       {error && <Alert type="error" showIcon title={error} className="mb-4" />}
-      <Table rowKey="id" loading={loading} dataSource={visibleInventories} scroll={{ x: 940 }}
+      <RegisterTable canExpand={pool => Boolean(pool.description)} detail={pool => <ExpandDetail title={pool.name}><p>{pool.description}</p></ExpandDetail>}
+        rowKey="id" loading={loading} dataSource={visibleInventories} scroll={{ x: 760 }}
         locale={{ emptyText: query ? 'No inventories match your search' : 'No inventories yet' }} columns={[
       { title: 'Inventory', dataIndex: 'name' },
-      { title: 'Consumption & billing', render: (_, pool) => <Space orientation="vertical">
-        <Tag color={pool.billing_policy?.mode === 'shared' ? 'blue' : 'default'}>{pool.billing_policy?.mode === 'shared' ? 'Shared inventory rate' : 'Hostel-wise attribution'}</Tag>
+      { title: 'Billing', className: 'hide-phone', render: (_, pool) => <Space orientation="vertical" size={2}>
+        <Tag color={pool.billing_policy?.mode === 'shared' ? 'blue' : 'default'}>{pool.billing_policy?.mode === 'shared' ? 'Shared rate' : 'Hostel-wise'}</Tag>
         {(pool.billing_policies || []).filter(policy => policy.effective_from > dayjs().startOf('month').format('YYYY-MM-DD')).map(policy => <Typography.Text key={policy.id} type="secondary">{policy.effective_from.slice(0, 7)}: {policy.mode === 'shared' ? 'Shared inventory' : 'Hostel-wise'}</Typography.Text>)}
       </Space> },
-      { title: 'Assigned hostels', render: (_, pool) => pool.hostels.length ? pool.hostels.map(hostel => <Tag key={hostel.id}>{hostel.name}</Tag>) : 'No hostels assigned' },
-      { title: 'Description', dataIndex: 'description' },
-      { title: 'Procurement', key: 'procurement', width: 160, render: (_, pool) => <Space orientation="vertical">
-        <Tag color={pool.procurement_enabled ? 'green' : 'default'}>{pool.procurement_enabled ? 'On' : 'Off'}</Tag>
-        <Button aria-label={`Set up procurement for ${pool.name}`} onClick={() => setProcurement(pool)}>Set up</Button>
-      </Space> },
-      { title: 'Actions', key: 'actions', align: 'center', width: 240, render: (_, pool) => <Space>
-        <Button disabled={Boolean(deletingId)} onClick={() => open(pool)}>Edit / assign hostels</Button>
-        <Button danger loading={deletingId === pool.id} disabled={Boolean(deletingId) || pool.hostels.length > 0}
-          title={pool.hostels.length ? 'Reassign all hostels before deleting this inventory.' : 'Delete inventory'}
-          onClick={() => remove(pool)}>Delete</Button>
-      </Space> },
+      { title: 'Assigned hostels', render: (_, pool) => pool.hostels.length ? <Space size={[4, 4]} wrap>{pool.hostels.map(hostel => <Tag className="m-0" key={hostel.id}>{hostel.name}</Tag>)}</Space> : 'No hostels assigned' },
+      { title: 'Procurement', key: 'procurement', width: 120, className: 'hide-phone', render: (_, pool) => <Tag color={pool.procurement_enabled ? 'green' : 'default'}>{pool.procurement_enabled ? 'On' : 'Off'}</Tag> },
+      { title: 'Actions', key: 'actions', align: 'right', width: 184, render: (_, pool) => <RowActions
+        label={`More actions for ${pool.name}`}
+        primary={{ label: 'Assign hostels', disabled: Boolean(deletingId), loading: deletingId === pool.id, onClick: () => open(pool) }}
+        items={[
+          { key: 'procurement', label: 'Set up procurement', onClick: () => setProcurement(pool) },
+          { key: 'delete', label: 'Delete', danger: true, disabled: Boolean(deletingId) || pool.hostels.length > 0,
+            hint: 'Reassign its hostels first', onClick: () => remove(pool) },
+        ]} /> },
       ]} />
     </Card>
     <SidePanel title={editing?.id ? 'Edit inventory and assignments' : 'Create inventory'} open={Boolean(editing)}

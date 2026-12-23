@@ -1,11 +1,12 @@
 import { DatePicker } from '../common/MomentPickers';
 // src/pages/Mess/HostelAdditionalIncome.jsx
 import React, { useState, useEffect } from 'react';
-import { Card, Table, Button, Space, Tag, Spin, Typography } from 'antd';
+import { Card, Button, Space, Tag, Spin, Typography } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { SearchOutlined, ReloadOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
 import { messAPI } from '../../services/api'; // Adjust path to your API service file
 import moment from 'moment';
+import RegisterTable from '../common/table/RegisterTable';
 
 const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
@@ -154,7 +155,7 @@ const HostelAdditionalIncome = () => {
       </div>
 
       <Spin spinning={loading}> {/* Show loading spinner while data is being fetched */}
-        <Table
+        <RegisterTable
           dataSource={adjustments}
           columns={columns}
           rowKey="id"

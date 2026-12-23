@@ -3,7 +3,7 @@ import MomentMonthSelector from '../common/MomentMonthSelector';
 import { PermissionButton as Button, PermissionModal as Modal } from '../common/PermissionControls';
 import { DatePicker } from '../common/MomentPickers';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Table, Select, Space, Typography, Tag, Switch, Form, InputNumber, ConfigProvider, Input, Row, Col } from 'antd';
+import { Select, Space, Typography, Tag, Switch, Form, InputNumber, ConfigProvider, Input, Row, Col } from 'antd';
 import { message } from '../common/workspaceFeedback';
 import WorkspaceToolbar from '../common/WorkspaceToolbar';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
@@ -14,6 +14,8 @@ import * as XLSX from 'xlsx';
 import { downloadStockBulkImportTemplate, validateStockExcelImportHeaders, mapExcelRowToStock } from '../../utils/bulkImportUtils';
 import moment from 'moment';
 import InventoryPageHeader, { inventoryTheme } from './InventoryPageHeader';
+import RegisterTable from '../common/table/RegisterTable';
+import StockBatches from './StockBatches';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -284,16 +286,14 @@ const StockManagement = () => {
   const columns = [
     {
       title: 'Material name',
-      key: 'item_name',
-      width: '23%',
+      key: 'item_name', width: 260,
       sorter: (a, b) => (a.item_name || '').localeCompare(b.item_name || ''),
       render: (_, r) => <Text strong className="text-slate-700">{r.item_name}</Text>,
     },
     {
       title: 'Category',
       dataIndex: 'category',
-      key: 'category',
-      width: '14%',
+      key: 'category', width: 220,
       sorter: (a, b) => (a.category || '').localeCompare(b.category || ''),
       render: (category) => (
         <Tag variant="filled" className="mess-stock-status is-neutral">
@@ -304,22 +304,20 @@ const StockManagement = () => {
     {
       title: 'Unit',
       dataIndex: 'unit',
-      key: 'unit',
-      width: '8%',
+      key: 'unit', width: 80,
       align: 'center',
       sorter: (a, b) => (a.unit || '').localeCompare(b.unit || ''),
     },
     {
       title: 'Current stock',
-      key: 'current_stock',
-      width: '14%',
+      key: 'current_stock', width: 170,
       align: 'right',
       sorter: (a, b) => Number(a.current_stock || 0) - Number(b.current_stock || 0),
       render: (_, r) => {
         const stock = parseFloat(r.current_stock || 0);
         const minStock = parseFloat(r.minimum_stock || 0);
         return (
-          <div className="mess-table-detail" style={{ alignItems: 'flex-end' }}>
+          <div className="stock-level">
             <Text strong style={{ fontVariantNumeric: 'tabular-nums' }}>{stock.toFixed(2)}</Text>
             <span>Min: {minStock.toFixed(2)}</span>
           </div>
@@ -327,15 +325,14 @@ const StockManagement = () => {
       },
     },
     ...(stocks.some(row=>row.inbound_quantity!=null) ? [{
-      title: 'On the way', dataIndex: 'inbound_quantity', key: 'inbound_quantity', align: 'right',
+      title: 'On the way', dataIndex: 'inbound_quantity', key: 'inbound_quantity', width: 120, align: 'right',
       sorter: (a,b)=>Number(a.inbound_quantity||0)-Number(b.inbound_quantity||0),
       render: value=>Number(value||0).toFixed(2),
     }] : []),
     {
       title: 'Weighted unit rate',
       dataIndex: 'price',
-      key: 'price',
-      width: '13%',
+      key: 'price', width: 150,
       align: 'right',
       sorter: (a, b) => Number(a.price || 0) - Number(b.price || 0),
       render: (p) => (
@@ -347,8 +344,7 @@ const StockManagement = () => {
     {
       title: 'Stock value',
       dataIndex: 'stock_value',
-      key: 'stock_value',
-      width: '12%',
+      key: 'stock_value', width: 140,
       align: 'right',
       sorter: (a, b) => Number(a.stock_value || 0) - Number(b.stock_value || 0),
       render: (val) => (
@@ -359,8 +355,7 @@ const StockManagement = () => {
     },
     {
       title: 'Stock status',
-      key: 'status',
-      width: '9%',
+      key: 'status', width: 120,
       align: 'center',
       sorter: (a, b) =>
         Number(parseFloat(a.current_stock) <= parseFloat(a.minimum_stock)) -
@@ -376,8 +371,7 @@ const StockManagement = () => {
     },
     {
       title: 'Actions',
-      key: 'actions',
-      width: '7%',
+      key: 'actions', width: 100,
       align: 'right',
       render: (_, record) => (
         <Button
@@ -460,7 +454,8 @@ const StockManagement = () => {
             </Text>
           </WorkspaceToolbar>
 
-          <Table
+          <RegisterTable
+            detail={item => <StockBatches item={item} />}
             rowKey="key"
             dataSource={filteredData}
             columns={columns}
@@ -470,7 +465,7 @@ const StockManagement = () => {
               showSizeChanger: true,
               showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} items`,
             }}
-            scroll={{ x: 960 }}
+            scroll={{ x: 1360 }}
             locale={{ emptyText: 'No stock items match your current filters.' }}
           />
         </div>

@@ -3,10 +3,10 @@ import WorkspacePageHeader from '../common/WorkspacePageHeader';
 import WorkspaceTableSummary from '../common/WorkspaceTableSummary';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  Card, Form, Input, Button, InputNumber,
+  Form, Input, Button, InputNumber,
   Typography, Row, Col,
   Space, Skeleton,
-  Tag, Modal, Switch, Tabs, Table
+  Tag, Modal, Switch
 } from 'antd';
 import Alert from '../common/WorkspaceAlert';
 import { message } from '../common/workspaceFeedback';
@@ -17,6 +17,11 @@ import { adminAPI } from '../../services/api';
 import HostelDetailsModal from './HostelDetailsModal';
 import AssignHostelBatches from './AssignHostelBatches';
 import './AdminWorkspace.css';
+import RegisterTable from '../common/table/RegisterTable';
+import ExpandDetail, { ExpandSection } from '../common/table/ExpandDetail';
+import RowActions from '../common/RowActions';
+import RefreshButton from '../common/RefreshButton';
+import SidePanel from '../common/SidePanel';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -74,7 +79,7 @@ const CreateHostelSection = ({ onCreated }) => {
   };
 
   return (
-    <Card title="Hostel details" className="max-w-4xl">
+    <>
       {componentLoading ? <RegistrationSkeleton /> : (
         <Form
           form={form}
@@ -150,13 +155,13 @@ const CreateHostelSection = ({ onCreated }) => {
           </Space>
         </Form>
       )}
-    </Card>
+    </>
   );
 };
 
 // ─── Manage Hostels Section ──────────────────────────────────
 
-const ManageHostelsSection = () => {
+const ManageHostelsSection = ({ revision }) => {
   const [batchHostel, setBatchHostel] = useState(null);
   const [hostels, setHostels] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -181,7 +186,7 @@ const ManageHostelsSection = () => {
     } finally {
       if (sequence === request.current) setLoading(false);
     }
-  }, [search, includeInactive]);
+  }, [search, includeInactive, revision]);
 
   useEffect(() => { fetchHostels(); return () => { request.current += 1; }; }, [fetchHostels]);
 
@@ -215,33 +220,39 @@ const ManageHostelsSection = () => {
           <Switch id="show-inactive-hostels" size="small" aria-label="Show inactive hostels" checked={includeInactive} onChange={setIncludeInactive} />
           <label htmlFor="show-inactive-hostels">Show inactive</label>
         </Space>
-        <Button loading={loading} onClick={fetchHostels}>Refresh</Button>
+        <RefreshButton loading={loading} onClick={fetchHostels} />
       </div>
 
       {error && <div className="workspace-data-content"><Alert type="error" showIcon title={error} /></div>}
       {!loading && !error && <WorkspaceTableSummary entries={[
         ['Hostels', stats.total], ['Total beds', stats.capacity], ['Total rooms', stats.rooms],
       ]} />}
-      <Table rowKey="id" loading={loading} dataSource={error ? [] : hostels} scroll={{ x: 1220 }} pagination={{ pageSize: 10 }}
+      <RegisterTable rowKey="id" loading={loading} dataSource={error ? [] : hostels} scroll={{ x: 'max-content' }} pagination={{ pageSize: 10 }}
         locale={{ emptyText: error ? 'Hostels could not be loaded.' : search ? 'No hostels match your search.' : 'No hostels yet.' }}
+        detail={hostel => <ExpandDetail title={hostel.name}>
+          <ExpandSection title="Contact"><p>{[hostel.contact_number, hostel.email].filter(Boolean).join(' · ') || 'No contact recorded.'}</p></ExpandSection>
+          <ExpandSection title="Address"><p>{hostel.address || 'No address recorded.'}</p></ExpandSection>
+        </ExpandDetail>}
         columns={[
-          { title: 'Hostel', key: 'name', width: 230, render: (_, hostel) => <><Text strong>{hostel.name}</Text>
+          { title: 'Hostel', key: 'name', render: (_, hostel) => <><Text strong>{hostel.name}</Text>
+            {!hostel.is_active && <Tag variant="filled" className="ml-2">Inactive</Tag>}
             {hostel.address && <div><Text type="secondary">{hostel.address}</Text></div>}</> },
-          { title: 'Status', key: 'status', render: (_, hostel) => <Tag variant="filled" color={hostel.is_active ? 'processing' : 'default'}>{hostel.is_active ? 'Active' : 'Inactive'}</Tag> },
-          { title: 'Rooms', key: 'rooms', align: 'right', render: (_, hostel) => roomCount(hostel) },
-          { title: 'Beds', dataIndex: 'capacity', align: 'right' },
-          { title: 'Student beds free', dataIndex: 'studentFreeBeds', align: 'right' },
-          { title: 'Staff beds free', dataIndex: 'staffFreeBeds', align: 'right' },
-          { title: 'Unavailable rooms', dataIndex: 'unavailableRooms', align: 'right' },
-          { title: 'Contact', key: 'contact', render: (_, hostel) => <>{hostel.contact_number || '—'}{hostel.email && <div>{hostel.email}</div>}</> },
-          { title: 'Assigned batches', key: 'batches', render: (_, hostel) => hostel.batches?.length ? hostel.batches.map(batch => (
-            <div key={batch.id}>{(batch.college ?? 'nec').toUpperCase()} · {batch.name} ({batch.gender || 'Gender needs setup'})</div>
-          )) : '—' },
-          { title: 'Actions', key: 'actions', width: 260, align: 'right', render: (_, hostel) => <Space wrap>
-            <Button size="small" onClick={() => setBatchHostel(hostel)} disabled={!hostel.is_active}>Assign batches</Button>
-            <Button size="small" onClick={() => setSelectedHostelId(hostel.id)} disabled={Boolean(deletingId)} aria-label={`Edit ${hostel.name}`}>Edit details</Button>
-            <Button size="small" danger loading={deletingId === hostel.id} disabled={Boolean(deletingId)} onClick={() => remove(hostel)} aria-label={`Delete ${hostel.name}`}>Delete</Button>
-          </Space> },
+          { title: 'Rooms', key: 'rooms', align: 'right', width: 88, className: 'hide-phone', render: (_, hostel) => roomCount(hostel) },
+          { title: 'Beds', dataIndex: 'capacity', align: 'right', width: 88, className: 'hide-phone' },
+          { title: 'Free beds', key: 'free', className: 'hide-phone', render: (_, hostel) => !roomCount(hostel)
+            ? <Text type="secondary">No rooms set up</Text>
+            : <>{hostel.studentFreeBeds ?? 0} student · {hostel.staffFreeBeds ?? 0} staff
+              {hostel.unavailableRooms > 0 && <div><Text type="secondary">{hostel.unavailableRooms} {hostel.unavailableRooms === 1 ? 'room' : 'rooms'} unavailable</Text></div>}</> },
+          { title: 'Batches', key: 'batches', className: 'hide-phone', render: (_, hostel) => hostel.batches?.length
+            ? <Space size={[4, 4]} wrap>{hostel.batches.map(batch => <Tag key={batch.id} className="m-0" title={batch.gender || 'Gender needs setup'}>{(batch.college ?? 'nec').toUpperCase()} · {batch.name}</Tag>)}</Space>
+            : <Text type="secondary">None</Text> },
+          { title: 'Actions', key: 'actions', width: 176, align: 'right', render: (_, hostel) => <RowActions
+            label={`More actions for ${hostel.name}`}
+            primary={{ label: 'Assign batches', onClick: () => setBatchHostel(hostel), disabled: !hostel.is_active, loading: deletingId === hostel.id }}
+            items={[
+              { key: 'edit', label: 'Edit details', disabled: Boolean(deletingId), onClick: () => setSelectedHostelId(hostel.id) },
+              { key: 'delete', label: 'Delete', danger: true, disabled: Boolean(deletingId), onClick: () => remove(hostel) },
+            ]} /> },
         ]} />
       <HostelDetailsModal hostelId={selectedHostelId} onClose={() => setSelectedHostelId(null)}
         onSaved={() => { setSelectedHostelId(null); fetchHostels(); }} />
@@ -253,18 +264,19 @@ const ManageHostelsSection = () => {
 // ─── Main Combined Page ──────────────────────────────────────
 
 const HostelHub = ({ initialTab = 'manage' }) => {
-  const [activeTab, setActiveTab] = useState(initialTab);
-  useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
+  const [creating, setCreating] = useState(initialTab === 'create');
+  const [revision, setRevision] = useState(0);
+  useEffect(() => { setCreating(initialTab === 'create'); }, [initialTab]);
 
   return (
     <section className="module-page admin-hostels" aria-labelledby="hostels-title">
       <WorkspacePageHeader id="hostels-title" title="Manage Hostels" description="Manage hostel capacity and batch assignments.">
-        {activeTab === 'manage' && <Button type="primary" icon={<Plus size={15} />} onClick={() => setActiveTab('create')}>Create hostel</Button>}
+        <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)}>Create hostel</Button>
       </WorkspacePageHeader>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} destroyOnHidden items={[
-        { key: 'manage', label: 'Hostel directory', children: <ManageHostelsSection /> },
-        { key: 'create', label: 'Create Hostel', children: <CreateHostelSection onCreated={() => setActiveTab('manage')} /> },
-      ]} />
+      <ManageHostelsSection revision={revision} />
+      <SidePanel title="Create hostel" open={creating} footer={null} onCancel={() => setCreating(false)} destroyOnHidden>
+        <CreateHostelSection onCreated={() => { setCreating(false); setRevision(value => value + 1); }} />
+      </SidePanel>
     </section>
   );
 };
