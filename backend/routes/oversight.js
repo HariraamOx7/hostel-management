@@ -1,3 +1,4 @@
+import { managementDocument, managementWorkbook, managementPdf } from '../services/managementReportTemplate.js';
 import { ExitRequest } from '../models/exitRequest.js';
 import { campusSummary } from '../services/campusPresence.js';
 import { expectedReturn, lastHostelEvent, movementStatus } from '../services/exitMovement.js';
@@ -6,7 +7,7 @@ import { Router } from 'express';
 import { createHash } from 'node:crypto';
 import { managementReports, managementFormats, managementReportRoles } from '../../shared/managementReports.js';
 import { getDetailedRoomOccupancyAnalysis, listRoomOccupancyDetails } from '../services/roomOccupancy.js';
-import { studentReport, attendanceReport, managementPeriod, financeReport, exportReportTables, reportWorkbook, reportCsv, reportPdf } from '../services/managementReports.js';
+import { studentReport, attendanceReport, managementPeriod, financeReport, exportReportTables, reportCsv } from '../services/managementReports.js';
 import { Op } from 'sequelize';
 import { auth, authorize } from '../middleware/auth.js';
 import {
@@ -317,8 +318,15 @@ router.post('/reports/:kind/download', ...management(async (req, res, access) =>
   const report = await loadManagementReport(req, access);
   if (version !== reportVersion(report)) throw fail('The report changed. Refresh the preview before downloading.', 409);
   const tables = exportReportTables(report, view);
-  const buffer = format === 'xlsx' ? await reportWorkbook(tables)
-    : format === 'pdf' ? await reportPdf(tables, report.title) : reportCsv(tables);
+  const scope = [
+    ['Hostel scope', access.hostels.find(hostel => hostel.id === Number(req.query.hostel))?.name || 'All permitted hostels'],
+    ...(req.query.college ? [['College', req.query.college.toUpperCase()]] : []),
+    ...(req.query.from ? [['Attendance period', [req.query.from, req.query.to].filter(Boolean).join(' to ')]] : []),
+    ...(report.id === 'attendance' ? [['Attendance view', req.query.view === 'monthly' ? 'Monthly' : 'Daily']] : []),
+  ];
+  const document = managementDocument(tables, { title: report.title, scope, note: report.note });
+  const buffer = format === 'xlsx' ? await managementWorkbook(document)
+    : format === 'pdf' ? await managementPdf(document) : reportCsv([tables[1]]);
   const filename = report.title.replaceAll(' ', '-') + '.' + format;
   const mime = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf', csv: 'text/csv' }[format];
   if (req.query.encoding === 'base64') return json(res, { filename, mime, base64: buffer.toString('base64') });

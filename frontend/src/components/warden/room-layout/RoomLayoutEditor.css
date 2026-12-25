@@ -20,6 +20,7 @@
 .layout-gallery svg { width: 30px; height: 30px; fill: none; stroke: var(--c-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .layout-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); font-size: var(--text-base); }
 .layout-setting .ant-input-number { width: 92px; }
+.layout-setting .ant-select { min-width: 126px; }
 .layout-shape-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); padding-top: var(--space-12); border-top: 1px solid var(--c-border); }
 
 .layout-tray h3 span { margin-left: var(--space-4); color: var(--c-muted); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
@@ -82,3 +83,13 @@
 @media (max-width: 640px) {
   .layout-floors > p { width: 100%; margin: 0; }
 }
+
+.layout-size-control { display: flex; align-items: center; gap: 4px; }
+.layout-size-control .ant-input-number { width: 66px; }
+
+.layout-room-insertion { cursor: pointer; }
+.layout-room-insertion circle { fill: var(--c-primary); stroke: var(--c-surface); stroke-width: 1; }
+.layout-room-insertion .layout-room-insertion-hit { fill: transparent; stroke: none; }
+.layout-room-insertion path { fill: none; stroke: var(--c-surface); stroke-width: 1.5; pointer-events: none; }
+.layout-room-insertion:hover circle:not(.layout-room-insertion-hit),
+.layout-room-insertion:focus-visible circle:not(.layout-room-insertion-hit) { stroke: var(--c-primary); stroke-width: 3; }

@@ -19,6 +19,10 @@ export const SPACE_TYPES = [
   { value: 'stairs', label: 'Stairs', short: 'Stairs' },
   { value: 'washroom', label: 'Washroom', short: 'Wash' },
   { value: 'office', label: 'Office', short: 'Office' },
+  { value: 'reception', label: 'Reception', short: 'Reception' },
+  { value: 'store', label: 'Store', short: 'Store' },
+  { value: 'mess', label: 'Mess', short: 'Mess' },
+  { value: 'utility', label: 'Utility room', short: 'Utility' },
   { value: 'entrance', label: 'Entrance', short: 'Entry' },
   { value: 'gap', label: 'Gap', short: '' },
 ];
@@ -40,7 +44,7 @@ export function parseSlot(slot) {
 }
 
 export function floorSpaces(floor) {
-  return floor.wings.flatMap(wing => wing.sides.flatMap(side => [...side.outer, ...side.inner]));
+  return [...floor.wings.flatMap(wing => wing.sides.flatMap(side => [...side.outer, ...side.inner])), ...(floor.freeSpaces || [])];
 }
 
 export function roomSlots(layout) {
@@ -191,12 +195,18 @@ function wingGeometry(wing) {
       const at = (x, y) => [edge.a[0] + edge.u[0] * x + right[0] * direction * y, edge.a[1] + edge.u[1] * x + right[1] * direction * y];
       const drawn = Math.max(width, 6);
       items.forEach((space, index) => {
-        const from = start + index * drawn + 1.5;
-        const to = start + (index + 1) * drawn - 1.5;
+        const center = start + (index + 0.5) * drawn;
+        const renderedWidth = space.w ?? drawn - 3;
+        const height = space.h ?? ROOM_DEPTH - 2;
+        const from = center - renderedWidth / 2;
+        const to = center + renderedWidth / 2;
+        const near = CORRIDOR + 2;
+        const far = near + height;
         spaces.push({
-          id: space.id, type: space.type, wingId: wing.id, side, row, width,
-          corners: [at(from, CORRIDOR + 2), at(to, CORRIDOR + 2), at(to, CORRIDOR + ROOM_DEPTH), at(from, CORRIDOR + ROOM_DEPTH)],
-          center: at((from + to) / 2, CORRIDOR + ROOM_DEPTH / 2 + 1),
+          id: space.id, type: space.type, label: space.label, wingId: wing.id, side, row,
+          width: renderedWidth, height, slotWidth: width,
+          corners: [at(from, near), at(to, near), at(to, far), at(from, far)],
+          center: at(center, (near + far) / 2),
         });
       });
     }
@@ -206,7 +216,12 @@ function wingGeometry(wing) {
 
 export function floorGeometry(floor) {
   const wings = floor.wings.map(wingGeometry);
-  const spaces = wings.flatMap(wing => wing.spaces);
+  const spaces = [
+    ...wings.flatMap(wing => wing.spaces),
+    ...(floor.freeSpaces || []).map(space => ({
+      ...space, width: space.w, height: space.h, corners: extraCorners(space), center: [space.x, space.y],
+    })),
+  ];
   const extras = floor.extras.map(extra => ({ ...extra, corners: extraCorners(extra), center: [extra.x, extra.y] }));
   const all = [
     ...wings.flatMap(wing => wing.points.flatMap(([x, y]) => [[x - CORRIDOR, y - CORRIDOR], [x + CORRIDOR, y + CORRIDOR]])),
@@ -265,7 +280,7 @@ export function floorIssues(floor, geometry = floorGeometry(floor)) {
     wing.turns.forEach((angle, side) => {
       if (angle > MAX_TURN) issues.push({ kind: 'sharp', message: `Corner ${side + 1}${where} is too sharp. Open it to at least 45°.` });
     });
-    const short = [...new Set(wing.spaces.filter(space => space.width < MIN_ROOM_WIDTH - 0.01).map(space => space.side + 1))];
+    const short = [...new Set(wing.spaces.filter(space => space.slotWidth < MIN_ROOM_WIDTH - 0.01).map(space => space.side + 1))];
     if (short.length) issues.push({ kind: 'short', message: `Side ${short.join(', ')}${where} is too short for its rooms. Make it longer or remove rooms.` });
   });
 
@@ -360,12 +375,29 @@ export function validateLayout(input) {
       const sides = list(wing.sides, count, count, `The sides on ${label} do not match its corners.`).map(side => {
         const row = value => list(value, 0, LAYOUT_LIMITS.spaces, `A side on ${label} has too many spaces.`).map(space => {
           if (!spaceTypes.has(space?.type)) fail(`A space on ${label} has an unknown type.`);
-          return { id: id(space.id, ids, /^[a-z0-9-]{1,32}$/i), type: space.type };
+          if (space.label != null && typeof space.label !== 'string') fail('A space label must be text.');
+          return {
+            id: id(space.id, ids, /^[a-z0-9-]{1,32}$/i), type: space.type,
+            ...(space.label?.trim() && { label: name(space.label, 'A space label') }),
+            ...(space.w != null && { w: number(space.w, 'A space width', 20, 2000) }),
+            ...(space.h != null && { h: number(space.h, 'A space height', 20, 2000) }),
+          };
         });
         return { outer: row(side?.outer), inner: row(side?.inner) };
       });
       const trim = (Array.isArray(wing.trim) ? wing.trim : [0, 0]).slice(0, 2).map(value => number(value, `A wing on ${label}`, 0, 500));
       return { id: wingId, closed, trim: [trim[0] || 0, trim[1] || 0], points, sides };
+    });
+    const freeSpaces = list(floor.freeSpaces ?? [], 0, LAYOUT_LIMITS.spaces, `${label} has too many free spaces.`).map(space => {
+      if (!spaceTypes.has(space?.type)) fail(`A space on ${label} has an unknown type.`);
+      if (space.label != null && typeof space.label !== 'string') fail('A space label must be text.');
+      return {
+        id: id(space.id, ids, /^[a-z0-9-]{1,32}$/i), type: space.type,
+        ...(space.label?.trim() && { label: name(space.label, 'A space label') }),
+        x: number(space.x, 'A free space position'), y: number(space.y, 'A free space position'),
+        w: number(space.w, 'A free space width', 20, 2000), h: number(space.h, 'A free space height', 20, 2000),
+        rotation: number(space.rotation ?? 0, 'A free space angle', 0, 360),
+      };
     });
     if (ids.size > LAYOUT_LIMITS.spaces) fail(`${label} can have at most ${LAYOUT_LIMITS.spaces} spaces.`);
     const extras = list(floor.extras ?? [], 0, LAYOUT_LIMITS.extras, `${label} can have at most ${LAYOUT_LIMITS.extras} custom spaces.`).map(extra => ({
@@ -374,7 +406,7 @@ export function validateLayout(input) {
       w: number(extra.w, 'A custom space width', 20, 2000), h: number(extra.h, 'A custom space height', 20, 2000),
       rotation: number(extra.rotation ?? 0, 'A custom space angle', 0, 360),
     }));
-    return { id: floorId, number: floor.number, name: label, wings, extras };
+    return { id: floorId, number: floor.number, name: label, wings, extras, ...(freeSpaces.length && { freeSpaces }) };
   });
   return { version: LAYOUT_VERSION, revision: Number.isSafeInteger(input.revision) && input.revision > 0 ? input.revision : 0, floors };
 }

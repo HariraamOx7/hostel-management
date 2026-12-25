@@ -252,7 +252,6 @@ const WardenDashboard = () => {
     return { pathname: `/${view}`, search: query.toString() };
   };
   const queues = [
-    { view: 'legacy-gate-pass-requests', label: 'Pending legacy gate passes', count: stats.outpasses?.pending, icon: DoorOpen },
     { view: 'complaints', status: 'open', label: 'Open complaints', count: stats.pendingComplaints, icon: MessageSquare },
     { view: 'warden-day-red', label: 'Mess reductions to review', count: stats.pendingReductions, icon: Utensils },
   ].filter(queue => can(screenForView(queue.view, 'warden')));

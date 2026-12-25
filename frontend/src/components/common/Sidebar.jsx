@@ -136,7 +136,6 @@ const MENU_STRUCTURE = {
       title: 'Miscellaneous',
       items: [
         { id: 'holidays', label: 'Holidays', icon: CalendarDays },
-        { id: 'legacy-gate-pass-requests', label: 'Legacy Gate Pass Requests', icon: Clipboard },
         { id: 'exit-movement', label: 'Hostel Checkout and Check-in', icon: DoorOpen },
         { id: 'workflow-settings', label: 'Workflow Settings', icon: Settings },
         { id: 'rebate', label: 'Legacy Rebates', icon: CreditCard },
@@ -318,7 +317,6 @@ const Sidebar = ({ guardNavigation = apply => apply(), currentView, setCurrentVi
     'hostel-overview': 'dashboard',
     'create-hostel': 'hostels',
     items: 'inventory',
-    'outpass-approval': 'legacy-gate-pass-requests',
     stock: 'inventory',
     'inventory-transactions': 'inventory',
     'purchase-by-store': 'purchase-orders',

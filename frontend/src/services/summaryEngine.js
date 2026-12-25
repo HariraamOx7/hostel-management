@@ -105,8 +105,6 @@ export const buildOutpassSummary = (stats) => {
   return {
     text,
     cards,
-    navPath: '/legacy-gate-pass-requests',
-    navLabel: 'View Gate Passes',
     suggestions: ['Attendance', 'Complaints', 'Room occupancy'],
   };
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, InputNumber } from 'antd';
+import { Button, InputNumber, Select } from 'antd';
 import { Plus, RotateCw } from 'lucide-react';
 import { PRESETS } from '../../../../../shared/roomLayout.js';
 
@@ -9,7 +9,7 @@ const ICONS = {
   plus: 'M13 3V23M3 13H23', y: 'M4 5 13 13 22 5M13 13V23',
 };
 
-export default function ShapePanel({ floor, onShape, onRooms, onRotate, onAddSpace }) {
+export default function ShapePanel({ floor, onShape, onRooms, onRotate, onAddSpace, onAddRoom, selectedSide, onSelectSide }) {
   const polygon = floor.wings.length === 1 && floor.wings[0].closed ? floor.wings[0] : null;
   const counts = polygon?.sides.map(side => side.outer.length);
   return <div className="layout-shape">
@@ -32,7 +32,20 @@ export default function ShapePanel({ floor, onShape, onRooms, onRotate, onAddSpa
           placeholder="Mixed" onChange={count => { if (count != null) onRooms(count); }} />
       </div>
     </>}
+    <div className="layout-setting">
+      <span id="layout-edit-side">Edit a side</span>
+      <Select aria-labelledby="layout-edit-side" value={selectedSide} placeholder="Select side"
+        options={floor.wings.flatMap((wing, wingIndex) => wing.sides.map((_, index) => ({
+          value: wing.id + ':' + index,
+          label: (floor.wings.length > 1 ? `Wing ${wingIndex + 1}, ` : '') + `Side ${index + 1}`,
+        })))}
+        onChange={value => {
+          const [wingId, side] = value.split(':');
+          onSelectSide({ kind: 'side', wingId, side: Number(side) });
+        }} />
+    </div>
     <div className="layout-shape-actions">
+      <Button icon={<Plus size={16} />} onClick={onAddRoom}>Add custom room</Button>
       <Button icon={<Plus size={16} />} onClick={onAddSpace}>Add a custom space</Button>
       <Button icon={<RotateCw size={15} />} onClick={onRotate}>Rotate 15°</Button>
     </div>

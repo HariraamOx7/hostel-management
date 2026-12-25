@@ -155,3 +155,43 @@ test('refuses to overwrite a newer save and does not commit a failed one', async
   await assert.rejects(saveRoomLayout({ layout: { ...layout, revision: 3 }, placements: [] }, 2, failing.models), /Save failed/);
   assert.equal(failing.committed(), false);
 });
+
+test('preserves custom facility labels and annotations through validation and geometry', () => {
+  const floor = createFloor(0, buildPreset('hexagon'));
+  const [first, second] = floor.wings[0].sides[0].outer;
+  Object.assign(first, { type: 'reception', label: 'Front reception' });
+  Object.assign(second, { label: 'Store (unused)' });
+  const layout = validateLayout(layoutOf(floor));
+  const labels = floorGeometry(layout.floors[0]).spaces.map(space => space.label).filter(Boolean);
+  assert.deepEqual(labels, ['Front reception', 'Store (unused)']);
+  assert.equal(roomSlots(layout).has(`0-${first.id}`), false);
+  assert.equal(roomSlots(layout).has(`0-${second.id}`), true);
+});
+
+test('validates free room coordinates, keeps room slots, and detects corridor collisions', () => {
+  const floor = createFloor(0, buildPreset('hexagon'));
+  floor.freeSpaces = [{ id: 'free1', type: 'room', label: 'Mess', x: 0, y: 0, w: 54, h: 48, rotation: 15 }];
+  const layout = validateLayout(layoutOf(floor));
+  assert.equal(roomSlots(layout).has('0-free1'), true);
+  assert.deepEqual(floorIssues(layout.floors[0]), []);
+  const [x, y] = floor.wings[0].points[0];
+  Object.assign(floor.freeSpaces[0], { x, y });
+  assert.ok(floorIssues(floor).some(issue => issue.ids?.includes('free1')));
+});
+
+test('saves individual slot dimensions and detects oversized rooms', () => {
+  const floor = createFloor(0, buildPreset('hexagon'));
+  const [room, facility] = floor.wings[0].sides[0].outer;
+  Object.assign(room, { w: 35, h: 60 });
+  Object.assign(facility, { type: 'store', w: 32, h: 40 });
+  const saved = validateLayout(layoutOf(floor)).floors[0];
+  const shapes = floorGeometry(saved).spaces;
+  assert.equal(shapes.find(space => space.id === room.id).width, 35);
+  assert.equal(shapes.find(space => space.id === room.id).height, 60);
+  assert.equal(shapes.find(space => space.id === facility.id).height, 40);
+  assert.deepEqual(floorIssues(saved), []);
+  room.w = 180;
+  assert.ok(floorIssues(floor).some(issue => issue.ids?.includes(room.id)));
+  room.h = 5;
+  assert.throws(() => validateLayout(layoutOf(floor)), /height/);
+});

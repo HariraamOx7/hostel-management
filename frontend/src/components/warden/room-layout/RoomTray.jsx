@@ -21,8 +21,11 @@ export default function RoomTray({ floor, unplaced, hasRooms, picked, onPick, on
   const to = ordered.some(room => room.id === range.to) ? range.to : ordered.at(-1)?.id;
   const start = ordered.findIndex(room => room.id === from);
   const end = ordered.findIndex(room => room.id === to);
+  const roomIds = ordered.slice(Math.min(start, end), Math.max(start, end) + 1).map(room => room.id);
+  if (start > end) roomIds.reverse();
   const options = ordered.map(room => ({ value: room.id, label: String(room.room_number) }));
-  const needs = range.where === 'side' ? (['side', 'space'].includes(selection?.kind) ? '' : 'Select a side on the plan first.')
+  const selectedSide = selection?.kind === 'side' || (selection?.kind === 'space' && !floor.freeSpaces?.some(item => item.id === selection.id));
+  const needs = ['side', 'outer', 'inner'].includes(range.where) ? (selectedSide ? '' : 'Select a side on the plan first.')
     : range.where === 'from' ? (selection?.kind === 'space' ? '' : 'Select the first space on the plan first.') : '';
 
   if (!hasRooms) return <EmptyState title="No rooms in this hostel yet" reason="Add rooms in Manage Rooms, then place them here." />;
@@ -59,13 +62,13 @@ export default function RoomTray({ floor, unplaced, hasRooms, picked, onPick, on
         </div>
         <Select aria-label="Where to place them" value={range.where} onChange={where => setRange({ ...range, where })} options={[
           { value: 'floor', label: 'Empty spaces on this floor' }, { value: 'side', label: 'The selected side' },
+          { value: 'outer', label: 'Outside row of the selected side' }, { value: 'inner', label: 'Inside row of the selected side' },
           { value: 'from', label: 'Onwards from the selected space' },
         ]} />
         {needs && <p className="layout-hint">{needs}</p>}
-        {end < start && <p className="layout-error">The last room must come after the first.</p>}
-        <Button type="primary" ghost block disabled={Boolean(needs) || end < start}
-          onClick={() => onPlaceRange(ordered.slice(start, end + 1).map(room => room.id), range.where)}>
-          Place {Math.max(0, end - start + 1)} {end === start ? 'room' : 'rooms'}
+        <Button type="primary" ghost block disabled={Boolean(needs) || !roomIds.length}
+          onClick={() => onPlaceRange(roomIds, range.where)}>
+          Place {roomIds.length} {end === start ? 'room' : 'rooms'}
         </Button>
       </section>
     </>}

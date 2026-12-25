@@ -13,7 +13,7 @@ const ACTIONS = {
   ],
   warden: [
     { label: 'List Students', message: 'List students' }, { label: 'Find Student', message: 'Search student', navigationPath: '/students' }, { label: 'Enroll Student', message: 'Enroll student', navigationPath: '/enroll-student' },
-    { label: 'Outpass Approvals', message: 'Pending gate passes', navigationPath: '/outpass-approval' }, { label: 'Exit Approvals', message: 'Exit approvals', navigationPath: '/exit-approvals' },
+    { label: 'Exit Approvals', message: 'Exit approvals', navigationPath: '/exit-approvals' },
     { label: 'Manage Rooms', message: 'Room allotment', navigationPath: '/room-allotment' }, { label: 'Complaints', message: 'Manage complaints', navigationPath: '/complaints' },
   ],
   admin: [

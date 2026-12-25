@@ -268,7 +268,7 @@ export const INTENTS = [
     keywords: ["pending gate passes", "approve gate pass", "reject gate pass", "outpass approval", "approve gatepasses"],
     roles: ["warden"],
     action: "navigate",
-    navigationPath: "/outpass-approval",
+    navigationPath: "/exit-approvals",
     response: "Loading pending gate pass and outpass approvals for you..."
   },
   {

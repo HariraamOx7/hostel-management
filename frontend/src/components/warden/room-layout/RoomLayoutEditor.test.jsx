@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Modal } from 'antd';
 import RoomLayoutEditor from './RoomLayoutEditor';
 import * as edit from './layoutActions';
-import { buildPreset, createFloor, floorIssues, floorSpaces } from '../../../../../shared/roomLayout.js';
+import { buildPreset, createFloor, floorGeometry, floorIssues, floorSpaces } from '../../../../../shared/roomLayout.js';
 import { wardenAPI } from '../../../services/api';
 import { message } from '../../common/workspaceFeedback';
 
@@ -174,4 +174,144 @@ it('adds a wing on any side of a shape without overlaps, and copies floors', () 
   expect(added.state.placements).toEqual(state.placements);
   expect(floorSpaces(edit.getFloor(added.state, added.id))).toHaveLength(18);
   expect(edit.removeFloor(added.state, '0').placements).toEqual({});
+});
+
+it('labels a room and inserts an adjacent slot without shifting its assignment', async () => {
+  await open();
+  fireEvent.click(within(plan()).getByRole('button', { name: 'Room 101' }));
+  const label = screen.getByRole('textbox', { name: 'Space label' });
+  fireEvent.focus(label);
+  fireEvent.change(label, { target: { value: 'Mess' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert after' }));
+  const body = await saved();
+  const [roomSpace, newSpace] = body.layout.floors[0].wings[0].sides[0].outer;
+  expect(roomSpace).toMatchObject({ id: 'u1', label: 'Mess' });
+  expect(newSpace).toMatchObject({ type: 'room' });
+  expect(newSpace.id).not.toBe('u2');
+  expect(body.placements).toContainEqual({ room_id: 1, slot: '0-u1' });
+});
+
+it('moves a labelled room and its assignment to a selected position', async () => {
+  await open();
+  fireEvent.click(within(plan()).getByRole('button', { name: 'Room 101' }));
+  const label = screen.getByRole('textbox', { name: 'Space label' });
+  fireEvent.focus(label);
+  fireEvent.change(label, { target: { value: 'Mess' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Move', exact: true }));
+  fireEvent.click(plan().querySelector('[data-space="u2"]'));
+  const body = await saved();
+  expect(body.layout.floors[0].wings[0].sides[0].outer.slice(0, 2)).toEqual([
+    { id: 'u2', type: 'room' }, { id: 'u1', type: 'room', label: 'Mess' },
+  ]);
+  expect(body.placements).toContainEqual({ room_id: 1, slot: '0-u1' });
+  expect(within(plan()).getByRole('button', { name: 'Room 101 · Mess' })).toBeInTheDocument();
+});
+
+it('moves a named custom space to a clear spot on the plan', async () => {
+  const floor = createFloor(0, buildPreset('hexagon'));
+  floor.extras = [{ id: 'x1', name: 'Warden', x: 0, y: 0, w: 52, h: 30, rotation: 0 }];
+  wardenAPI.getLayout.mockResolvedValue({ data: { data: { layout_json: JSON.stringify(layout(floor)) } } });
+  await open();
+  fireEvent.click(within(plan()).getByRole('button', { name: /^Warden, custom space/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move', exact: true }));
+  const svg = plan();
+  const [left, top, width, height] = svg.getAttribute('viewBox').split(' ').map(Number);
+  vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width, height });
+  fireEvent.click(svg, { clientX: Math.round(12 - left), clientY: Math.round(9 - top) });
+  const body = await saved();
+  expect(body.layout.floors[0].extras[0]).toMatchObject({ name: 'Warden', x: 12, y: 9 });
+});
+
+it('drags a room to open floor space and preserves its room number, label and assignment', async () => {
+  await open();
+  fireEvent.click(within(plan()).getByRole('button', { name: 'Room 101' }));
+  const label = screen.getByRole('textbox', { name: 'Space label' });
+  fireEvent.focus(label);
+  fireEvent.change(label, { target: { value: 'Mess' } });
+
+  const svg = plan();
+  const [left, top, width, height] = svg.getAttribute('viewBox').split(' ').map(Number);
+  vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width, height });
+  document.elementFromPoint = () => svg;
+  const start = svg.querySelector('[data-space="u1"]');
+  act(() => pointer(start, 'pointerdown', 0, 0));
+  act(() => pointer(window, 'pointermove', -left, -top));
+  act(() => pointer(window, 'pointerup', -left, -top));
+
+  const body = await saved();
+  const ground = body.layout.floors[0];
+  expect(ground.freeSpaces).toEqual([expect.objectContaining({ id: 'u1', type: 'room', label: 'Mess', x: 0, y: 0 })]);
+  expect(ground.wings[0].sides[0].outer[0]).toMatchObject({ type: 'gap' });
+  expect(body.placements).toContainEqual({ room_id: 1, slot: '0-u1' });
+  expect(within(plan()).getByRole('button', { name: 'Room 101 · Mess' })).toBeInTheDocument();
+});
+
+it('increases the width and decreases the height of a selected room before saving', async () => {
+  const smallFloor = createFloor(0, buildPreset('line', { rooms: 2 }));
+  wardenAPI.getLayout.mockResolvedValue({ data: { data: { layout_json: JSON.stringify(layout(smallFloor)) } } });
+  await open();
+  fireEvent.click(within(plan()).getByRole('button', { name: 'Room 101' }));
+  const controls = within(screen.getByRole('group', { name: 'Room 101' }));
+  const width = controls.getByRole('spinbutton', { name: 'Width' });
+  const height = controls.getByRole('spinbutton', { name: 'Height' });
+  const before = { w: Number(width.value), h: Number(height.value) };
+  fireEvent.click(controls.getByRole('button', { name: 'Decrease width' }));
+  fireEvent.click(controls.getByRole('button', { name: 'Decrease width' }));
+  fireEvent.click(controls.getByRole('button', { name: 'Increase width' }));
+  fireEvent.click(controls.getByRole('button', { name: 'Decrease height' }));
+  const body = await saved();
+  expect(body.layout.floors[0].wings[0].sides[0].outer[0]).toMatchObject({ id: 'u1', w: before.w - 5, h: before.h - 5 });
+  expect(body.placements).toContainEqual({ room_id: 1, slot: '0-u1' });
+  fireEvent.click(controls.getByRole('button', { name: 'Reset size' }));
+  expect(Number(controls.getByRole('spinbutton', { name: 'Width' }).value)).toBe(before.w);
+}, 60000);
+
+it('adds a custom room in open space and saves it with a hostel room assigned', async () => {
+  const floor = createFloor(0, buildPreset('line', { rooms: 2 }));
+  wardenAPI.getLayout.mockResolvedValue({ data: { data: { layout_json: JSON.stringify(layout(floor)) } } });
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Add custom room' }));
+  const controls = within(screen.getByRole('group', { name: 'Custom room' }));
+  fireEvent.change(controls.getByRole('textbox', { name: 'Space label' }), { target: { value: 'Study Room' } });
+  const target = within(plan()).getByRole('button', { name: 'Study Room' });
+  fireEvent.click(screen.getByRole('tab', { name: /Rooms to place/ }));
+  fireEvent.click(chip(102));
+  fireEvent.click(target);
+  const body = await saved();
+  const [custom] = body.layout.floors[0].freeSpaces;
+  expect(custom).toMatchObject({ type: 'room', label: 'Study Room', w: 54, h: 48 });
+  expect(body.placements).toContainEqual({ room_id: 2, slot: '0-' + custom.id });
+  expect(body.placements).toContainEqual({ room_id: 1, slot: '0-u1' });
+  expect(floorIssues(body.layout.floors[0])).toEqual([]);
+}, 60000);
+
+it('inserts a custom room between a gap and G052 and expands the row', async () => {
+  const floor = createFloor(0, buildPreset('line', { rooms: 3 }));
+  floor.wings[0].sides[0].outer[0].type = 'gap';
+  floor.freeSpaces = [{ id: 'custom', type: 'room', label: 'Study', x: 27, y: 100, w: 54, h: 48, rotation: 0 }];
+  const initial = structuredClone(floor);
+  wardenAPI.getLayout.mockResolvedValue({ data: { data: { layout_json: JSON.stringify(layout(floor)) } } });
+  wardenAPI.getRooms.mockResolvedValue({ data: { data: [{ ...room(52, 0, '0-u2'), room_number: 'G052' }, room(2, 0, '0-custom')] } });
+  await open();
+  fireEvent.click(within(plan()).getByRole('button', { name: 'Room 102 · Study' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move', exact: true }));
+  fireEvent.click(within(plan()).getByRole('button', { name: 'Insert room between gap and G052' }));
+  const body = await saved();
+  const updated = body.layout.floors[0];
+  expect(updated.wings[0].sides[0].outer.map(space => space.id)).toEqual(['u1', 'custom', 'u2', 'u3']);
+  expect(updated.freeSpaces).toEqual([]);
+  expect(body.placements).toEqual([{ room_id: 2, slot: '0-custom' }, { room_id: 52, slot: '0-u2' }]);
+  const length = wing => Math.hypot(wing.points[1][0] - wing.points[0][0], wing.points[1][1] - wing.points[0][1]);
+  expect(length(updated.wings[0])).toBeGreaterThan(length(initial.wings[0]));
+  expect(floorIssues(updated)).toEqual([]);
+}, 60000);
+
+it('detects a drop between a gap and the next room on a diagonal row', () => {
+  const floor = createFloor(0, buildPreset('hexagon'));
+  floor.wings[0].sides[1].outer[0].type = 'gap';
+  const geometry = floorGeometry(floor);
+  const spots = edit.roomInsertionPoints(floor, geometry);
+  const target = spots.find(spot => spot.side === 1 && spot.index === 1);
+  expect(edit.roomInsertionAt(spots, target.point)).toBe(target);
+  expect(edit.roomInsertionAt(spots, geometry.spaces.find(space => space.id === target.afterId).center)).toBeUndefined();
 });

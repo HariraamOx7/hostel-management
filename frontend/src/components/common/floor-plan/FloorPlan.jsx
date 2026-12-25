@@ -11,8 +11,8 @@ const shorten = (text, width) => {
   return text.length > room ? `${text.slice(0, room - 1)}…` : text;
 };
 
-export const planView = ({ x, y, width, height }) => ({
-  x: x - PADDING, y: y - PADDING, width: width + PADDING * 2, height: height + PADDING * 2,
+export const planView = ({ x, y, width, height }, padding = PADDING) => ({
+  x: x - padding, y: y - padding, width: width + padding * 2, height: height + padding * 2,
 });
 
 // Enter and Space work on every plan button, as they do on an HTML button.
@@ -25,7 +25,7 @@ export const pressable = (onPress, label, extra = {}) => ({
 });
 
 const facility = space => (space.type === 'gap' ? null
-  : { text: SPACE_TYPES.find(type => type.value === space.type)?.short, tone: 'facility', label: spaceTypeLabel(space.type) });
+  : { text: space.label || SPACE_TYPES.find(type => type.value === space.type)?.short, tone: 'facility', label: space.label || spaceTypeLabel(space.type) });
 
 /*
  * Draws one floor. `describeRoom(space)` supplies what a room space shows:
@@ -83,19 +83,22 @@ export default function FloorPlan({
         {geometry.spaces.map(space => {
           const info = describe(space);
           if (!info) return null;
-          const button = info.onPress ? pressable(info.onPress, info.label) : { role: 'img', 'aria-label': info.label };
+          const button = info.onPress ? pressable(info.onPress, [info.label, space.type === 'room' && describeSpace == null && space.label].filter(Boolean).join(' · ')) : { role: 'img', 'aria-label': info.label };
           const [x, y] = space.center;
-          const dots = info.beds && info.beds.total > 0 && info.beds.total * 9 * text <= space.width - 4 ? info.beds : null;
+          const annotation = space.type === 'room' && info.text !== space.label && space.label?.split(' (')[0];
+          const detail = annotation || info.detail;
+          const dots = !annotation && info.beds && info.beds.total > 0 && info.beds.total * 9 * text <= space.width - 4 ? info.beds : null;
           const topRight = [...space.corners].sort((a, b) => (a[1] - a[0]) - (b[1] - b[0]))[0];
           const corner = topRight.map((value, axis) => value * 0.74 + space.center[axis] * 0.26);
           return <g key={space.id} data-space={space.id} {...button} {...info.props}
             className={`floor-plan-space is-${info.tone || 'empty'}${info.onPress ? ' is-button' : ''}${info.dim ? ' is-dim' : ''}${selectedId === space.id ? ' is-selected' : ''}${problemIds?.has(space.id) ? ' has-problem' : ''}`}>
+            {space.label && <title>{space.label}</title>}
             <polygon points={polygon(space.corners)} />
-            {info.text && <text x={x} y={info.detail ? y + 1 - 3 * text : y + 4.5 * text}>{shorten(info.text, space.width / text)}</text>}
+            {info.text && <text x={x} y={detail ? y + 1 - 3 * text : y + 4.5 * text}>{shorten(info.text, space.width / text)}</text>}
             {dots && Array.from({ length: dots.total }, (_, index) => <circle key={index} r={3 * text}
               className={`floor-plan-bed${index < dots.taken ? ' is-taken' : ''}`} cx={x + (index - (dots.total - 1) / 2) * 9 * text} cy={y - 2 + 11 * text} />)}
             {info.flag && <g className="floor-plan-flag"><circle cx={corner[0]} cy={corner[1]} r={6 * text} /><text x={corner[0]} y={corner[1] + 3.6 * text}>!</text></g>}
-            {info.detail && !dots && <text className="floor-plan-detail" x={x} y={y - 2 + 15 * text}>{info.detail}</text>}
+            {detail && !dots && <text className="floor-plan-detail" x={x} y={y - 2 + 15 * text}>{annotation ? shorten(detail, space.width / text) : detail}</text>}
           </g>;
         })}
         {children}

@@ -144,6 +144,10 @@ describe('Shared workspace navigation', { timeout: 30000 }, () => {
     if (workspace === 'student') useAuth.mockReturnValue({ user: { role: 'student' }, logout: vi.fn() });
     mount({ workspace });
     const navigation = screen.getByRole('navigation', { name: 'Workspace navigation' });
+    if (workspace === 'warden') {
+      expect(within(navigation).queryByRole('menuitem', { name: 'Legacy Gate Pass Requests' })).not.toBeInTheDocument();
+      expect(within(navigation).getByRole('menuitem', { name: 'Hostel Checkout and Check-in' })).toBeVisible();
+    }
     const group = within(navigation).getByText('Requests', { exact: true }).closest('.ant-menu-item-group');
     expect(within(group).getAllByRole('menuitem').map(item => item.textContent)).toEqual(labels);
     fireEvent.click(within(group).getByRole('menuitem', { name: gateLabel }));

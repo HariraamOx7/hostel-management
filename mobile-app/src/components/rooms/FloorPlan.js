@@ -24,7 +24,7 @@ const tones = {
 };
 
 const facility = space => (space.type === 'gap' ? null
-  : { text: SPACE_TYPES.find(type => type.value === space.type)?.short, tone: 'facility', label: spaceTypeLabel(space.type) });
+  : { text: space.label || SPACE_TYPES.find(type => type.value === space.type)?.short, tone: 'facility', label: space.label || spaceTypeLabel(space.type) });
 
 export function FloorTabs({ floors, value, onChange }) {
   if (floors.length < 2) return null;
@@ -62,10 +62,11 @@ export default function FloorPlan({ floor, describeRoom }) {
         {spaces.map(({ space, info }) => {
           const tone = tones[info.tone] || tones.open;
           const [x, y] = space.center;
+          const detail = (space.type === 'room' && space.label?.split(' (')[0]) || info.detail;
           return <G key={space.id}>
             <Polygon points={polygon(space.corners)} fill={tone.fill} stroke={tone.stroke} strokeWidth={1} strokeDasharray={tone.dash} strokeLinejoin="round" />
-            {info.text ? <SvgText x={x} y={info.detail ? y - 2 : y + 4.5} fill={tone.text || colors.text} fontSize={info.tone === 'facility' ? 11 : 12} fontWeight="600" textAnchor="middle">{shorten(info.text, space.width)}</SvgText> : null}
-            {info.detail ? <SvgText x={x} y={y + 12} fill={tone.detail} fontSize={11} fontWeight="500" textAnchor="middle">{info.detail}</SvgText> : null}
+            {info.text ? <SvgText x={x} y={detail ? y - 2 : y + 4.5} fill={tone.text || colors.text} fontSize={info.tone === 'facility' ? 11 : 12} fontWeight="600" textAnchor="middle">{shorten(info.text, space.width)}</SvgText> : null}
+            {detail ? <SvgText x={x} y={y + 12} fill={tone.detail} fontSize={11} fontWeight="500" textAnchor="middle">{shorten(detail, space.width)}</SvgText> : null}
           </G>;
         })}
       </Svg>
@@ -73,8 +74,8 @@ export default function FloorPlan({ floor, describeRoom }) {
       {spaces.map(({ space, info }) => {
         const place = { left: (space.center[0] - view.x) * SCALE - TARGET / 2, top: (space.center[1] - view.y) * SCALE - TARGET / 2 };
         return info.onPress
-          ? <TouchableOpacity key={space.id} style={[styles.target, place]} accessibilityRole="button" accessibilityLabel={info.label} onPress={info.onPress} />
-          : <View key={space.id} style={[styles.target, place]} accessible accessibilityLabel={info.label} pointerEvents="none" />;
+          ? <TouchableOpacity key={space.id} style={[styles.target, place]} accessibilityRole="button" accessibilityLabel={[info.label, space.type === 'room' && space.label].filter(Boolean).join(' · ')} onPress={info.onPress} />
+          : <View key={space.id} style={[styles.target, place]} accessible accessibilityLabel={[info.label, space.type === 'room' && space.label].filter(Boolean).join(' · ')} pointerEvents="none" />;
       })}
     </View>
   </ScrollView>;

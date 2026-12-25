@@ -32,14 +32,19 @@ export const emptySpaces = (state, floorId, spaces = floorSpaces(getFloor(state,
 /* ---------- Shape ---------- */
 
 // The nearest place to `from` where a custom space touches nothing else.
-function freeSpot(floor, extra, from) {
+function freeSpot(floor, extra, from, collection = 'extras') {
   const { bounds } = floorGeometry({ ...floor, extras: [] });
-  const others = floor.extras.filter(item => item.id !== extra.id);
+  const others = (floor[collection] || []).filter(item => item.id !== extra.id);
+  const fits = ([x, y]) =>
+    Math.abs(x) <= LAYOUT_LIMITS.coordinate && Math.abs(y) <= LAYOUT_LIMITS.coordinate
+    && !floorIssues({ ...floor, [collection]: [...others, { ...extra, x, y }] })
+      .some(issue => issue.ids?.includes(extra.id));
+  if (fits(from)) return from;
   const spots = [];
   const beyond = Math.max(extra.w, extra.h) / 2 + 20;
   for (let y = -beyond; y <= bounds.height + beyond; y += 20) for (let x = -beyond; x <= bounds.width + beyond; x += 20) spots.push([round(bounds.x + x), round(bounds.y + y)]);
   spots.sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]));
-  return spots.find(([x, y]) => !floorIssues({ ...floor, extras: [...others, { ...extra, x, y }] }).some(issue => issue.ids?.includes(extra.id)));
+  return spots.find(fits);
 }
 
 // After a shape change, custom spaces that ended up on top of something move aside.
@@ -144,6 +149,10 @@ export function rotateFloor(state, floorId, degrees = 15) {
     return {
       ...floor, wings: floor.wings.map(wing => ({ ...wing, points: wing.points.map(turn) })),
       extras: floor.extras.map(extra => { const [x, y] = turn([extra.x, extra.y]); return { ...extra, x, y }; }),
+      ...(floor.freeSpaces && { freeSpaces: floor.freeSpaces.map(space => {
+        const [x, y] = turn([space.x, space.y]);
+        return { ...space, x, y, rotation: (space.rotation + degrees + 360) % 360 };
+      }) }),
     };
   });
 }
@@ -181,12 +190,152 @@ export function addWing(state, floorId, wingId, side) {
 export const removeWing = (state, floorId, wingId) => updateFloor(state, floorId, floor => (
   floor.wings.length > 1 ? { ...floor, wings: floor.wings.filter(wing => wing.id !== wingId) } : floor));
 
-export const setSpaceType = (state, floorId, spaceId, type) => updateFloor(state, floorId, floor => ({
-  ...floor, wings: floor.wings.map(wing => ({
-    ...wing, sides: wing.sides.map(side => Object.fromEntries(['outer', 'inner'].map(row => [row,
-      side[row].map(space => (space.id === spaceId ? { ...space, type } : space))]))),
-  })),
-}));
+export function editSpace(state, floorId, spaceId, editRow, { fit = false } = {}) {
+  return updateFloor(state, floorId, floor => {
+    const next = nextId(floor);
+    const update = row => row.some(space => space.id === spaceId) ? editRow(row, row.findIndex(space => space.id === spaceId), next) : row;
+    const updated = {
+      ...floor,
+      ...(floor.freeSpaces && { freeSpaces: update(floor.freeSpaces) }),
+      wings: floor.wings.map(wing => ({
+        ...wing,
+        sides: wing.sides.map(side => ({ outer: update(side.outer), inner: update(side.inner) })),
+      })),
+    };
+    return fit ? growToFit(updated) : updated;
+  });
+}
+
+export const patchSpace = (state, floorId, id, patch) =>
+  editSpace(state, floorId, id, (row, index) => row.toSpliced(index, 1, { ...row[index], ...patch }));
+
+// Swap the spaces themselves so room bindings and labels travel together.
+export function swapSpaces(state, floorId, sourceId, targetId) {
+  if (sourceId === targetId) return state;
+  const spaces = floorSpaces(getFloor(state, floorId));
+  const source = spaces.find(space => space.id === sourceId);
+  const target = spaces.find(space => space.id === targetId);
+  if (!source || !target) return state;
+  const content = space => ({ id: space.id, type: space.type, label: space.label });
+  const dimensions = space => Object.fromEntries(['w', 'h']
+    .filter(key => space[key] != null).map(key => [key, space[key]]));
+  const swap = (space, free) => {
+    const replacement = space.id === sourceId ? target : space.id === targetId ? source : null;
+    if (!replacement) return space;
+    return { ...(free ? space : {}), ...content(replacement), ...dimensions(replacement) };
+  };
+  const swapRow = row => row.map(space => swap(space, false));
+  return updateFloor(state, floorId, floor => ({
+    ...floor,
+    ...(floor.freeSpaces && { freeSpaces: floor.freeSpaces.map(space => swap(space, true)) }),
+    wings: floor.wings.map(wing => ({
+      ...wing,
+      sides: wing.sides.map(side => ({ outer: swapRow(side.outer), inner: swapRow(side.inner) })),
+    })),
+  }));
+}
+
+// A row boundary is measured along the corridor, so insertion works on diagonal sides too.
+export function roomInsertionPoints(floor, geometry) {
+  return floor.wings.flatMap(wing => {
+    const drawn = geometry.wings.find(item => item.id === wing.id);
+    const byId = new Map(drawn.spaces.map(space => [space.id, space]));
+    return wing.sides.flatMap((side, sideIndex) => ['outer', 'inner'].flatMap(row => {
+      const direction = drawn.edges[sideIndex].u;
+      return side[row].slice(1).map((space, index) => {
+        const before = byId.get(side[row][index].id);
+        const after = byId.get(space.id);
+        const [a, b, c, d] = before.corners;
+        const [e, f, g, h] = after.corners;
+        const near = a.map((value, axis) => (value + b[axis] + e[axis] + f[axis]) / 4);
+        const far = c.map((value, axis) => (value + d[axis] + g[axis] + h[axis]) / 4);
+        const point = near.map((value, axis) => (value + far[axis]) / 2);
+        return { wingId: wing.id, side: sideIndex, row, index: index + 1, point, direction,
+          halfDepth: Math.hypot(far[0] - near[0], far[1] - near[1]) / 2,
+          tolerance: Math.min(13, before.slotWidth / 4), beforeId: before.id, afterId: after.id };
+      });
+    }));
+  });
+}
+
+export function roomInsertionAt(points, [x, y]) {
+  let nearest;
+  let distance = Infinity;
+  for (const entry of points) {
+    const dx = x - entry.point[0];
+    const dy = y - entry.point[1];
+    const [ux, uy] = entry.direction;
+    const across = Math.abs(dx * ux + dy * uy);
+    const depth = Math.abs(-dx * uy + dy * ux);
+    if (across > entry.tolerance || depth > entry.halfDepth + 7) continue;
+    const next = Math.hypot(dx, dy);
+    if (next < distance) { nearest = entry; distance = next; }
+  }
+  return nearest;
+}
+
+export function insertRoomInRow(state, floorId, roomId, point) {
+  const floor = getFloor(state, floorId);
+  const room = floor.freeSpaces?.find(space => space.id === roomId && space.type === 'room');
+  const wing = floor.wings.find(item => item.id === point.wingId);
+  const row = wing?.sides[point.side]?.[point.row];
+  if (!room || !row || point.index < 1 || point.index >= row.length) return state;
+  const drawn = floorGeometry(floor).wings.find(item => item.id === wing.id);
+  const span = drawn.spaces.find(space => space.id === row[0].id).slotWidth;
+  const edgeLength = drawn.edges[point.side].length;
+  const pitch = Math.max(span, room.w + 3, 40);
+  // Enlarge around the drop point while holding all room IDs, assignments, and row order in place.
+  const minimumScale = 1 + ((row.length + 1) * pitch - row.length * span) / edgeLength;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const scale = minimumScale + attempt * 0.04;
+    const scalePoint = ([x, y]) => [x, y].map((value, axis) => round(point.point[axis] + (value - point.point[axis]) * scale));
+    const scaleSpace = space => {
+      const [x, y] = scalePoint([space.x, space.y]);
+      return { ...space, x, y };
+    };
+    const updated = {
+      ...floor,
+      wings: floor.wings.map(item => ({ ...item, points: item.points.map(scalePoint),
+        sides: item.sides.map((side, index) => item.id === wing.id && index === point.side
+          ? { ...side, [point.row]: row.toSpliced(point.index, 0, { id: room.id, type: room.type, label: room.label, w: room.w, h: room.h }) }
+          : side),
+      })),
+      freeSpaces: floor.freeSpaces.filter(space => space.id !== roomId).map(scaleSpace),
+      extras: floor.extras.map(scaleSpace),
+    };
+    const positions = [...updated.wings.flatMap(item => item.points), ...updated.extras.map(({ x, y }) => [x, y]), ...updated.freeSpaces.map(({ x, y }) => [x, y])];
+    if (positions.some(position => position.some(value => Math.abs(value) > LAYOUT_LIMITS.coordinate))) return state;
+    if (!floorIssues(updated).length) return updateFloor(state, floorId, () => updated);
+  }
+  return state;
+}
+
+export function moveSpaceToPoint(state, floorId, spaceId, [x, y]) {
+  const floor = getFloor(state, floorId);
+  const space = floorSpaces(floor).find(item => item.id === spaceId);
+  if (!space || space.type === 'gap') return state;
+  const point = { x: round(x), y: round(y) };
+  if (Math.abs(point.x) > LAYOUT_LIMITS.coordinate || Math.abs(point.y) > LAYOUT_LIMITS.coordinate) return state;
+  const free = floor.freeSpaces?.some(item => item.id === spaceId);
+  if (free) return patchSpace(state, floorId, spaceId, point);
+  if (floorSpaces(floor).length >= LAYOUT_LIMITS.spaces) return state;
+  const geometry = floorGeometry(floor).spaces.find(item => item.id === spaceId);
+  const [a, b] = geometry.corners;
+  const angle = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+  const moved = { ...space, ...point, w: Math.min(2000, Math.max(20, round(geometry.width))), h: geometry.height, rotation: round((angle + 360) % 180) };
+  const gap = { id: nextId(floor), type: 'gap' };
+  return updateFloor(state, floorId, item => ({
+    ...item,
+    freeSpaces: [...(item.freeSpaces || []), moved],
+    wings: item.wings.map(wing => ({
+      ...wing,
+      sides: wing.sides.map(side => ({
+        outer: side.outer.map(cell => cell.id === spaceId ? gap : cell),
+        inner: side.inner.map(cell => cell.id === spaceId ? gap : cell),
+      })),
+    })),
+  }));
+}
 
 /* ---------- Rooms ---------- */
 
@@ -195,11 +344,23 @@ export function placeRoom(state, floorId, spaceId, roomId) {
   const slot = formatSlot(floorId, spaceId);
   const from = state.placements[roomId];
   if (from === slot) return state;
+  const prefix = floorId + '-';
   const placements = { ...state.placements };
   const occupant = Object.keys(placements).find(id => placements[id] === slot);
   if (occupant) { if (from) placements[occupant] = from; else delete placements[occupant]; }
   placements[roomId] = slot;
-  return prune({ ...state, placements });
+  let updated = { ...state, placements };
+  if (from?.startsWith(prefix)) {
+    const sourceId = from.slice(prefix.length);
+    const spaces = floorSpaces(getFloor(state, floorId));
+    const source = spaces.find(space => space.id === sourceId);
+    const target = spaces.find(space => space.id === spaceId);
+    if (source && target && source.label !== target.label) {
+      updated = patchSpace(updated, floorId, sourceId, { label: target.label });
+      updated = patchSpace(updated, floorId, spaceId, { label: source.label });
+    }
+  }
+  return prune(updated);
 }
 
 export function removeRoom(state, roomId) {
@@ -232,6 +393,21 @@ export function addExtra(state, floorId) {
   return { state: updateFloor(state, floorId, item => ({ ...item, extras: [...item.extras, extra] })), id };
 }
 
+export function addCustomRoom(state, floorId) {
+  const floor = getFloor(state, floorId);
+  if (floorSpaces(floor).length >= LAYOUT_LIMITS.spaces) return { state, id: null };
+  const { bounds } = floorGeometry(floor);
+  const middle = [round(bounds.x + bounds.width / 2), round(bounds.y + bounds.height / 2)];
+  const room = { id: nextId(floor), type: 'room', w: 54, h: 48, rotation: 0 };
+  const position = freeSpot(floor, room, middle, 'freeSpaces');
+  if (!position) return { state, id: null };
+  const [x, y] = position;
+  return {
+    state: updateFloor(state, floorId, item => ({ ...item, freeSpaces: [...(item.freeSpaces || []), { ...room, x, y }] })),
+    id: room.id,
+  };
+}
+
 export const changeExtra = (state, floorId, id, values) => updateFloor(state, floorId, floor => ({
   ...floor, extras: floor.extras.map(extra => (extra.id === id ? { ...extra, ...values } : extra)),
 }));
@@ -249,13 +425,13 @@ export function addFloor(state) {
   while (used.has(String(index))) index += 1;
   const id = String(index);
   // Most floors repeat the one below, so start from its shape without its rooms.
-  const floor = { ...createFloor(number, [], id), wings: structuredClone(floors.at(-1).wings), extras: structuredClone(floors.at(-1).extras) };
+  const floor = { ...createFloor(number, [], id), wings: structuredClone(floors.at(-1).wings), extras: structuredClone(floors.at(-1).extras), freeSpaces: structuredClone(floors.at(-1).freeSpaces || []) };
   return { state: { ...state, layout: { ...state.layout, floors: [...floors, floor] } }, id };
 }
 
 export const copyFloorShape = (state, fromId, toId) => {
   const source = getFloor(state, fromId);
-  return updateFloor(clearRooms(state, toId), toId, floor => ({ ...floor, wings: structuredClone(source.wings), extras: structuredClone(source.extras) }));
+  return updateFloor(clearRooms(state, toId), toId, floor => ({ ...floor, wings: structuredClone(source.wings), extras: structuredClone(source.extras), freeSpaces: structuredClone(source.freeSpaces || []) }));
 };
 
 export const removeFloor = (state, floorId) => prune({ ...state, layout: { ...state.layout, floors: state.layout.floors.filter(floor => floor.id !== floorId) } });
